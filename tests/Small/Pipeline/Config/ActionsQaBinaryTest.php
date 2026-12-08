@@ -6,6 +6,7 @@ namespace LTS\PHPQA\Tests\Small\Pipeline\Config;
 
 use Iterator;
 use LTS\PHPQA\Pipeline\Config\ActionsQaBinary;
+use LTS\PHPQA\Tests\Support\TempDir;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Small;
@@ -13,8 +14,8 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
- * The pin, where the fetched bundle lives, which host it runs on, and how the version it reports
- * is read: one place, because the lane and the installer must agree on every answer.
+ * The pin, where the fetched bundle lives, which host it runs on, and how the release an install
+ * recorded and the version its program reports are read: one place, because the lane and the installer must agree on every answer.
  *
  * @internal
  */
@@ -99,6 +100,72 @@ final class ActionsQaBinaryTest extends TestCase
         yield 'Windows' => ['Windows', self::X86_64];
         yield 'riscv' => [self::LINUX, 'riscv64'];
         yield '32-bit arm' => [self::LINUX, 'armv7l'];
+    }
+
+    /**
+     * The templates' scope gates install actions-qa-ci through its action, a second pin of the same
+     * tool: one that drifts from this one runs another release's `actions-qa scope` than the lane's.
+     */
+    #[Test]
+    #[DataProvider('templatesThatPinTheAction')]
+    public function aShippedTemplateRunsTheActionAtThePinnedRelease(string $template): void
+    {
+        $matches = [];
+        \Safe\preg_match_all('/LongTermSupport\/actions-qa-ci@[0-9a-f]{40} # v(\S+)/', \Safe\file_get_contents(__DIR__ . '/../../../../templates/github-actions/' . $template), $matches);
+        $versions = $matches[1] ?? null;
+        self::assertIsArray($versions);
+
+        self::assertNotSame([], $versions, $template . ' runs no actions-qa-ci action pinned to a commit with a version comment');
+        foreach ($versions as $version) {
+            self::assertSame(ActionsQaBinary::VERSION, $version, $template . ' pins another actions-qa-ci release than ActionsQaBinary::VERSION');
+        }
+    }
+
+    /** @return Iterator<string, array{string}> */
+    public static function templatesThatPinTheAction(): Iterator
+    {
+        yield 'php-qa-ci.yml' => ['php-qa-ci.yml'];
+        yield 'qa-autofix.yml' => ['qa-autofix.yml'];
+    }
+
+    #[Test]
+    public function theRecordedReleaseIsReadFromTheInstall(): void
+    {
+        $install = TempDir::create('phpqa-actions-qa-release');
+
+        try {
+            $install->write(ActionsQaBinary::RELEASE_FILE, "0.4.0\n");
+            self::assertSame('0.4.0', ActionsQaBinary::recordedRelease($install->path));
+        } finally {
+            $install->remove();
+        }
+    }
+
+    /** An install with no record, or a record that is not a release version, is no release rather than a guess. */
+    #[Test]
+    #[DataProvider('unreadableRecords')]
+    public function anInstallWithNoReadableRecordHasNoRelease(?string $record): void
+    {
+        $install = TempDir::create('phpqa-actions-qa-release');
+
+        try {
+            if (null !== $record) {
+                $install->write(ActionsQaBinary::RELEASE_FILE, $record);
+            }
+
+            self::assertNull(ActionsQaBinary::recordedRelease($install->path));
+        } finally {
+            $install->remove();
+        }
+    }
+
+    /** @return Iterator<string, array{string|null}> */
+    public static function unreadableRecords(): Iterator
+    {
+        yield 'no record' => [null];
+        yield 'empty' => [''];
+        yield 'a tag, not a version' => ['v0.4.0'];
+        yield 'two lines' => ["0.4.0\n0.2.0\n"];
     }
 
     #[Test]

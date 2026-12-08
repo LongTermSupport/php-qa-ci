@@ -38,7 +38,7 @@ final class WorkflowActionInputsHoldNoExpressionTest extends TestCase
         'actions/cache'                     => ['key', 'path', 'restore-keys'],
         'actions/checkout'                  => ['ref'],
         'actions/download-artifact'         => ['path'],
-        'actions/upload-artifact'           => ['path'],
+        'actions/upload-artifact'           => ['name', 'path'],
         'peter-evans/create-pull-request'   => ['base', 'body-path', 'branch', 'commit-message', 'title'],
         'shivammathur/setup-php'            => ['php-version'],
         './.github/actions/approve-held-ci' => ['head-sha', 'token', 'workflow'],

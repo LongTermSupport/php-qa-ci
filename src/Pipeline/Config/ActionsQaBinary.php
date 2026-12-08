@@ -17,6 +17,11 @@ use LTS\PHPQA\PHPStan\Rules\RuleIdentifierInterface;
  * bundle whose digest differs from the one written into it, so every step from this file to the
  * binaries that run is checked.
  *
+ * The program does not know its own release: `version --json` names the specification versions it
+ * is audited against (`toolchain`), which stay the same across releases. So the installer records
+ * the release it verified in a file inside the install, and that record, never the program's
+ * report, says which release is installed.
+ *
  * @api
  */
 final readonly class ActionsQaBinary
@@ -24,11 +29,14 @@ final readonly class ActionsQaBinary
     /** The lane's stable identifier, printed on failure. */
     public const string IDENTIFIER = RuleIdentifierInterface::PREFIX . '.actionsQa';
 
-    /** The pinned release, as the bundle's `version --json` reports it under `toolchain`. */
-    public const string VERSION = '0.2.0';
+    /** The pinned release: the tag of the install.sh the installer downloads and verifies. */
+    public const string VERSION = '0.4.0';
 
     /** The SHA-256 of the pinned release's install.sh, checked before it is run. */
-    public const string INSTALL_SCRIPT_SHA256 = '90edd9648e0b083f4805ffd758c122b7b9105c59eaf90e21a8813c452efe03e6';
+    public const string INSTALL_SCRIPT_SHA256 = '1dcdc65c0703888aaafa070ed3bbe04eed17db0ef8582eceb216d83340a826c7';
+
+    /** Install-prefix-relative: the record of the release the installer verified and installed there. */
+    public const string RELEASE_FILE = '.phpqa-release';
 
     /** Library-root-relative: the install prefix, which the package's .gitignore excludes. */
     public const string INSTALL_DIR = 'vendor-bin/actions-qa-ci';
@@ -51,10 +59,13 @@ final readonly class ActionsQaBinary
     /** Library-root-relative: the entry point that fetches the pinned bundle. */
     private const string INSTALLER = 'bin/actions-qa-install';
 
+    /** What a release version recorded in RELEASE_FILE looks like. */
+    private const string RELEASE_PATTERN = '/^\d+\.\d+\.\d+$/';
+
     /** PHP_OS_FAMILY on the only OS the release publishes bundles for. */
     private const string LINUX = 'Linux';
 
-    /** The key of `version --json` that carries the release version. */
+    /** The key of `version --json` that carries the specification version, present in every release's answer. */
     private const string TOOLCHAIN_KEY = 'toolchain';
 
     /** CPU names as `php_uname('m')` reports them, mapped to the release's platform names. */
@@ -110,7 +121,26 @@ final readonly class ActionsQaBinary
         return self::MACHINES[strtolower($machine)] ?? null;
     }
 
-    /** The release version a `version --json` report names, or null when it names none. */
+    /**
+     * The release the installer recorded in an install prefix, or null when none is recorded there
+     * (no install, or one made before the record existed) or the record is not a release version.
+     */
+    public static function recordedRelease(string $installPrefix): ?string
+    {
+        $record = $installPrefix . '/' . self::RELEASE_FILE;
+        if (!is_file($record)) {
+            return null;
+        }
+
+        $release = trim(\Safe\file_get_contents($record));
+
+        return 1 === \Safe\preg_match(self::RELEASE_PATTERN, $release) ? $release : null;
+    }
+
+    /**
+     * The toolchain specification version a `version --json` report names, or null when it names
+     * none. A program that answers with one runs; which release it is, it cannot say.
+     */
     public static function reportedVersion(string $report): ?string
     {
         if (!json_validate($report)) {

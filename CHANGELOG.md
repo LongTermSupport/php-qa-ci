@@ -25,6 +25,47 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+### Changed — breaking
+
+- The `actionsQa` lane runs actions-qa-ci 0.4.0 (was 0.2.0); `composer install` fetches it. The
+  new release adds checks your workflows may fail on their first run after the update:
+  `actionsqaci.arm64Runner` (a workflow a push or pull request starts runs at least one job on an
+  arm64 runner) and `actionsqaci.scopedRun` (a pull-request workflow decides the scope of a change
+  in a first job with `actions-qa scope`). `actions-qa rule-doc <identifier>` prints each page;
+  the two templates below show the construction. See [docs/tools/actionsQa.md](docs/tools/actionsQa.md).
+- The `php-qa-ci.yml` and `qa-autofix.yml` templates run their QA on x86_64 and on arm64
+  (`ubuntu-24.04` and `ubuntu-24.04-arm`), after a `scope` job that skips a change of
+  documentation alone. The checks are now `QA Pipeline` and `QA Pipeline on arm64`
+  (`php-qa-ci.yml`), and `QA gate (read-only qa)` and `QA gate (read-only qa) on arm64`
+  (`qa-autofix.yml`): require the arm64 one as well (`scripts/setup-branch-protection.bash` now
+  requires both pipeline checks). The artifacts carry the CPU in their names (`test-results-amd64`,
+  `coverage-arm64`, ...). In `php-qa-ci.yml`, a `changed` run gives Infection the scope gate's
+  base as `infectionDiffBase` unless the workflow's env or `qaConfig/qa.php` chooses it; in
+  `qa-autofix.yml`, a `full` run also runs `dependencyFreshness`, and a `docs` change whose
+  autofix pushed fixes is still checked in full. A change of markdown alone runs nothing until
+  `.github/actions-qa-ci.yml` names that markdown under `docsOnly.inputs`; name `CHANGELOG.md`
+  at least, or the release pull request and its merge run no QA before `release.yml` tags (the
+  `php-qa-ci.yml` header says how). To opt out of arm64, see
+  [docs/github-actions.md](docs/github-actions.md#arm64-by-default-and-opting-out);
+  `scripts/setup-branch-protection.bash --no-arm64` then requires only `QA Pipeline`.
+
+### Fixed
+
+- `actions-qa-install` and the `actionsQa` lane told which actions-qa-ci release was installed by
+  the `toolchain` field of `actions-qa version --json`, which is the specification version and is
+  `0.2.0` in every release so far: a bundle of another release passed as the pinned one. The
+  installer now records the release it verified in `vendor-bin/actions-qa-ci/.phpqa-release`, and
+  both read that record; an install without one is replaced.
+- `shellCheck` runs on an aarch64 Linux host without a first failing run. The `linux.aarch64`
+  build of the pinned ShellCheck release is now committed at `vendor-bin/shellcheck.linux.aarch64`
+  beside the `linux.x86_64` one, so nothing is fetched on either CPU, and an arm64 CI leg (as in
+  the templates above) passes the lane. The lane still picks the build by the host's CPU and still
+  fails with the host named on any other. `composer install` now reports a checkout missing either
+  build, and `bin/shellcheck-install update` downloads both builds of the new release before it
+  replaces either, so a failed download changes nothing. The package grows by the aarch64 build,
+  about 55 MB, on every install. `ShellCheckBinary` gains `ARCHITECTURES`. See
+  [docs/tools/shellCheck.md](docs/tools/shellCheck.md#on-an-aarch64-host).
+
 ## 85.19.0 — 2026-11-24
 
 ### Changed — breaking

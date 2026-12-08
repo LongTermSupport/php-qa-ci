@@ -38,7 +38,7 @@ final class StalePullRequestRunsTest extends TestCase
 
         self::assertTrue($jobs->has(self::BASE_GATE));
         self::assertSame(self::BASE_GATE, $jobs->child('autofix', 'needs')->string());
-        self::assertSame([self::BASE_GATE, 'autofix'], $jobs->child('gate', 'needs')->strings());
+        self::assertSame([self::BASE_GATE, 'autofix', 'scope'], $jobs->child('gate', 'needs')->strings());
     }
 
     #[Test]

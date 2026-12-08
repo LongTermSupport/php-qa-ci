@@ -135,11 +135,26 @@ permissions".
 1. Go to Settings -> Branches
 2. Add rule for your default branch
 3. Check "Require status checks to pass before merging"
-4. Select the required **check-run** name — the job name, not the workflow name: **QA Pipeline**.
-   The `qa` job of the `php-qa-ci.yml` template has that name whatever PHP version it detects.
-   ("PHP QA Pipeline" is the workflow name shown in the Actions tab, not a selectable status
-   check.) `scripts/setup-branch-protection.bash` sets the same check. The optional "Coverage
-   Report" job is not required.
+4. Select the required **check-run** names — the job names, not the workflow name: **QA
+   Pipeline** and **QA Pipeline on arm64**. The `qa` job of the `php-qa-ci.yml` template runs on
+   x86_64 and on arm64, and its two legs have those names whatever PHP version it detects. ("PHP
+   QA Pipeline" is the workflow name shown in the Actions tab, not a selectable status check.)
+   `scripts/setup-branch-protection.bash` sets the same checks. The optional "Coverage Report"
+   job is not required.
+
+#### arm64 by default, and opting out
+
+Both templates run their QA on two GitHub-hosted runners, `ubuntu-24.04` (x86_64) and
+`ubuntu-24.04-arm` (aarch64), from a `matrix: include:` list whose entries also name each leg's
+check. Code that is built and tested only on x86_64 reaches arm64 users (Apple silicon, Graviton
+and Ampere servers, a Raspberry Pi) untested, and the `actionsQa` lane reports such a workflow
+(`actionsqaci.arm64Runner`).
+
+To opt out, delete the `ubuntu-24.04-arm` entry from the job's `matrix: include:` list and stop
+requiring its check (`QA Pipeline on arm64`, or `QA gate (read-only qa) on arm64` for
+`qa-autofix.yml`). The `actionsQa` lane then reports the workflow until `.github/actions-qa-ci.yml`
+records why, as an exception for `actionsqaci.arm64Runner` and the workflow's path with a hazard,
+a scope and a decision (`actions-qa rule-doc actionsqaci.arm64Runner` shows the shape).
 
 ## Inline-Barrier (autofix → read-only gate)
 
@@ -377,7 +392,10 @@ The workflow includes:
 - **Full-history checkout**, which the opt-in `changelog` lane needs
 - **No tool installation step**: the QA PHARs ship inside the package
 - **Caching** of Composer downloads and the QA tool cache
-- **One run per pull request push**, a read-only token and a constant check name, `QA Pipeline`
+- **One run per pull request push**, a read-only token and constant check names, `QA Pipeline`
+  and `QA Pipeline on arm64`
+- **x86_64 and arm64**: the pipeline runs on `ubuntu-24.04` and `ubuntu-24.04-arm`
+- **A scope gate** (`actions-qa scope`): a change of documentation alone skips the pipeline
 - **Manual tool selection** via workflow_dispatch
 - **Artifact storage** for test results and coverage
 - **Extensive inline documentation**
@@ -394,7 +412,9 @@ composer require --dev lts/php-qa-ci:dev-php8.5@dev
 
 **A required check that never reports**
 
-- The check to require is `QA Pipeline`, the job name; "PHP QA Pipeline" is the workflow name
+- The checks to require are `QA Pipeline` and `QA Pipeline on arm64`, the names of the job's
+  legs; "PHP QA Pipeline" is the workflow name. A workflow without its arm64 leg never reports
+  `QA Pipeline on arm64`: stop requiring it (`scripts/setup-branch-protection.bash --no-arm64`)
 - A pull request with merge conflicts starts no `pull_request` run: resolve them
 - A push to a default branch not listed under `push: branches:` starts no run: list it
 

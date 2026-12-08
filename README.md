@@ -387,14 +387,17 @@ vendor/lts/php-qa-ci/scripts/setup-branch-protection.bash --harden
 PHP-QA-CI runs these GitHub Actions workflows from `.github/workflows/`:
 
 - **`qa.yml`** -- Runs the pipeline once per pull request push and once per push to `php8.5`; its
-  job is the required check `QA Pipeline`. An identical copy of the `php-qa-ci.yml` template below
+  job runs on x86_64 and arm64, and its legs are the checks `QA Pipeline` and
+  `QA Pipeline on arm64` (`php8.5` requires the first; `scripts/setup-branch-protection.bash`
+  adds the second when an admin runs it). An identical copy of the `php-qa-ci.yml` template below
 - **`release.yml`** -- Releases from `CHANGELOG.md` after a green push to `php8.5`
 - **`update-deps.yml`** -- Daily scheduled workflow that updates all dependencies (Composer, PHARs via PHIVE, the Rector PHAR), runs the full QA pipeline with the fixers applying any new rules, and opens a PR if green; that PR is merged after an independent review, never automatically (see [CLAUDE/tool-currency.md](CLAUDE/tool-currency.md))
 
 Two consuming-project templates live in `templates/github-actions/`:
 
-- **`php-qa-ci.yml`** -- single-job pipeline named `QA Pipeline`: one run per pull request push, a
-  read-only token, an opt-in coverage comment
+- **`php-qa-ci.yml`** -- a scope gate, then the pipeline on x86_64 (`QA Pipeline`) and arm64
+  (`QA Pipeline on arm64`): one run per pull request push, a read-only token, an opt-in coverage
+  comment
 - **`qa-autofix.yml`** -- inline-barrier: a PR-only `autofix` job applies Rector + PHP CS Fixer
   in write mode and commits the fixes back, then a `gate` job (`needs: autofix`) re-validates
   the fixed tip read-only in the same run (no PAT, no re-trigger needed)

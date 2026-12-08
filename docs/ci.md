@@ -17,8 +17,11 @@ described in [GitHub Actions Integration](./github-actions.md#release-automation
 
 The one QA workflow. It runs the whole pipeline once for each push to a pull request, and once for a
 push to the default branch (`php8.5`), where its result gates a release. A push to a work branch
-starts no run of its own: its pull request runs. Its job is named `QA Pipeline`, the status check
-the default branch requires, and the name does not change with the PHP line.
+starts no run of its own: its pull request runs. Its first job, `scope`, decides what the change
+needs (`actions-qa scope`), and a change of documentation alone skips the pipeline. The pipeline
+job runs twice, on x86_64 and on arm64: its legs are named `QA Pipeline` and `QA Pipeline on
+arm64`, the status checks the default branch requires, and the names do not change with the PHP
+line.
 
 It is also the **template workflow** for consuming projects, byte for byte: the `versionPins` lane
 fails when it differs from [templates/github-actions/php-qa-ci.yml](./../templates/github-actions/php-qa-ci.yml),
