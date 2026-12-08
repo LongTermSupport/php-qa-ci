@@ -52,8 +52,14 @@ php vendor/lts/php-qa-ci/bin/actions-qa-install
 installed it downloads nothing. Otherwise it downloads `install.sh`, refuses it unless its SHA-256
 is the pinned one, and only then runs it, with a prefix in a staging directory beside
 `vendor-bin/actions-qa-ci/`. `install.sh` checks the bundle against the digest written into it.
-The staged bundle must report the pinned release before it replaces the installed one, so a
-failure at any step leaves the previous install as it was. Nothing is piped into a shell. A
+The staged program must answer `version --json` before it replaces the installed one, so a
+failure at any step leaves the previous install as it was.
+
+The program cannot name its own release: `version --json` reports the specification versions it
+is audited against (`toolchain`), which stay the same from one release to the next. So the
+installer writes the release it verified into `vendor-bin/actions-qa-ci/.phpqa-release`, and that
+record, not the program's report, is what the installer and the lane read. An install with no
+record, such as one an older php-qa-ci made, is replaced on the next `composer install`. Nothing is piped into a shell. A
 failed install is reported and does not fail `composer install`; `php
 vendor/lts/php-qa-ci/bin/actions-qa-install state` says, without changing anything, whether the
 pinned release is in place.
@@ -61,7 +67,7 @@ pinned release is in place.
 A `composer install --no-scripts` dispatches no post-install event, so no plugin runs and the
 bundle is not installed; run the installer after it.
 
-When the bundle is missing, or reports a release other than the pinned one, the lane **crashes**
+When the bundle is missing, or records a release other than the pinned one, or none, the lane **crashes**
 and prints the install command. One release has to run everywhere, or QA and CI are not the same
 check.
 

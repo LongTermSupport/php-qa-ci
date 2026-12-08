@@ -44,9 +44,10 @@ final class ActionsQaInstallerTest extends TestCase
 
     private const string X86_64 = 'x86_64';
 
-    private const string CURRENT_REPORT = '{"method": "1.1.0", "toolchain": "' . ActionsQaBinary::VERSION . '"}';
+    /** What every release's program answers to `version --json`: the specification versions, never its release. */
+    private const string CURRENT_REPORT = '{"method": "1.1.0", "toolchain": "0.2.0"}';
 
-    private const string OLD_REPORT = '{"method": "1.0.0", "toolchain": "0.1.0"}';
+    private const string OLD_RELEASE = '0.1.0';
 
     private const string OLD_PROGRAM = 'the old program';
 
@@ -101,6 +102,7 @@ final class ActionsQaInstallerTest extends TestCase
         self::assertSame(0, $exit, $this->errors->fetch());
         self::assertSame([ActionsQaBinary::installScriptUrl()], $this->requests);
         self::assertSame(self::NEW_PROGRAM, \Safe\file_get_contents(ActionsQaBinary::path($this->library->path)));
+        self::assertSame(ActionsQaBinary::VERSION, ActionsQaBinary::recordedRelease(ActionsQaBinary::installDir($this->library->path)), 'the install does not record the release it verified');
 
         $install = $this->processes->specs[0];
         self::assertSame('sh', $install->command[0]);
@@ -127,25 +129,22 @@ final class ActionsQaInstallerTest extends TestCase
     #[Test]
     public function anInstallAlreadyAtThePinnedReleaseDownloadsAndRunsNothing(): void
     {
-        $this->library->write(ActionsQaBinary::INSTALL_DIR . self::PROGRAM, self::OLD_PROGRAM);
-        \Safe\chmod(ActionsQaBinary::path($this->library->path), 0o755);
-        $this->processes->willSucceed(self::CURRENT_REPORT);
+        $this->installed(ActionsQaBinary::VERSION);
 
         $exit = $this->installer()->run($this->library->path);
 
         self::assertSame(0, $exit);
         self::assertSame([], $this->requests);
-        self::assertSame([$this->versionProbe(ActionsQaBinary::path($this->library->path))], array_map(static fn (ProcessSpecDto $spec): array => $spec->command, $this->processes->specs));
+        self::assertSame([], $this->processes->specs);
         self::assertSame(\sprintf("actions-qa-ci %s is already installed in %s\n", ActionsQaBinary::VERSION, ActionsQaBinary::installDir($this->library->path)), $this->output->fetch());
     }
 
     #[Test]
     public function anInstallOfAnotherReleaseIsReplacedWhole(): void
     {
-        $this->library->write(ActionsQaBinary::INSTALL_DIR . self::PROGRAM, self::OLD_PROGRAM);
+        $this->installed(self::OLD_RELEASE);
         $this->library->write(ActionsQaBinary::INSTALL_DIR . '/LICENSES/gone.txt', 'a file the new release does not ship');
-        \Safe\chmod(ActionsQaBinary::path($this->library->path), 0o755);
-        $this->processes->willSucceed(self::OLD_REPORT)->willRun($this->installScriptThatInstalls(self::NEW_PROGRAM))->willSucceed(self::CURRENT_REPORT);
+        $this->processes->willRun($this->installScriptThatInstalls(self::NEW_PROGRAM))->willSucceed(self::CURRENT_REPORT);
 
         $exit = $this->installer()->run($this->library->path);
 
@@ -153,6 +152,24 @@ final class ActionsQaInstallerTest extends TestCase
         self::assertSame(self::NEW_PROGRAM, \Safe\file_get_contents(ActionsQaBinary::path($this->library->path)));
         self::assertFileDoesNotExist(ActionsQaBinary::installDir($this->library->path) . '/LICENSES/gone.txt');
         self::assertStringStartsWith(\sprintf("Replacing actions-qa-ci 0.1.0 with %s\n", ActionsQaBinary::VERSION), $this->output->fetch());
+    }
+
+    /**
+     * An install an earlier php-qa-ci made carries no record of its release, and its program
+     * reports the same toolchain as the pinned release's, so it is replaced rather than taken as current.
+     */
+    #[Test]
+    public function anInstallWithNoRecordedReleaseIsReplaced(): void
+    {
+        $this->installed(null);
+        $this->processes->willRun($this->installScriptThatInstalls(self::NEW_PROGRAM))->willSucceed(self::CURRENT_REPORT);
+
+        $exit = $this->installer()->run($this->library->path);
+
+        self::assertSame(0, $exit, $this->errors->fetch());
+        self::assertSame([ActionsQaBinary::installScriptUrl()], $this->requests);
+        self::assertSame(self::NEW_PROGRAM, \Safe\file_get_contents(ActionsQaBinary::path($this->library->path)));
+        self::assertStringStartsWith(\sprintf("Replacing actions-qa-ci (a release no install recorded) with %s\n", ActionsQaBinary::VERSION), $this->output->fetch());
     }
 
     /** The point of the pin: a script that is not the one php-qa-ci reviewed is never executed. */
@@ -195,9 +212,8 @@ final class ActionsQaInstallerTest extends TestCase
     #[Test]
     public function aFailedInstallScriptIsReportedWithItsExitAndLeavesTheOldInstallInPlace(): void
     {
-        $this->library->write(ActionsQaBinary::INSTALL_DIR . self::PROGRAM, self::OLD_PROGRAM);
-        \Safe\chmod(ActionsQaBinary::path($this->library->path), 0o755);
-        $this->processes->willSucceed(self::OLD_REPORT)->willFail(1, "install.sh: could not download\n");
+        $this->installed(self::OLD_RELEASE);
+        $this->processes->willFail(1, "install.sh: could not download\n");
 
         $exit = $this->installer()->run($this->library->path);
 
@@ -208,15 +224,15 @@ final class ActionsQaInstallerTest extends TestCase
     }
 
     #[Test]
-    public function aStagedBundleReportingAnotherReleaseIsRefused(): void
+    public function aStagedBundleWhoseProgramDoesNotAnswerIsRefused(): void
     {
-        $this->processes->willRun($this->installScriptThatInstalls(self::NEW_PROGRAM))->willSucceed(self::OLD_REPORT);
+        $this->processes->willRun($this->installScriptThatInstalls(self::NEW_PROGRAM))->willFail(126, 'cannot execute binary file');
 
         $exit = $this->installer()->run($this->library->path);
 
         self::assertSame(1, $exit);
         self::assertDirectoryDoesNotExist(ActionsQaBinary::installDir($this->library->path));
-        self::assertStringContainsString(\sprintf('reports 0.1.0, not the pinned %s', ActionsQaBinary::VERSION), $this->errors->fetch());
+        self::assertStringContainsString('the bundle install.sh installed does not answer version --json (exit 126)', $this->errors->fetch());
         self::assertSame([], $this->stagingLeftovers());
     }
 
@@ -245,9 +261,7 @@ final class ActionsQaInstallerTest extends TestCase
     #[Test]
     public function installIsTheModeWhenNoneIsNamed(): void
     {
-        $this->library->write(ActionsQaBinary::INSTALL_DIR . self::PROGRAM, self::OLD_PROGRAM);
-        \Safe\chmod(ActionsQaBinary::path($this->library->path), 0o755);
-        $this->processes->willSucceed(self::CURRENT_REPORT)->willSucceed(self::CURRENT_REPORT);
+        $this->installed(ActionsQaBinary::VERSION);
 
         self::assertSame(0, $this->installer()->run($this->library->path));
         self::assertSame(0, $this->installer()->run($this->library->path, ActionsQaInstaller::MODE_INSTALL));
@@ -305,9 +319,7 @@ final class ActionsQaInstallerTest extends TestCase
     #[Test]
     public function anOfflineBuildWithThePinnedReleaseInPlaceSaysItIsInstalled(): void
     {
-        $this->library->write(ActionsQaBinary::INSTALL_DIR . self::PROGRAM, self::OLD_PROGRAM);
-        \Safe\chmod(ActionsQaBinary::path($this->library->path), 0o755);
-        $this->processes->willSucceed(self::CURRENT_REPORT);
+        $this->installed(ActionsQaBinary::VERSION);
 
         self::assertSame(0, $this->installer(offline: true)->run($this->library->path));
         self::assertSame([], $this->requests);
@@ -416,19 +428,17 @@ final class ActionsQaInstallerTest extends TestCase
         self::assertStringContainsString(\sprintf('%s/install.sh', $assets->path), $this->errors->fetch());
     }
 
-    /** The state check is read-only: it asks the installed program its release and fetches nothing. */
+    /** The state check is read-only: it reads the install's record of its release, runs nothing and fetches nothing. */
     #[Test]
     public function theStateOfThePinnedReleaseInstalledIsReportedAsCurrent(): void
     {
-        $this->library->write(ActionsQaBinary::INSTALL_DIR . self::PROGRAM, self::OLD_PROGRAM);
-        \Safe\chmod(ActionsQaBinary::path($this->library->path), 0o755);
-        $this->processes->willSucceed(self::CURRENT_REPORT);
+        $this->installed(ActionsQaBinary::VERSION);
 
         $exit = $this->installer()->run($this->library->path, ActionsQaInstaller::MODE_STATE);
 
         self::assertSame(0, $exit);
         self::assertSame([], $this->requests);
-        self::assertSame([$this->versionProbe(ActionsQaBinary::path($this->library->path))], array_map(static fn (ProcessSpecDto $spec): array => $spec->command, $this->processes->specs));
+        self::assertSame([], $this->processes->specs);
         self::assertSame(\sprintf("actions-qa-ci %s, the pinned release, is installed in %s.\n", ActionsQaBinary::VERSION, ActionsQaBinary::installDir($this->library->path)), $this->output->fetch());
     }
 
@@ -454,9 +464,7 @@ final class ActionsQaInstallerTest extends TestCase
     #[Test]
     public function theStateOfAnotherReleaseIsReportedWithTheCommandThatReplacesIt(): void
     {
-        $this->library->write(ActionsQaBinary::INSTALL_DIR . self::PROGRAM, self::OLD_PROGRAM);
-        \Safe\chmod(ActionsQaBinary::path($this->library->path), 0o755);
-        $this->processes->willSucceed(self::OLD_REPORT);
+        $this->installed(self::OLD_RELEASE);
 
         $exit = $this->installer()->run($this->library->path, ActionsQaInstaller::MODE_STATE);
 
@@ -475,17 +483,15 @@ final class ActionsQaInstallerTest extends TestCase
     }
 
     #[Test]
-    public function theStateOfABundleThatReportsNoReleaseSaysSo(): void
+    public function theStateOfAnInstallWithNoRecordedReleaseSaysSo(): void
     {
-        $this->library->write(ActionsQaBinary::INSTALL_DIR . self::PROGRAM, self::OLD_PROGRAM);
-        \Safe\chmod(ActionsQaBinary::path($this->library->path), 0o755);
-        $this->processes->willFail(1, 'it crashed');
+        $this->installed(null);
 
         $exit = $this->installer()->run($this->library->path, ActionsQaInstaller::MODE_STATE);
 
         self::assertSame(ActionsQaInstaller::EXIT_NOT_CURRENT, $exit);
         self::assertStringStartsWith(
-            \sprintf('%s holds an actions-qa-ci that reports no readable release, not the pinned %s, ', ActionsQaBinary::installDir($this->library->path), ActionsQaBinary::VERSION),
+            \sprintf('%s holds an actions-qa-ci whose release no install recorded, not the pinned %s, ', ActionsQaBinary::installDir($this->library->path), ActionsQaBinary::VERSION),
             $this->output->fetch(),
         );
     }
@@ -526,6 +532,20 @@ final class ActionsQaInstallerTest extends TestCase
     private function versionProbe(string $program): array
     {
         return [$program, 'version', '--json'];
+    }
+
+    /**
+     * An installed program, with the installer's record of its release beside it.
+     *
+     * @param string|null $release the recorded release, or null for an install with no record
+     */
+    private function installed(?string $release): void
+    {
+        $this->library->write(ActionsQaBinary::INSTALL_DIR . self::PROGRAM, self::OLD_PROGRAM);
+        \Safe\chmod(ActionsQaBinary::path($this->library->path), 0o755);
+        if (null !== $release) {
+            $this->library->write(ActionsQaBinary::INSTALL_DIR . '/' . ActionsQaBinary::RELEASE_FILE, $release . "\n");
+        }
     }
 
     private function installer(string $script = self::SCRIPT, bool $offline = false): ActionsQaInstaller

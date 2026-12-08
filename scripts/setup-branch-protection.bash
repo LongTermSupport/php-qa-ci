@@ -13,10 +13,10 @@ set -euo pipefail
 #   ./setup-branch-protection.bash --harden           # Maximum protection
 #   ./setup-branch-protection.bash --branch php8.4    # Protect a named branch instead
 #
-# The required status check is the name of the QA job of the pipeline workflow:
-# "QA Pipeline", in templates/github-actions/php-qa-ci.yml (installed as
-# .github/workflows/qa.yml). GitHub keys Actions contexts by JOB name, not
-# workflow name.
+# The required status checks are the names of the two legs of the QA job of the
+# pipeline workflow: "QA Pipeline" (x86_64) and "QA Pipeline on arm64", in
+# templates/github-actions/php-qa-ci.yml (installed as .github/workflows/qa.yml).
+# GitHub keys Actions contexts by JOB name, not workflow name.
 #
 # ============================================================================
 
@@ -170,7 +170,7 @@ def enabled_of(node):
 # reports for Actions jobs. A stale context here would block every merge forever;
 # RequiredStatusChecksAreProducedTest fails on one that neither this repository's
 # workflows nor the template produce.
-OUR_CONTEXTS = ["QA Pipeline"]
+OUR_CONTEXTS = ["QA Pipeline", "QA Pipeline on arm64"]
 
 # required_status_checks: preserve every existing context (both the legacy
 # `contexts` list and the newer `checks` objects), then add ours.

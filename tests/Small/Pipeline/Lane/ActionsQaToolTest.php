@@ -57,8 +57,6 @@ final class ActionsQaToolTest extends TestCase
 
     private const string WORKFLOWS = ".github/workflows/qa.yml\n";
 
-    private const string CURRENT_REPORT = '{"method": "1.1.0", "toolchain": "' . ActionsQaBinary::VERSION . '"}';
-
     private const string FINDING = ".github/workflows/qa.yml:12:7 actionsqaci.actionlint.expression \"github.head_ref\" is potentially untrusted\nrule-doc actionsqaci.actionlint.expression\n1 findings\n";
 
     private const string IDENTIFIER_FOOTER = "\n🪪  phpqaci.actionsQa  (vendor/bin/rule-doc phpqaci.actionsQa)\n";
@@ -66,6 +64,8 @@ final class ActionsQaToolTest extends TestCase
     private const string FAKE_LIBRARY = 'library';
 
     private const string CLEAN = "0 findings\n";
+
+    private const string OLD_RELEASE = '0.1.0';
 
     private const string INSTALL_WITH = "Install it with:\n";
 
@@ -90,7 +90,7 @@ final class ActionsQaToolTest extends TestCase
     public function aCleanCheckPassesAndPrintsWhatTheToolSaid(): void
     {
         $this->install();
-        $this->factory->processes->willSucceed(self::WORKFLOWS)->willSucceed(self::CURRENT_REPORT)->willSucceed(self::CLEAN);
+        $this->factory->processes->willSucceed(self::WORKFLOWS)->willSucceed(self::CLEAN);
 
         $result = $this->tool()->run($this->context());
 
@@ -98,12 +98,15 @@ final class ActionsQaToolTest extends TestCase
         self::assertSame(self::CLEAN, $this->factory->output->fetch());
     }
 
-    /** The probes and the check are quiet, run in the project root, and ask what the lane needs, in order. */
+    /**
+     * The probe and the check are quiet, run in the project root, and ask what the lane needs, in
+     * order. The program is not asked its release: it cannot name it, so the install's record is read.
+     */
     #[Test]
-    public function theLaneProbesTheWorkflowsThenTheVersionThenChecksFromTheProjectRoot(): void
+    public function theLaneProbesTheWorkflowsThenChecksFromTheProjectRoot(): void
     {
         $this->install();
-        $this->factory->processes->willSucceed(self::WORKFLOWS)->willSucceed(self::CURRENT_REPORT)->willSucceed(self::CLEAN);
+        $this->factory->processes->willSucceed(self::WORKFLOWS)->willSucceed(self::CLEAN);
 
         $this->tool()->run($this->context());
 
@@ -111,7 +114,6 @@ final class ActionsQaToolTest extends TestCase
         self::assertSame(
             [
                 ['git', 'ls-files', '--cached', '--', '.github/workflows'],
-                [$binary, 'version', '--json'],
                 [$binary, 'check', '--format', 'agent'],
             ],
             array_map(static fn (ProcessSpecDto $spec): array => $spec->command, $this->factory->processes->specs),
@@ -126,7 +128,7 @@ final class ActionsQaToolTest extends TestCase
     public function findingsFailTheLaneAndThePrintedReportNamesThemAndTheIdentifier(): void
     {
         $this->install();
-        $this->factory->processes->willSucceed(self::WORKFLOWS)->willSucceed(self::CURRENT_REPORT)->willFail(1, self::FINDING);
+        $this->factory->processes->willSucceed(self::WORKFLOWS)->willFail(1, self::FINDING);
 
         $result = $this->tool()->run($this->context());
 
@@ -141,7 +143,7 @@ final class ActionsQaToolTest extends TestCase
     public function anExitOtherThanZeroOrOneIsACrashSayingWhatItMeans(int $exitCode, string $summary): void
     {
         $this->install();
-        $this->factory->processes->willSucceed(self::WORKFLOWS)->willSucceed(self::CURRENT_REPORT)->willFail($exitCode, "actions-qa: something\n");
+        $this->factory->processes->willSucceed(self::WORKFLOWS)->willFail($exitCode, "actions-qa: something\n");
 
         $result = $this->tool()->run($this->context());
 
@@ -205,15 +207,16 @@ final class ActionsQaToolTest extends TestCase
     #[Test]
     public function anInstallOfAnotherReleaseIsACrashNamingBothAndTheInstallCommand(): void
     {
-        $this->install();
-        $this->factory->processes->willSucceed(self::WORKFLOWS)->willSucceed('{"toolchain": "0.1.0"}');
+        $this->install(self::OLD_RELEASE);
+        $this->factory->processes->willSucceed(self::WORKFLOWS);
 
         $result = $this->tool()->run($this->context());
 
         self::assertSame(ToolOutcomeEnum::Crashed, $result->outcome);
         self::assertSame(self::BROKEN_INSTALL, $result->summary);
+        self::assertCount(1, $this->factory->processes->specs);
         self::assertSame(
-            \sprintf("The installed actions-qa-ci reports 0.1.0 but this checkout pins %s.\n", ActionsQaBinary::VERSION)
+            \sprintf("The installed actions-qa-ci is release 0.1.0 but this checkout pins %s.\n", ActionsQaBinary::VERSION)
             . "One pinned release has to run in every environment, or QA and CI are not the same check.\n"
             . self::INSTALL_WITH
             . '  ' . ActionsQaBinary::installCommand($this->libraryRoot) . "\n"
@@ -222,16 +225,23 @@ final class ActionsQaToolTest extends TestCase
         );
     }
 
+    /**
+     * An install with no record of its release (one an earlier php-qa-ci made) is not taken to be
+     * the pinned one, whatever its program reports: every release reports the same toolchain.
+     */
     #[Test]
-    public function aVersionProbeThatFailsIsReportedAsNothingReadable(): void
+    public function anInstallWithNoRecordedReleaseIsACrash(): void
     {
-        $this->install();
-        $this->factory->processes->willSucceed(self::WORKFLOWS)->willFail(126, 'cannot execute binary file');
+        $this->install(null);
+        $this->factory->processes->willSucceed(self::WORKFLOWS);
 
         $result = $this->tool()->run($this->context());
 
         self::assertSame(ToolOutcomeEnum::Crashed, $result->outcome);
-        self::assertStringContainsString('reports nothing readable (exit 126)', $this->factory->output->fetch());
+        self::assertStringContainsString(
+            \sprintf('The installed actions-qa-ci is of a release no install recorded but this checkout pins %s.', ActionsQaBinary::VERSION),
+            $this->factory->output->fetch(),
+        );
     }
 
     #[Test]
@@ -256,7 +266,7 @@ final class ActionsQaToolTest extends TestCase
     public function anAarch64HostRunsTheSameInstall(): void
     {
         $this->install();
-        $this->factory->processes->willSucceed(self::WORKFLOWS)->willSucceed(self::CURRENT_REPORT)->willSucceed(self::CLEAN);
+        $this->factory->processes->willSucceed(self::WORKFLOWS)->willSucceed(self::CLEAN);
 
         $result = new ActionsQaTool(self::LINUX, 'aarch64')->run($this->context());
 
@@ -303,20 +313,20 @@ final class ActionsQaToolTest extends TestCase
     public function anOfflineBuildWithThePinnedBundleChecksAsUsual(): void
     {
         $this->install();
-        $this->factory->processes->willSucceed(self::WORKFLOWS)->willSucceed(self::CURRENT_REPORT)->willFail(1, self::FINDING);
+        $this->factory->processes->willSucceed(self::WORKFLOWS)->willFail(1, self::FINDING);
 
         $result = $this->tool()->run($this->context(offline: true));
 
         self::assertSame(ToolOutcomeEnum::Failed, $result->outcome);
-        self::assertCount(3, $this->factory->processes->specs);
+        self::assertCount(2, $this->factory->processes->specs);
     }
 
     /** Another release on an offline host is still a broken install, and the command it names installs offline. */
     #[Test]
     public function anOfflineBuildWithAnotherReleaseCrashesNamingTheOfflineInstallCommand(): void
     {
-        $this->install();
-        $this->factory->processes->willSucceed(self::WORKFLOWS)->willSucceed('{"toolchain": "0.1.0"}');
+        $this->install(self::OLD_RELEASE);
+        $this->factory->processes->willSucceed(self::WORKFLOWS);
 
         $result = $this->tool()->run($this->context(offline: true));
 
@@ -338,11 +348,20 @@ final class ActionsQaToolTest extends TestCase
         return new ActionsQaTool(self::LINUX, self::X86_64);
     }
 
-    /** An executable stand-in for the installed program in the fake library. */
-    private function install(): void
+    /**
+     * An executable stand-in for the installed program in the fake library, with the installer's
+     * record of the release beside it.
+     *
+     * @param string|null $release the recorded release, or null for an install with no record
+     */
+    private function install(?string $release = ActionsQaBinary::VERSION): void
     {
-        $program = $this->factory->project->write(self::FAKE_LIBRARY . '/' . ActionsQaBinary::INSTALL_DIR . '/bin/actions-qa', "#!/bin/sh\n");
+        $installDir = self::FAKE_LIBRARY . '/' . ActionsQaBinary::INSTALL_DIR;
+        $program    = $this->factory->project->write($installDir . '/bin/actions-qa', "#!/bin/sh\n");
         \Safe\chmod($program, 0o755);
+        if (null !== $release) {
+            $this->factory->project->write($installDir . '/' . ActionsQaBinary::RELEASE_FILE, $release . "\n");
+        }
     }
 
     /** The fixture's config with the library root moved, so its install directory is the test's. */

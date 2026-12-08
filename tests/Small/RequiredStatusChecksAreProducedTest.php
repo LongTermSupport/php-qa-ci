@@ -23,7 +23,9 @@ use Symfony\Component\Yaml\Yaml;
  * requires; each must be a job name a workflow under .github/workflows produces. A job whose
  * name GitHub can only resolve at run time (a `${{ }}` expression, a matrix, a reusable-workflow
  * call) is reported as dynamic rather than matched: a required context is a fixed string, and
- * whether one of those produces it cannot be decided from the files.
+ * whether one of those produces it cannot be decided from the files. The one exception is a job
+ * named `${{ matrix.<key> }}` whose matrix is a list of `include` entries alone, each giving that
+ * key a plain string: GitHub runs exactly those legs, so each leg's name is known from the file.
  *
  * @internal
  */
@@ -43,6 +45,9 @@ final class RequiredStatusChecksAreProducedTest extends TestCase
     private const string CONTEXTS_ASSIGNMENT = '/^OUR_CONTEXTS = (\[.*\])$/m';
 
     private const string EXPRESSION = '${{';
+
+    // A job name that is one matrix value and nothing else.
+    private const string MATRIX_NAME = '/^\$\{\{ matrix\.([A-Za-z_][A-Za-z0-9_-]*) \}\}$/';
 
     private const string KEY_NAME = 'name';
 
@@ -67,6 +72,24 @@ final class RequiredStatusChecksAreProducedTest extends TestCase
             runs-on: ubuntu-latest
           called:
             uses: ./.github/workflows/reusable.yml
+          legs:
+            name: ${{ matrix.check }}
+            strategy:
+              matrix:
+                include:
+                  - runner: ubuntu-24.04
+                    check: Legs
+                  - runner: ubuntu-24.04-arm
+                    check: Legs on arm64
+            runs-on: ${{ matrix.runner }}
+          crossed:
+            name: ${{ matrix.check }}
+            strategy:
+              matrix:
+                php: ['8.4', '8.5']
+                include:
+                  - check: Crossed
+            runs-on: ubuntu-latest
         YAML;
 
     #[Test]
@@ -125,7 +148,7 @@ final class RequiredStatusChecksAreProducedTest extends TestCase
     public function aJobIsProducedByItsNameOrElseItsId(): void
     {
         self::assertSame(
-            ['QA Pipeline', 'lint'],
+            ['QA Pipeline', 'lint', 'Legs', 'Legs on arm64'],
             $this->producedContexts(self::FIXTURE_JOBS, self::FIXTURE_FILE)['static'],
         );
     }
@@ -138,6 +161,7 @@ final class RequiredStatusChecksAreProducedTest extends TestCase
                 'fixture.yml jobs.versioned: PHP QA (${{ needs.detect.outputs.php }}) (an expression)',
                 'fixture.yml jobs.matrixed: Tests (a matrix appends its values)',
                 'fixture.yml jobs.called: called (a reusable-workflow call is reported as "caller / job")',
+                'fixture.yml jobs.crossed: ${{ matrix.check }} (an expression)',
             ],
             $this->producedContexts(self::FIXTURE_JOBS, self::FIXTURE_FILE)['dynamic'],
         );
@@ -194,6 +218,13 @@ final class RequiredStatusChecksAreProducedTest extends TestCase
             $name = $job[self::KEY_NAME] ?? (string)$id;
             self::assertIsString($name, \sprintf('%s jobs.%s has a name that is not a string.', $file, $id));
 
+            $legs = $this->legNames($job, $name);
+            if (null !== $legs) {
+                $static = [...$static, ...$legs];
+
+                continue;
+            }
+
             $reason = $this->dynamicReason($job, $name);
             if (null === $reason) {
                 $static[] = $name;
@@ -205,6 +236,39 @@ final class RequiredStatusChecksAreProducedTest extends TestCase
         }
 
         return ['static' => $static, 'dynamic' => $dynamic];
+    }
+
+    /**
+     * The names of a job named `${{ matrix.<key> }}` whose matrix is `include` entries alone, each
+     * giving the key a plain string; null for any other job.
+     *
+     * @param array<array-key, mixed> $job
+     *
+     * @return list<string>|null
+     */
+    private function legNames(array $job, string $name): ?array
+    {
+        $key = [];
+        if (1 !== \Safe\preg_match(self::MATRIX_NAME, $name, $key)) {
+            return null;
+        }
+
+        $matrix = \is_array($job['strategy'] ?? null) ? $job['strategy']['matrix'] ?? null : null;
+        if (!\is_array($matrix) || ['include'] !== array_keys($matrix) || !\is_array($matrix['include']) || [] === $matrix['include']) {
+            return null;
+        }
+
+        $names = [];
+        foreach ($matrix['include'] as $leg) {
+            $value = \is_array($leg) ? $leg[$key[1] ?? ''] ?? null : null;
+            if (!\is_string($value) || str_contains($value, self::EXPRESSION)) {
+                return null;
+            }
+
+            $names[] = $value;
+        }
+
+        return $names;
     }
 
     /** @param array<array-key, mixed> $job */

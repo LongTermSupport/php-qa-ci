@@ -199,7 +199,7 @@ final readonly class ActionsQaInstaller implements InstallerOutputsInterface
             return self::EXIT_NOT_CURRENT;
         }
 
-        $installed = $this->reportedVersion($program, $libraryRoot);
+        $installed = ActionsQaBinary::recordedRelease($installDir);
         if (ActionsQaBinary::VERSION === $installed) {
             $this->write(\sprintf('actions-qa-ci %s, the pinned release, is installed in %s.', ActionsQaBinary::VERSION, $installDir));
 
@@ -209,7 +209,7 @@ final readonly class ActionsQaInstaller implements InstallerOutputsInterface
         $this->write(\sprintf(
             '%s holds %s, not the pinned %s, so the actionsQa lane crashes until %s replaces it.',
             $installDir,
-            null === $installed ? 'an actions-qa-ci that reports no readable release' : 'actions-qa-ci ' . $installed,
+            null === $installed ? 'an actions-qa-ci whose release no install recorded' : 'actions-qa-ci ' . $installed,
             ActionsQaBinary::VERSION,
             $command,
         ));
@@ -243,7 +243,7 @@ final readonly class ActionsQaInstaller implements InstallerOutputsInterface
         $installDir = ActionsQaBinary::installDir($libraryRoot);
         $program    = ActionsQaBinary::path($libraryRoot);
         $present    = is_executable($program);
-        $installed  = $present ? $this->reportedVersion($program, $libraryRoot) : null;
+        $installed  = $present ? ActionsQaBinary::recordedRelease($installDir) : null;
         if (ActionsQaBinary::VERSION === $installed) {
             $this->write(\sprintf('actions-qa-ci %s is already installed in %s', ActionsQaBinary::VERSION, $installDir));
 
@@ -273,7 +273,7 @@ final readonly class ActionsQaInstaller implements InstallerOutputsInterface
         }
 
         if ($present) {
-            $this->write(\sprintf('Replacing actions-qa-ci %s with %s', $installed ?? '(a release it could not report)', ActionsQaBinary::VERSION));
+            $this->write(\sprintf('Replacing actions-qa-ci %s with %s', $installed ?? '(a release no install recorded)', ActionsQaBinary::VERSION));
         }
 
         $staging = null;
@@ -349,19 +349,16 @@ final readonly class ActionsQaInstaller implements InstallerOutputsInterface
             throw new RuntimeException(\sprintf('install.sh did not install actions-qa-ci %s (%s)', ActionsQaBinary::VERSION, $result->describeExit()));
         }
 
-        $reported = $this->reportedVersion($bundle . self::PROGRAM, $staging);
-        if (ActionsQaBinary::VERSION !== $reported) {
-            throw new RuntimeException(\sprintf('the bundle install.sh installed reports %s, not the pinned %s', $reported ?? 'no readable version', ActionsQaBinary::VERSION));
+        $probe = $this->processes->run(new ProcessSpecDto([$bundle . self::PROGRAM, 'version', '--json'], $staging, streamOutput: false));
+        if (!$probe->succeeded() || null === ActionsQaBinary::reportedVersion($probe->stdout)) {
+            throw new RuntimeException(\sprintf('the bundle install.sh installed does not answer version --json (%s)', $probe->describeExit()));
         }
 
+        // The verified install.sh is of the pinned release, and the program cannot name its own,
+        // so the release is recorded here, where the lane and the next install read it.
+        \Safe\file_put_contents($bundle . '/' . ActionsQaBinary::RELEASE_FILE, ActionsQaBinary::VERSION . "\n");
+
         return $bundle;
-    }
-
-    private function reportedVersion(string $program, string $cwd): ?string
-    {
-        $result = $this->processes->run(new ProcessSpecDto([$program, 'version', '--json'], $cwd, streamOutput: false));
-
-        return $result->succeeded() ? ActionsQaBinary::reportedVersion($result->stdout) : null;
     }
 
     /** The body at a URL, fetched over HTTP with the request headers given. */

@@ -1,14 +1,17 @@
 # ============================================================================
 # PHP QA CI — Inline-Barrier Workflow Template (autofix → read-only gate)
 # ============================================================================
-# Four jobs, daisy-chained with `needs:`:
+# Five jobs, daisy-chained with `needs:`:
 #
-#   base-gate (PR only) ──► autofix (PR only, WRITES + commits back) ──► gate (READ-ONLY qa)
+#   base-gate (PR only) ──► autofix (PR only, WRITES + commits back) ──► gate (READ-ONLY qa,
+#   scope (the scope gate) ─────────────────────────────────────────────►  x86_64 + arm64)
 #                                                                            │
 #                                                  gate-status (PR only, posts a commit status) ◄─┘
 #
 # 0. base-gate fails a pull request whose head is behind its base branch, before
-#    anything is installed; the other three jobs then do not run.
+#    anything is installed; autofix and gate then do not run. scope decides
+#    what the change needs (actions-qa scope): `docs` skips the gate, `full`
+#    adds the dependency freshness check to it, `changed` runs it as usual.
 #
 # 1. autofix runs ONLY on pull_request. It checks out the PR branch TIP, applies
 #    the fixers in WRITE mode (QA_READONLY=0 → Rector + PHP CS Fixer rewrite),
@@ -46,13 +49,26 @@
 # REQUIRED GITHUB CONFIGURATION
 # -----------------------------
 # - Settings → Actions → General → Workflow permissions → "Read and write".
-# - (Recommended) protect the default branch and require the "QA gate (read-only qa)" check.
+# - (Recommended) protect the default branch and require the "QA gate (read-only qa)" check,
+#   and "QA gate (read-only qa) on arm64" beside it.
+#
+# ARM64
+# -----
+# The gate runs on ubuntu-24.04 (x86_64, the check "QA gate (read-only qa)") and on
+# ubuntu-24.04-arm (aarch64, the check "QA gate (read-only qa) on arm64"), so code
+# that breaks on arm64 fails here. gate-status posts the x86_64 check's name for an
+# auto-fixed commit, with the result of both legs. To opt out of arm64, delete the
+# ubuntu-24.04-arm entry under the gate's `matrix: include:` and stop requiring its
+# check; the actionsQa lane then reports the workflow (actionsqaci.arm64Runner) until
+# .github/actions-qa-ci.yml records why, as an exception for this workflow's path
+# (`actions-qa rule-doc actionsqaci.arm64Runner`).
 #
 # DEFAULT BRANCH IS DYNAMIC (no hardcoded name)
 # ---------------------------------------------
 # `on:` filters cannot use expressions, so rather than hardcode `main`/`master`
-# this template triggers on ALL pushes and GUARDS the gate to run, for push
-# events, only on the default branch (github.event.repository.default_branch).
+# this template triggers on ALL pushes and GUARDS the scope gate, and with it
+# the gate, to run for push events only on the default branch
+# (github.event.repository.default_branch).
 # PRs always run. Net: PR → autofix+gate; push to default (post-merge) → gate;
 # push to a feature branch → skipped (its PR covers it) — no double-runs, no
 # hardcoded branch name. (A feature push with no PR yields an empty skipped run.)
@@ -165,6 +181,68 @@ jobs:
             echo "::error::This pull request is behind ${BASE_REF}. Update the branch (merge or rebase ${BASE_REF} into it) and the run starts again."
             exit 1
           fi
+
+  # --------------------------------------------------------------------------
+  # The scope gate: decides once what the change needs (actions-qa scope), and
+  # which runs the gate makes at all. It runs for a pull request, a run by hand
+  # and a push to the DEFAULT branch (resolved dynamically); a push to any other
+  # branch skips it, and so the gate (its pull request covers it). `docs`: every
+  # changed file is documentation, and the gate is skipped. `full`: a run by
+  # hand, a change to what judges everything (.github/, composer.lock, ...);
+  # the gate then also checks the locked dependencies are current. `changed`:
+  # anything else. A gate that fails gives no answer, which is not `docs` and
+  # not `changed`, so the gate runs in full: a broken gate costs time, never
+  # protection. Every value from the event reaches the script through env:.
+  # --------------------------------------------------------------------------
+  scope:
+    name: Scope
+    if: ${{ github.event_name != 'push' || github.ref_name == github.event.repository.default_branch }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      scope: ${{ steps.gate.outputs.scope }}
+    steps:
+      - name: Checkout with full history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Puts actions-qa on the PATH; the release is the one php-qa-ci pins.
+      - name: Install actions-qa-ci
+        uses: LongTermSupport/actions-qa-ci@a300cf22b89fb2cb6ec7e34a936df80c89c3d6b5 # v0.4.0
+        with:
+          args: version
+
+      # A pull request is measured from its base, a push to the default branch
+      # from the push before it. With no base to compare with, no files are
+      # listed, which actions-qa scope reads as unknown and answers `full`.
+      - name: Decide the scope of the change
+        id: gate
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          HEAD_REF: ${{ github.head_ref }}
+          TITLE: ${{ github.event.pull_request.title }}
+          DEFAULT: ${{ github.event.repository.default_branch }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          base="$PR_BASE"
+          if [ "$EVENT" = push ]; then
+            if [ "$REF" = "refs/heads/$DEFAULT" ]; then
+              base="$BEFORE"
+            else
+              base="$(git merge-base "origin/$DEFAULT" "$GITHUB_SHA" 2>/dev/null || true)"
+            fi
+          fi
+          changed=""
+          if [ -n "$base" ] && git cat-file -e "$base^{commit}" 2>/dev/null; then
+            changed="$(git diff --name-only --no-renames "$base" "$GITHUB_SHA")"
+          fi
+          printf '%s\n' "$changed" |
+            actions-qa scope --event "$EVENT" --ref "$REF" --head-ref "$HEAD_REF" --title "$TITLE" >> "$GITHUB_OUTPUT"
 
   # --------------------------------------------------------------------------
   # PR-only: apply fixers in WRITE mode and commit them back to the PR branch,
@@ -323,20 +401,33 @@ jobs:
 
   # --------------------------------------------------------------------------
   # The read-only gate. `needs: autofix` so it validates the committed-back tip.
-  # Runs on PRs and on push to the DEFAULT branch (resolved dynamically); a push
-  # to a non-default branch is skipped (its PR covers it) — no double-run, no
-  # hardcoded branch name. On the default-branch push autofix is skipped
-  # (result 'skipped', not 'failure'), so the gate runs on the pushed commit.
+  # It runs wherever the scope gate ran and did not answer `docs`: a push to a
+  # non-default branch skipped the scope gate, so the gate is skipped too — no
+  # double-run, no hardcoded branch name. On the default-branch push autofix is
+  # skipped (result 'skipped', not 'failure'), so the gate runs on the pushed
+  # commit. It runs twice, on x86_64 and on arm64 (ubuntu-24.04-arm), each leg
+  # reporting its own check; to opt out of arm64, delete its matrix entry (see
+  # ARM64 in the header).
   # --------------------------------------------------------------------------
   gate:
-    name: QA gate (read-only qa)
-    needs: [base-gate, autofix]
+    # Constants, one per leg: the first is the check to require, and the one
+    # gate-status posts for an auto-fixed commit.
+    name: ${{ matrix.check }}
+    needs: [base-gate, autofix, scope]
     if: >-
       ${{ !cancelled() && needs.base-gate.result != 'failure' && needs.autofix.result != 'failure'
-          && (github.event_name == 'pull_request'
-              || github.event_name == 'workflow_dispatch'
-              || github.ref_name == github.event.repository.default_branch) }}
-    runs-on: ubuntu-latest
+          && needs.scope.result != 'skipped' && needs.scope.outputs.scope != 'docs' }}
+    strategy:
+      # Each leg reports on its own: an arm64-only failure is not hidden by
+      # cancelling the other leg.
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            check: QA gate (read-only qa)
+          - runner: ubuntu-24.04-arm
+            check: QA gate (read-only qa) on arm64
+    runs-on: ${{ matrix.runner }}
     outputs:
       sha: ${{ steps.tip.outputs.sha }}
     steps:
@@ -496,6 +587,15 @@ jobs:
         env:
           CI: 'true'
         run: '"$(composer config bin-dir)/qa" -t allStatic'
+
+      # A full run (by hand, or a change to composer.lock, .github/ or the QA
+      # configuration) also checks that the locked packages are what composer
+      # update would install: drift no diff shows. A `changed` run skips it.
+      - name: Dependency freshness (full runs)
+        if: ${{ needs.scope.outputs.scope != 'changed' }}
+        env:
+          CI: 'true'
+        run: '"$(composer config bin-dir)/qa" -t dependencyFreshness'
 
   # --------------------------------------------------------------------------
   # PR-only: put the gate's result on the commit the gate checked out. The commit

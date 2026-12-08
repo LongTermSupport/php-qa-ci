@@ -181,7 +181,9 @@ final class QaAutofixTemplateReportsTheGateOnThePushedHeadTest extends TestCase
     #[Test]
     public function theStatusContextIsTheNameTheGateJobReports(): void
     {
-        $name = $this->job(self::GATE)->child('name')->string();
+        // The gate is a matrix whose legs each name their check; the first, x86_64 leg's is the one to require.
+        self::assertSame('${{ matrix.check }}', $this->job(self::GATE)->child('name')->string(), 'the gate job is not named by its matrix legs');
+        $name = $this->job(self::GATE)->child('strategy', 'matrix', 'include', 0, 'check')->string();
 
         self::assertNotNull($name, 'the gate job has no name');
         self::assertSame($name, $this->job(self::STATUS_JOB)->child(self::STEPS, 0, self::ENV, 'CONTEXT')->string(), 'a rename of the gate leaves the status under a name nothing requires');

@@ -31,9 +31,34 @@
 # Branch Protection (optional but recommended):
 # - Go to Settings -> Branches, add a rule for your default branch
 # - Check "Require status checks to pass before merging"
-# - Select the check "QA Pipeline". It is the name of the `qa` job and does not
-#   change with the PHP version. (scripts/setup-branch-protection.bash sets it.)
+# - Select the checks "QA Pipeline" and "QA Pipeline on arm64". They are the
+#   names of the two legs of the `qa` job (see ARM64 below) and do not change
+#   with the PHP version. (scripts/setup-branch-protection.bash sets them.)
 #   "PHP QA Pipeline" is the workflow name and is not a selectable status check.
+#
+# ARM64:
+# ------
+# The `qa` job runs the whole pipeline twice, on ubuntu-24.04 (x86_64, the
+# check "QA Pipeline") and on ubuntu-24.04-arm (aarch64, the check "QA Pipeline
+# on arm64"), so code that breaks on arm64 fails here rather than on an Apple
+# silicon laptop, a Graviton server or a Raspberry Pi. To opt out, delete the
+# ubuntu-24.04-arm entry under `matrix: include:` and stop requiring its check.
+# The actionsQa lane then reports the workflow (actionsqaci.arm64Runner) until
+# .github/actions-qa-ci.yml records why, as an exception for this workflow's
+# path: `actions-qa rule-doc actionsqaci.arm64Runner` shows how.
+#
+# SCOPE:
+# ------
+# The first job, `scope`, decides once what the change needs (actions-qa
+# scope): `docs` when every changed file is documentation, and the `qa` job is
+# then skipped (a skipped required check counts as passed); `full` for a run by
+# hand, a change to what judges everything (.github/, composer.lock, ...) and
+# the other full-run triggers; `changed` otherwise. A `changed` run mutates
+# exactly the files the gate measured (infectionDiffBase is the gate's base,
+# unless this workflow's env or qaConfig/qa.php already chooses it); a `full`
+# run leaves Infection to decide its own scope. If the gate itself
+# fails, its answer is empty, which is not `docs`, so the pipeline runs: a
+# broken gate costs time, never protection.
 #
 # CUSTOMIZATION:
 # --------------
@@ -136,10 +161,81 @@ env:
   # useInfection: 0              # Disable infection (default: 1 if pcov or xdebug available)
 
 jobs:
+  # Decides once what the change needs: see "SCOPE" above. Every value from the
+  # event reaches the script through env:, never as text substituted into it.
+  scope:
+    name: Scope
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      scope: ${{ steps.gate.outputs.scope }}
+      base: ${{ steps.gate.outputs.base }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Puts actions-qa on the PATH; the release is the one php-qa-ci pins.
+      - name: Install actions-qa-ci
+        uses: LongTermSupport/actions-qa-ci@a300cf22b89fb2cb6ec7e34a936df80c89c3d6b5 # v0.4.0
+        with:
+          args: version
+
+      # A pull request is measured from its base, a push to the default branch
+      # from the push before it, any other push from its merge base with the
+      # default branch. With no base to compare with, no files are listed, which
+      # actions-qa scope reads as unknown and answers `full`.
+      - name: Decide the scope of the change
+        id: gate
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          HEAD_REF: ${{ github.head_ref }}
+          TITLE: ${{ github.event.pull_request.title }}
+          DEFAULT: ${{ github.event.repository.default_branch }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          base="$PR_BASE"
+          if [ "$EVENT" = push ]; then
+            if [ "$REF" = "refs/heads/$DEFAULT" ]; then
+              base="$BEFORE"
+            else
+              base="$(git merge-base "origin/$DEFAULT" "$GITHUB_SHA" 2>/dev/null || true)"
+            fi
+          fi
+          changed=""
+          if [ -n "$base" ] && git cat-file -e "$base^{commit}" 2>/dev/null; then
+            changed="$(git diff --name-only --no-renames "$base" "$GITHUB_SHA")"
+          else
+            base=""
+          fi
+          printf 'base=%s\n' "$base" >> "$GITHUB_OUTPUT"
+          printf '%s\n' "$changed" |
+            actions-qa scope --event "$EVENT" --ref "$REF" --head-ref "$HEAD_REF" --title "$TITLE" >> "$GITHUB_OUTPUT"
+
   qa:
-    # A constant: this is the status check branch protection requires.
-    name: QA Pipeline
-    runs-on: ubuntu-latest
+    # Constants, one per leg: these are the status checks branch protection
+    # requires. To opt out of arm64, delete its entry: see "ARM64" above.
+    name: ${{ matrix.check }}
+    needs: scope
+    if: ${{ !cancelled() && needs.scope.outputs.scope != 'docs' }}
+    strategy:
+      # Each leg reports on its own: an arm64-only failure is not hidden by
+      # cancelling the other leg.
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            check: QA Pipeline
+            arch: amd64
+          - runner: ubuntu-24.04-arm
+            check: QA Pipeline on arm64
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
     # A lane that hangs would otherwise hold the required check open for hours.
     timeout-minutes: 45
 
@@ -156,13 +252,17 @@ jobs:
       # A pull request whose head is behind its base describes a tree that will
       # never be merged, so the run stops here, before PHP is set up or
       # anything is installed. The base branch is fetched by the full-history
-      # checkout above. Branch names and shas reach the script as variables.
+      # checkout above. Branch names and shas reach the script as variables. A
+      # run that is not for a pull request has no base, and the step passes.
       - name: Require the branch to be up to date with its base
-        if: github.event_name == 'pull_request'
         env:
           BASE_REF: ${{ github.event.pull_request.base.ref }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
+          if [ -z "${BASE_REF}" ]; then
+            echo "Not a pull request: there is no base to be behind."
+            exit 0
+          fi
           if ! git merge-base --is-ancestor "origin/${BASE_REF}" "${HEAD_SHA}"; then
             echo "::error::This pull request is behind ${BASE_REF}. Update the branch (merge or rebase ${BASE_REF} into it) and the run starts again."
             exit 1
@@ -205,9 +305,9 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ${{ steps.composer-cache.outputs.dir }}
-          key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.lock') }}
+          key: ${{ runner.os }}-${{ runner.arch }}-composer-${{ hashFiles('**/composer.lock') }}
           restore-keys: |
-            ${{ runner.os }}-composer-
+            ${{ runner.os }}-${{ runner.arch }}-composer-
 
       - name: Install dependencies
         run: composer install --no-interaction --no-progress --prefer-dist --optimize-autoloader
@@ -231,18 +331,27 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: var/qa/cache
-          key: ${{ runner.os }}-qa-cache-${{ steps.php.outputs.version }}-${{ hashFiles('**/composer.lock') }}
+          # Per CPU: the cache holds what the tools built for this runner.
+          key: ${{ runner.os }}-${{ runner.arch }}-qa-cache-${{ steps.php.outputs.version }}-${{ hashFiles('**/composer.lock') }}
           restore-keys: |
-            ${{ runner.os }}-qa-cache-${{ steps.php.outputs.version }}-
+            ${{ runner.os }}-${{ runner.arch }}-qa-cache-${{ steps.php.outputs.version }}-
 
-      # Read-only: the fixers dry-run and fail on a pending change.
+      # Read-only: the fixers dry-run and fail on a pending change. A `changed`
+      # run mutates the files the scope gate measured, from the same base; a
+      # `full` run (or one whose gate gave no base) leaves Infection's own scope.
       - name: Run QA Pipeline
         env:
           QA: ${{ steps.locate.outputs.qa }}
           QA_READONLY: '1'
           QA_TOOL: ${{ inputs.qa_tools || 'all' }}
+          SCOPE: ${{ needs.scope.outputs.scope }}
+          BASE: ${{ needs.scope.outputs.base }}
           useInfection: ${{ github.event_name == 'push' && '0' || '1' }}
         run: |
+          echo "Scope of the change: ${SCOPE:-unknown}"
+          if [ "$SCOPE" = changed ] && [ -n "$BASE" ] && [ -z "${infectionDiffBase:-}" ]; then
+            export infectionDiffBase="$BASE"
+          fi
           if [ "$QA_TOOL" = "all" ]; then
             echo "Running full QA pipeline"
             "$QA"
@@ -255,7 +364,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: test-results
+          name: test-results-${{ matrix.arch }}
           path: |
             var/qa/phpunit_logs/
             var/qa/infection/
@@ -265,7 +374,7 @@ jobs:
         if: success() || failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: coverage
+          name: coverage-${{ matrix.arch }}
           path: |
             var/qa/phpunit_coverage/
             var/qa/phpunit_logs/coverage.clover
@@ -288,10 +397,11 @@ jobs:
       pull-requests: write
 
     steps:
+      # Both legs measure the same tests; the x86_64 leg's report is the one shown.
       - name: Download coverage
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          name: coverage
+          name: coverage-amd64
           path: coverage
 
       - name: Code Coverage Summary

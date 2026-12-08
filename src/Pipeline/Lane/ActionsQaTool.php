@@ -97,12 +97,12 @@ final readonly class ActionsQaTool implements ToolInterface
             return $this->reportInstallCommand($context, $libraryRoot);
         }
 
-        $probe    = $this->quiet($context, $program, 'version', '--json');
-        $reported = $probe->succeeded() ? ActionsQaBinary::reportedVersion($probe->stdout) : null;
-        if (ActionsQaBinary::VERSION !== $reported) {
+        // The program cannot name its own release, so the installer's record of it is what is read.
+        $installed = ActionsQaBinary::recordedRelease(ActionsQaBinary::installDir($libraryRoot));
+        if (ActionsQaBinary::VERSION !== $installed) {
             $context->writeln(\sprintf(
-                'The installed actions-qa-ci reports %s but this checkout pins %s.',
-                $reported ?? \sprintf('nothing readable (%s)', $probe->describeExit()),
+                'The installed actions-qa-ci is %s but this checkout pins %s.',
+                null === $installed ? 'of a release no install recorded' : 'release ' . $installed,
                 ActionsQaBinary::VERSION,
             ));
             $context->writeln('One pinned release has to run in every environment, or QA and CI are not the same check.');
