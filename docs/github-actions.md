@@ -412,7 +412,9 @@ composer require --dev lts/php-qa-ci:dev-php8.5@dev
 
 **A required check that never reports**
 
-- The check to require is `QA Pipeline`, the job name; "PHP QA Pipeline" is the workflow name
+- The checks to require are `QA Pipeline` and `QA Pipeline on arm64`, the names of the job's
+  legs; "PHP QA Pipeline" is the workflow name. A workflow without its arm64 leg never reports
+  `QA Pipeline on arm64`: stop requiring it (`scripts/setup-branch-protection.bash --no-arm64`)
 - A pull request with merge conflicts starts no `pull_request` run: resolve them
 - A push to a default branch not listed under `push: branches:` starts no run: list it
 

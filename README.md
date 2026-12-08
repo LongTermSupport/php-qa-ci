@@ -387,8 +387,9 @@ vendor/lts/php-qa-ci/scripts/setup-branch-protection.bash --harden
 PHP-QA-CI runs these GitHub Actions workflows from `.github/workflows/`:
 
 - **`qa.yml`** -- Runs the pipeline once per pull request push and once per push to `php8.5`; its
-  job runs on x86_64 and arm64, and its legs are the required checks `QA Pipeline` and
-  `QA Pipeline on arm64`. An identical copy of the `php-qa-ci.yml` template below
+  job runs on x86_64 and arm64, and its legs are the checks `QA Pipeline` and
+  `QA Pipeline on arm64` (`php8.5` requires the first; `scripts/setup-branch-protection.bash`
+  adds the second when an admin runs it). An identical copy of the `php-qa-ci.yml` template below
 - **`release.yml`** -- Releases from `CHANGELOG.md` after a green push to `php8.5`
 - **`update-deps.yml`** -- Daily scheduled workflow that updates all dependencies (Composer, PHARs via PHIVE, the Rector PHAR), runs the full QA pipeline with the fixers applying any new rules, and opens a PR if green; that PR is merged after an independent review, never automatically (see [CLAUDE/tool-currency.md](CLAUDE/tool-currency.md))
 

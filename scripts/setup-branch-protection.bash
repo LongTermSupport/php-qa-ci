@@ -12,11 +12,14 @@ set -euo pipefail
 #   ./setup-branch-protection.bash                    # Standard protection, default branch
 #   ./setup-branch-protection.bash --harden           # Maximum protection
 #   ./setup-branch-protection.bash --branch php8.4    # Protect a named branch instead
+#   ./setup-branch-protection.bash --no-arm64         # A workflow whose arm64 leg was removed
 #
 # The required status checks are the names of the two legs of the QA job of the
 # pipeline workflow: "QA Pipeline" (x86_64) and "QA Pipeline on arm64", in
 # templates/github-actions/php-qa-ci.yml (installed as .github/workflows/qa.yml).
-# GitHub keys Actions contexts by JOB name, not workflow name.
+# GitHub keys Actions contexts by JOB name, not workflow name. A repository that
+# opted out of the arm64 leg passes --no-arm64, or the arm64 check it requires
+# never reports and every merge waits for ever.
 #
 # ============================================================================
 
@@ -27,9 +30,11 @@ NC='\033[0m'
 
 HARDEN_MODE=false
 BRANCH=""
+ARM64=true
 while (( $# > 0 )); do
     case "$1" in
         --harden) HARDEN_MODE=true ;;
+        --no-arm64) ARM64=false ;;
         --branch)
             if [[ -z "${2:-}" ]]; then
                 echo -e "${RED}Error: --branch requires a branch name${NC}" >&2
@@ -40,7 +45,7 @@ while (( $# > 0 )); do
             ;;
         *)
             echo -e "${RED}Error: unknown argument '$1'${NC}" >&2
-            echo "Usage: $0 [--harden] [--branch <name>]" >&2
+            echo "Usage: $0 [--harden] [--branch <name>] [--no-arm64]" >&2
             exit 1
             ;;
     esac
@@ -144,11 +149,11 @@ fi
 # The GitHub GET and PUT schemas are asymmetric (GET nests {enabled: bool}
 # objects; PUT wants flat booleans and login/slug arrays), so a structured
 # transform is required — hence python rather than a shell splice.
-python3 - "$tmp_current" "$tmp_payload" "$ENFORCE_ADMINS" "$REQUIRED_APPROVALS" "$SIGNED_COMMITS" <<'PYTHON_MERGE'
+python3 - "$tmp_current" "$tmp_payload" "$ENFORCE_ADMINS" "$REQUIRED_APPROVALS" "$SIGNED_COMMITS" "$ARM64" <<'PYTHON_MERGE'
 import json
 import sys
 
-current_path, payload_path, enforce_admins, approvals, signed = sys.argv[1:6]
+current_path, payload_path, enforce_admins, approvals, signed, arm64 = sys.argv[1:7]
 
 with open(current_path) as fh:
     current = json.load(fh) or {}
@@ -171,6 +176,8 @@ def enabled_of(node):
 # RequiredStatusChecksAreProducedTest fails on one that neither this repository's
 # workflows nor the template produce.
 OUR_CONTEXTS = ["QA Pipeline", "QA Pipeline on arm64"]
+if not as_bool(arm64):
+    OUR_CONTEXTS = [context for context in OUR_CONTEXTS if not context.endswith(" on arm64")]
 
 # required_status_checks: preserve every existing context (both the legacy
 # `contexts` list and the newer `checks` objects), then add ours.

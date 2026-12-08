@@ -42,7 +42,8 @@
 # check "QA Pipeline") and on ubuntu-24.04-arm (aarch64, the check "QA Pipeline
 # on arm64"), so code that breaks on arm64 fails here rather than on an Apple
 # silicon laptop, a Graviton server or a Raspberry Pi. To opt out, delete the
-# ubuntu-24.04-arm entry under `matrix: include:` and stop requiring its check.
+# ubuntu-24.04-arm entry under `matrix: include:` and stop requiring its check
+# (scripts/setup-branch-protection.bash --no-arm64 requires only the other).
 # The actionsQa lane then reports the workflow (actionsqaci.arm64Runner) until
 # .github/actions-qa-ci.yml records why, as an exception for this workflow's
 # path: `actions-qa rule-doc actionsqaci.arm64Runner` shows how.
@@ -59,6 +60,13 @@
 # run leaves Infection to decide its own scope. If the gate itself
 # fails, its answer is empty, which is not `docs`, so the pipeline runs: a
 # broken gate costs time, never protection.
+# Markdown the pipeline itself checks (the markdownLinks, docsProse and
+# changelog lanes, and any test that reads a page) is still documentation to
+# the gate, so a change to it alone runs nothing, until .github/actions-qa-ci.yml
+# names it under `docsOnly.inputs`. Name CHANGELOG.md at least: the release
+# pull request changes nothing else, and without it neither that pull request
+# nor its merge runs the pipeline before release.yml tags. php-qa-ci's own
+# record names every `**.md`.
 #
 # CUSTOMIZATION:
 # --------------

@@ -24,8 +24,9 @@ use Throwable;
  * lane. Nothing is committed and nothing is piped into a shell: the release's install.sh is
  * downloaded, its SHA-256 is compared with the one php-qa-ci pins, and only a match is run, with
  * a prefix in a staging directory beside the install. install.sh then checks the bundle against
- * the digest written into it. The staged bundle has to report the pinned release before it
- * replaces the installed one whole, so a failure at any step leaves the old install as it was.
+ * the digest written into it. The staged bundle has to run, and is given a record of the release
+ * it was verified as, before it replaces the installed one whole, so a failure at any step leaves
+ * the old install as it was.
  *
  * A consumer's `composer install` and `composer update` run it through ActionsQaInstallPlugin,
  * php-qa-ci's own through scripts/tool-install.bash; it can also be run by hand with the command

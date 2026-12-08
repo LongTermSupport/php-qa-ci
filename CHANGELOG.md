@@ -41,8 +41,13 @@ the release and its tag. The full rules are in
   requires both pipeline checks). The artifacts carry the CPU in their names (`test-results-amd64`,
   `coverage-arm64`, ...). In `php-qa-ci.yml`, a `changed` run gives Infection the scope gate's
   base as `infectionDiffBase` unless the workflow's env or `qaConfig/qa.php` chooses it; in
-  `qa-autofix.yml`, a `full` run also runs `dependencyFreshness`. To opt out of arm64, see
-  [docs/github-actions.md](docs/github-actions.md#arm64-by-default-and-opting-out).
+  `qa-autofix.yml`, a `full` run also runs `dependencyFreshness`, and a `docs` change whose
+  autofix pushed fixes is still checked in full. A change of markdown alone runs nothing until
+  `.github/actions-qa-ci.yml` names that markdown under `docsOnly.inputs`; name `CHANGELOG.md`
+  at least, or the release pull request and its merge run no QA before `release.yml` tags (the
+  `php-qa-ci.yml` header says how). To opt out of arm64, see
+  [docs/github-actions.md](docs/github-actions.md#arm64-by-default-and-opting-out);
+  `scripts/setup-branch-protection.bash --no-arm64` then requires only `QA Pipeline`.
 
 ### Fixed
 
@@ -56,8 +61,9 @@ the release and its tag. The full rules are in
   beside the `linux.x86_64` one, so nothing is fetched on either CPU, and an arm64 CI leg (as in
   the templates above) passes the lane. The lane still picks the build by the host's CPU and still
   fails with the host named on any other. `composer install` now reports a checkout missing either
-  build, and `bin/shellcheck-install update` moves both builds to the new release together, or
-  neither. `ShellCheckBinary` gains `ARCHITECTURES`. See
+  build, and `bin/shellcheck-install update` downloads both builds of the new release before it
+  replaces either, so a failed download changes nothing. The package grows by the aarch64 build,
+  about 55 MB, on every install. `ShellCheckBinary` gains `ARCHITECTURES`. See
   [docs/tools/shellCheck.md](docs/tools/shellCheck.md#on-an-aarch64-host).
 
 ## 85.19.0 — 2026-11-24

@@ -7,3 +7,7 @@ analyse:
       justification:
         hazard: "Fixture workflows carry deliberately stale PHP pins and odd file names, so linting them would report the very shapes the versionPins tests feed the detector"
         scope: "Only the versionPins test fixtures, which no repository workflow runs and no consumer copies"
+docsOnly:
+  inputs:
+    - path: "**/*.md"
+      reason: "The pipeline checks its own markdown (markdownLinks, docsProse, documentedQaCommands and the changelog lane) and tests read the rule pages, so a markdown change alone can fail QA; the release pull request changes only CHANGELOG.md"

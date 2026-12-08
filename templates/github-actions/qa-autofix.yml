@@ -11,7 +11,7 @@
 # 0. base-gate fails a pull request whose head is behind its base branch, before
 #    anything is installed; autofix and gate then do not run. scope decides
 #    what the change needs (actions-qa scope): `docs` makes the gate skip its
-#    checks, `full` adds the dependency freshness check, `changed` runs it as usual.
+#    checks (unless autofix pushed fixes, whose tip it checks), `full` adds the dependency freshness check, `changed` runs it as usual.
 #
 # 1. autofix runs ONLY on pull_request. It checks out the PR branch TIP, applies
 #    the fixers in WRITE mode (QA_READONLY=0 → Rector + PHP CS Fixer rewrite),
@@ -255,6 +255,10 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    outputs:
+      # 'true' when this job pushed fixes: the gate then checks the fixed tip in
+      # full even for a change the scope gate measured as documentation alone.
+      pushed: ${{ steps.push.outputs.pushed }}
     steps:
       - name: Checkout the PR branch tip (push-capable)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -382,6 +386,7 @@ jobs:
       - name: Commit & push any fixes back to the PR branch
         # The branch name is written by the pull request's author: it reaches the
         # script as a variable, never as text substituted into the script.
+        id: push
         env:
           HEAD_REF: ${{ github.head_ref }}
         run: |
@@ -397,6 +402,7 @@ jobs:
           git add -A
           git commit -m "ci: apply automated code-style fixes [autofix]"
           git push origin "HEAD:${HEAD_REF}"
+          echo "pushed=true" >> "$GITHUB_OUTPUT"
           echo "Auto-fix: pushed; the gate job checks out this fixed tip in the same run."
 
   # --------------------------------------------------------------------------
@@ -405,7 +411,7 @@ jobs:
   # the scope gate, so the gate is skipped too — no double-run, no hardcoded
   # branch name. On a `docs` change each leg runs and skips its steps after
   # recording the commit, so both checks pass (a skipped matrix job would report
-  # neither). On the default-branch push autofix is
+  # neither), unless autofix pushed fixes: that tip is checked in full. On the default-branch push autofix is
   # skipped (result 'skipped', not 'failure'), so the gate runs on the pushed
   # commit. It runs twice, on x86_64 and on arm64 (ubuntu-24.04-arm), each leg
   # reporting its own check; to opt out of arm64, delete its matrix entry (see
@@ -448,7 +454,7 @@ jobs:
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Detect PHP version from composer.json
-        if: ${{ needs.scope.outputs.scope != 'docs' }}
+        if: ${{ needs.scope.outputs.scope != 'docs' || needs.autofix.outputs.pushed == 'true' }}
         id: php
         run: |
           CONSTRAINT=$(jq -r '.require.php // "^8.5"' composer.json)
@@ -459,7 +465,7 @@ jobs:
           echo "version=$PHP_VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Set up PHP
-        if: ${{ needs.scope.outputs.scope != 'docs' }}
+        if: ${{ needs.scope.outputs.scope != 'docs' || needs.autofix.outputs.pushed == 'true' }}
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: ${{ steps.php.outputs.version }}
@@ -468,7 +474,7 @@ jobs:
           extensions: mbstring, intl, json, zip, dom, curl, libxml, xml, simplexml, iconv, pdo
 
       - name: Install SSH deploy keys for private first-party deps (no-op if none)
-        if: ${{ needs.scope.outputs.scope != 'docs' }}
+        if: ${{ needs.scope.outputs.scope != 'docs' || needs.autofix.outputs.pushed == 'true' }}
         # If composer.lock pins private repos to github_deploy_* SSH aliases, CI's
         # GITHUB_TOKEN cannot clone them. Provision the read-only keys ONCE with
         #   vendor/lts/php-qa-ci/scripts/ci-push-ssh-deploy-bundle.bash
@@ -494,7 +500,7 @@ jobs:
           done
 
       - name: Verify deploy keys cover every private dep (fail fast, clear message)
-        if: ${{ needs.scope.outputs.scope != 'docs' }}
+        if: ${{ needs.scope.outputs.scope != 'docs' || needs.autofix.outputs.pushed == 'true' }}
         # FAIL-FAST GUARD for the #1 cryptic CI failure. composer.lock can pin a
         # private first-party dep to a github_deploy_* SSH alias; if the
         # CI_SSH_DEPLOY_BUNDLE secret does not carry that key (stale bundle after
@@ -556,7 +562,7 @@ jobs:
           echo "OK: CI_SSH_DEPLOY_BUNDLE provides all ${#required[@]} required deploy key(s): ${required[*]}"
 
       - name: Install dependencies
-        if: ${{ needs.scope.outputs.scope != 'docs' }}
+        if: ${{ needs.scope.outputs.scope != 'docs' || needs.autofix.outputs.pushed == 'true' }}
         # --no-scripts skips framework post-install scripts (e.g. Symfony @auto-scripts
         # cache:clear / assets:install) that need runtime env not present in CI. The
         # php-qa-ci composer PLUGIN still runs (a plugin event, not a script) — which is
@@ -571,7 +577,7 @@ jobs:
       # external services, add a tests step (`qa -t allTests`, or the full `qa`,
       # run as above) plus a `services:` block to this job.
       - name: Coding standards — read-only check (Rector + PHP CS Fixer)
-        if: ${{ needs.scope.outputs.scope != 'docs' }}
+        if: ${{ needs.scope.outputs.scope != 'docs' || needs.autofix.outputs.pushed == 'true' }}
         env:
           CI: 'true'
         run: '"$(composer config bin-dir)/qa" -t allCS'
@@ -584,17 +590,17 @@ jobs:
       # php-qa-ci pins, and runs its install script only once its SHA-256
       # matches the pin.
       - name: Install actions-qa-ci
-        if: ${{ needs.scope.outputs.scope != 'docs' }}
+        if: ${{ needs.scope.outputs.scope != 'docs' || needs.autofix.outputs.pushed == 'true' }}
         run: '"$(composer config bin-dir)/actions-qa-install"'
 
       - name: Linting (composer, version pins, shell, workflows, markdown, YAML, PHP syntax)
-        if: ${{ needs.scope.outputs.scope != 'docs' }}
+        if: ${{ needs.scope.outputs.scope != 'docs' || needs.autofix.outputs.pushed == 'true' }}
         env:
           CI: 'true'
         run: '"$(composer config bin-dir)/qa" -t allLints'
 
       - name: Static analysis (PHPStan + PHPArkitect)
-        if: ${{ needs.scope.outputs.scope != 'docs' }}
+        if: ${{ needs.scope.outputs.scope != 'docs' || needs.autofix.outputs.pushed == 'true' }}
         env:
           CI: 'true'
         run: '"$(composer config bin-dir)/qa" -t allStatic'
