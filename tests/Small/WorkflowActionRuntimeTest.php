@@ -49,6 +49,7 @@ final class WorkflowActionRuntimeTest extends TestCase
         'actions/github-script'                  => 8,
         'actions/upload-artifact'                => 6,
         'irongut/CodeCoverageSummary'            => 0,
+        'LongTermSupport/actions-qa-ci'          => 0,
         'marocchino/sticky-pull-request-comment' => 3,
         'peter-evans/create-pull-request'        => 8,
         'shivammathur/setup-php'                 => 2,

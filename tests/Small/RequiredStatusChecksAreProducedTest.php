@@ -258,9 +258,14 @@ final class RequiredStatusChecksAreProducedTest extends TestCase
             return null;
         }
 
+        $matrixKey = $key[1] ?? null;
+        if (null === $matrixKey) {
+            return null;
+        }
+
         $names = [];
         foreach ($matrix['include'] as $leg) {
-            $value = \is_array($leg) ? $leg[$key[1] ?? ''] ?? null : null;
+            $value = \is_array($leg) ? $leg[$matrixKey] ?? null : null;
             if (!\is_string($value) || str_contains($value, self::EXPRESSION)) {
                 return null;
             }

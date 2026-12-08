@@ -112,7 +112,8 @@ final class ActionsQaBinaryTest extends TestCase
     {
         $matches = [];
         \Safe\preg_match_all('/LongTermSupport\/actions-qa-ci@[0-9a-f]{40} # v(\S+)/', \Safe\file_get_contents(__DIR__ . '/../../../../templates/github-actions/' . $template), $matches);
-        $versions = $matches[1] ?? [];
+        $versions = $matches[1] ?? null;
+        self::assertIsArray($versions);
 
         self::assertNotSame([], $versions, $template . ' runs no actions-qa-ci action pinned to a commit with a version comment');
         foreach ($versions as $version) {

@@ -43,6 +43,8 @@ final class QaAutofixTemplateReportsTheGateOnThePushedHeadTest extends TestCase
 
     private const string GATE = 'gate';
 
+    private const string STRATEGY = 'strategy';
+
     private const string STATUS_JOB = 'gate-status';
 
     private const string EXPRESSION = '${{';
@@ -137,7 +139,7 @@ final class QaAutofixTemplateReportsTheGateOnThePushedHeadTest extends TestCase
     public function theGateJobCarriesNoKeyThatChangesHowItRunsOrFails(): void
     {
         self::assertSame(
-            [self::NAME, self::NEEDS, self::CONDITION, 'strategy', 'runs-on', 'outputs', self::STEPS],
+            [self::NAME, self::NEEDS, self::CONDITION, self::STRATEGY, 'runs-on', 'outputs', self::STEPS],
             $this->job(self::GATE)->keys(),
             'the gate job carries a key such as continue-on-error, which lets a failed gate report success',
         );
@@ -185,16 +187,16 @@ final class QaAutofixTemplateReportsTheGateOnThePushedHeadTest extends TestCase
     {
         // The gate is a matrix whose legs each name their check; the first, x86_64 leg's is the one to require.
         self::assertSame('${{ matrix.check }}', $this->job(self::GATE)->child('name')->string(), 'the gate job is not named by its matrix legs');
-        $name = $this->job(self::GATE)->child('strategy', 'matrix', 'include', 0, 'check')->string();
+        $name = $this->job(self::GATE)->child(self::STRATEGY, 'matrix', 'include', 0, 'check')->string();
 
         self::assertNotNull($name, 'the gate job has no name');
         self::assertSame($name, $this->job(self::STATUS_JOB)->child(self::STEPS, 0, self::ENV, 'CONTEXT')->string(), 'a rename of the gate leaves the status under a name nothing requires');
         self::assertSame(
-            $this->job(self::GATE)->child('strategy', 'matrix', 'include', 1, 'check')->string(),
+            $this->job(self::GATE)->child(self::STRATEGY, 'matrix', 'include', 1, 'check')->string(),
             $this->job(self::STATUS_JOB)->child(self::STEPS, 0, self::ENV, 'ARM64_CONTEXT')->string(),
-            'the arm64 leg\'s check is not posted for an auto-fixed commit, so a protection that requires it waits for ever',
+            "the arm64 leg's check is not posted for an auto-fixed commit, so a protection that requires it waits for ever",
         );
-        self::assertFalse($this->job(self::GATE)->child('strategy', 'fail-fast')->boolean(), 'a failing leg must not cancel the other');
+        self::assertFalse($this->job(self::GATE)->child(self::STRATEGY, 'fail-fast')->boolean(), 'a failing leg must not cancel the other');
     }
 
     private function job(string $id): WorkflowNode

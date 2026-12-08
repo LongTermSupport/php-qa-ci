@@ -44,7 +44,6 @@ final class ActionsQaInstallerTest extends TestCase
 
     private const string X86_64 = 'x86_64';
 
-    /** What every release's program answers to `version --json`: the specification versions, never its release. */
     private const string CURRENT_REPORT = '{"method": "1.1.0", "toolchain": "0.2.0"}';
 
     private const string OLD_RELEASE = '0.1.0';
