@@ -106,7 +106,7 @@ final readonly class ShellCheckInstaller implements InstallerOutputsInterface
     public function run(string $libraryRoot, string $mode): int
     {
         $pinned  = ShellCheckBinary::pinnedVersion($libraryRoot);
-        $missing = self::missingBuilds($libraryRoot);
+        $missing = $this->missingBuilds($libraryRoot);
         $present = [] === $missing;
         $decider = new InstallDecider();
 
@@ -122,7 +122,7 @@ final readonly class ShellCheckInstaller implements InstallerOutputsInterface
 
         return match ($decision->action) {
             InstallActionEnum::Ready  => $this->reportReady($decision->message, $mode),
-            InstallActionEnum::Broken => $this->reportBroken($decision->message, $libraryRoot, $pinned, $missing),
+            InstallActionEnum::Broken => $this->reportBroken($decision->message, $libraryRoot, $pinned, ...$missing),
             InstallActionEnum::Fetch  => $this->fetch($libraryRoot, (string)$decision->version, $decision->message),
         };
     }
@@ -138,8 +138,8 @@ final readonly class ShellCheckInstaller implements InstallerOutputsInterface
         return 0;
     }
 
-    /** @param list<string> $missing the architectures whose committed build is not on disk */
-    private function reportBroken(string $message, string $libraryRoot, ?string $pinned, array $missing): int
+    /** @param string ...$missing the architectures whose committed build is not on disk */
+    private function reportBroken(string $message, string $libraryRoot, ?string $pinned, string ...$missing): int
     {
         // With every build present, what is missing is the pin, and the builds are named so the
         // reader sees what the pin belongs to.
@@ -165,7 +165,7 @@ final readonly class ShellCheckInstaller implements InstallerOutputsInterface
     }
 
     /** @return list<string> the architectures whose committed build is not on disk */
-    private static function missingBuilds(string $libraryRoot): array
+    private function missingBuilds(string $libraryRoot): array
     {
         return array_values(array_filter(
             ShellCheckBinary::ARCHITECTURES,
