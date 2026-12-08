@@ -25,6 +25,8 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+## 85.20.0 — 2026-12-08
+
 ### Changed — breaking
 
 - The `actionsQa` lane runs actions-qa-ci 0.4.0 (was 0.2.0); `composer install` fetches it. The
