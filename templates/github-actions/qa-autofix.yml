@@ -10,8 +10,8 @@
 #
 # 0. base-gate fails a pull request whose head is behind its base branch, before
 #    anything is installed; autofix and gate then do not run. scope decides
-#    what the change needs (actions-qa scope): `docs` skips the gate, `full`
-#    adds the dependency freshness check to it, `changed` runs it as usual.
+#    what the change needs (actions-qa scope): `docs` makes the gate skip its
+#    checks, `full` adds the dependency freshness check, `changed` runs it as usual.
 #
 # 1. autofix runs ONLY on pull_request. It checks out the PR branch TIP, applies
 #    the fixers in WRITE mode (QA_READONLY=0 → Rector + PHP CS Fixer rewrite),
@@ -56,8 +56,8 @@
 # -----
 # The gate runs on ubuntu-24.04 (x86_64, the check "QA gate (read-only qa)") and on
 # ubuntu-24.04-arm (aarch64, the check "QA gate (read-only qa) on arm64"), so code
-# that breaks on arm64 fails here. gate-status posts the x86_64 check's name for an
-# auto-fixed commit, with the result of both legs. To opt out of arm64, delete the
+# that breaks on arm64 fails here. For an auto-fixed commit, gate-status posts both
+# checks' names with the gate's result, which fails when either leg fails. To opt out of arm64, delete the
 # ubuntu-24.04-arm entry under the gate's `matrix: include:` and stop requiring its
 # check; the actionsQa lane then reports the workflow (actionsqaci.arm64Runner) until
 # .github/actions-qa-ci.yml records why, as an exception for this workflow's path
@@ -187,7 +187,7 @@ jobs:
   # which runs the gate makes at all. It runs for a pull request, a run by hand
   # and a push to the DEFAULT branch (resolved dynamically); a push to any other
   # branch skips it, and so the gate (its pull request covers it). `docs`: every
-  # changed file is documentation, and the gate is skipped. `full`: a run by
+  # changed file is documentation, and the gate skips its checks. `full`: a run by
   # hand, a change to what judges everything (.github/, composer.lock, ...);
   # the gate then also checks the locked dependencies are current. `changed`:
   # anything else. A gate that fails gives no answer, which is not `docs` and
@@ -401,9 +401,11 @@ jobs:
 
   # --------------------------------------------------------------------------
   # The read-only gate. `needs: autofix` so it validates the committed-back tip.
-  # It runs wherever the scope gate ran and did not answer `docs`: a push to a
-  # non-default branch skipped the scope gate, so the gate is skipped too — no
-  # double-run, no hardcoded branch name. On the default-branch push autofix is
+  # It runs wherever the scope gate ran: a push to a non-default branch skipped
+  # the scope gate, so the gate is skipped too — no double-run, no hardcoded
+  # branch name. On a `docs` change each leg runs and skips its steps after
+  # recording the commit, so both checks pass (a skipped matrix job would report
+  # neither). On the default-branch push autofix is
   # skipped (result 'skipped', not 'failure'), so the gate runs on the pushed
   # commit. It runs twice, on x86_64 and on arm64 (ubuntu-24.04-arm), each leg
   # reporting its own check; to opt out of arm64, delete its matrix entry (see
@@ -416,7 +418,7 @@ jobs:
     needs: [base-gate, autofix, scope]
     if: >-
       ${{ !cancelled() && needs.base-gate.result != 'failure' && needs.autofix.result != 'failure'
-          && needs.scope.result != 'skipped' && needs.scope.outputs.scope != 'docs' }}
+          && needs.scope.result != 'skipped' }}
     strategy:
       # Each leg reports on its own: an arm64-only failure is not hidden by
       # cancelling the other leg.
@@ -446,6 +448,7 @@ jobs:
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Detect PHP version from composer.json
+        if: ${{ needs.scope.outputs.scope != 'docs' }}
         id: php
         run: |
           CONSTRAINT=$(jq -r '.require.php // "^8.5"' composer.json)
@@ -456,6 +459,7 @@ jobs:
           echo "version=$PHP_VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Set up PHP
+        if: ${{ needs.scope.outputs.scope != 'docs' }}
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: ${{ steps.php.outputs.version }}
@@ -464,6 +468,7 @@ jobs:
           extensions: mbstring, intl, json, zip, dom, curl, libxml, xml, simplexml, iconv, pdo
 
       - name: Install SSH deploy keys for private first-party deps (no-op if none)
+        if: ${{ needs.scope.outputs.scope != 'docs' }}
         # If composer.lock pins private repos to github_deploy_* SSH aliases, CI's
         # GITHUB_TOKEN cannot clone them. Provision the read-only keys ONCE with
         #   vendor/lts/php-qa-ci/scripts/ci-push-ssh-deploy-bundle.bash
@@ -489,6 +494,7 @@ jobs:
           done
 
       - name: Verify deploy keys cover every private dep (fail fast, clear message)
+        if: ${{ needs.scope.outputs.scope != 'docs' }}
         # FAIL-FAST GUARD for the #1 cryptic CI failure. composer.lock can pin a
         # private first-party dep to a github_deploy_* SSH alias; if the
         # CI_SSH_DEPLOY_BUNDLE secret does not carry that key (stale bundle after
@@ -550,6 +556,7 @@ jobs:
           echo "OK: CI_SSH_DEPLOY_BUNDLE provides all ${#required[@]} required deploy key(s): ${required[*]}"
 
       - name: Install dependencies
+        if: ${{ needs.scope.outputs.scope != 'docs' }}
         # --no-scripts skips framework post-install scripts (e.g. Symfony @auto-scripts
         # cache:clear / assets:install) that need runtime env not present in CI. The
         # php-qa-ci composer PLUGIN still runs (a plugin event, not a script) — which is
@@ -564,6 +571,7 @@ jobs:
       # external services, add a tests step (`qa -t allTests`, or the full `qa`,
       # run as above) plus a `services:` block to this job.
       - name: Coding standards — read-only check (Rector + PHP CS Fixer)
+        if: ${{ needs.scope.outputs.scope != 'docs' }}
         env:
           CI: 'true'
         run: '"$(composer config bin-dir)/qa" -t allCS'
@@ -576,14 +584,17 @@ jobs:
       # php-qa-ci pins, and runs its install script only once its SHA-256
       # matches the pin.
       - name: Install actions-qa-ci
+        if: ${{ needs.scope.outputs.scope != 'docs' }}
         run: '"$(composer config bin-dir)/actions-qa-install"'
 
       - name: Linting (composer, version pins, shell, workflows, markdown, YAML, PHP syntax)
+        if: ${{ needs.scope.outputs.scope != 'docs' }}
         env:
           CI: 'true'
         run: '"$(composer config bin-dir)/qa" -t allLints'
 
       - name: Static analysis (PHPStan + PHPArkitect)
+        if: ${{ needs.scope.outputs.scope != 'docs' }}
         env:
           CI: 'true'
         run: '"$(composer config bin-dir)/qa" -t allStatic'
@@ -592,7 +603,7 @@ jobs:
       # configuration) also checks that the locked packages are what composer
       # update would install: drift no diff shows. A `changed` run skips it.
       - name: Dependency freshness (full runs)
-        if: ${{ needs.scope.outputs.scope != 'changed' }}
+        if: ${{ (needs.scope.outputs.scope != 'changed') && needs.scope.outputs.scope != 'docs' }}
         env:
           CI: 'true'
         run: '"$(composer config bin-dir)/qa" -t dependencyFreshness'
@@ -604,8 +615,8 @@ jobs:
   # scope it needs, checks nothing out and runs none of the project's code. Every
   # value reaches the script as an environment variable, never as substituted text.
   # It posts only for a commit other than the one the run started on (the gate's own
-  # check is on that one), and not for a fork, whose token is read-only. The context
-  # is the gate job's `name` above: change both together. A cancelled run (a newer push
+  # check is on that one), and not for a fork, whose token is read-only. The contexts
+  # are the gate legs' `check` names above: change both together. A cancelled run (a newer push
   # supersedes it) posts nothing: a cancelled gate is no failure of the commit, and the
   # newer run reports on its own commit.
   # --------------------------------------------------------------------------
@@ -627,6 +638,7 @@ jobs:
           GATE_RESULT: ${{ needs.gate.result }}
           SHA: ${{ needs.gate.outputs.sha }}
           CONTEXT: QA gate (read-only qa)
+          ARM64_CONTEXT: QA gate (read-only qa) on arm64
           REPOSITORY: ${{ github.repository }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
@@ -636,8 +648,10 @@ jobs:
           else
             STATE=failure
           fi
-          gh api --method POST "repos/${REPOSITORY}/statuses/${SHA}" \
-            -f state="${STATE}" \
-            -f context="${CONTEXT}" \
-            -f description="Read-only qa on the auto-fixed commit: ${GATE_RESULT}" \
-            -f target_url="${RUN_URL}"
+          for NAME in "${CONTEXT}" "${ARM64_CONTEXT}"; do
+            gh api --method POST "repos/${REPOSITORY}/statuses/${SHA}" \
+              -f state="${STATE}" \
+              -f context="${NAME}" \
+              -f description="Read-only qa on the auto-fixed commit, both legs: ${GATE_RESULT}" \
+              -f target_url="${RUN_URL}"
+          done

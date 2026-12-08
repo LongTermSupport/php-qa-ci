@@ -50,8 +50,8 @@
 # SCOPE:
 # ------
 # The first job, `scope`, decides once what the change needs (actions-qa
-# scope): `docs` when every changed file is documentation, and the `qa` job is
-# then skipped (a skipped required check counts as passed); `full` for a run by
+# scope): `docs` when every changed file is documentation, and each leg of
+# the `qa` job then runs and skips its steps, so both checks pass; `full` for a run by
 # hand, a change to what judges everything (.github/, composer.lock, ...) and
 # the other full-run triggers; `changed` otherwise. A `changed` run mutates
 # exactly the files the gate measured (infectionDiffBase is the gate's base,
@@ -223,7 +223,10 @@ jobs:
     # requires. To opt out of arm64, delete its entry: see "ARM64" above.
     name: ${{ matrix.check }}
     needs: scope
-    if: ${{ !cancelled() && needs.scope.outputs.scope != 'docs' }}
+    # Never skipped as a whole: a skipped matrix job reports neither leg's
+    # check, and branch protection would wait for them for ever. On a `docs`
+    # change each leg runs and skips its steps, so both checks pass.
+    if: ${{ !cancelled() }}
     strategy:
       # Each leg reports on its own: an arm64-only failure is not hidden by
       # cancelling the other leg.
@@ -245,6 +248,7 @@ jobs:
       # since the merge base or the last release tag, and fails on a shallow
       # clone. Nothing here pushes, so the token is not kept in the checkout.
       - name: Checkout code
+        if: ${{ needs.scope.outputs.scope != 'docs' }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
@@ -256,6 +260,7 @@ jobs:
       # checkout above. Branch names and shas reach the script as variables. A
       # run that is not for a pull request has no base, and the step passes.
       - name: Require the branch to be up to date with its base
+        if: ${{ needs.scope.outputs.scope != 'docs' }}
         env:
           BASE_REF: ${{ github.event.pull_request.base.ref }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -273,6 +278,7 @@ jobs:
       # constraint; add a newer version to the front of the list when you move
       # to it. Falls back to 8.5 for a project that states no php constraint.
       - name: Detect PHP version from composer.json
+        if: ${{ needs.scope.outputs.scope != 'docs' }}
         id: php
         run: |
           CONSTRAINT=$(jq -r '.require.php // "^8.5"' composer.json)
@@ -284,6 +290,7 @@ jobs:
           echo "version=$PHP_VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Setup PHP
+        if: ${{ needs.scope.outputs.scope != 'docs' }}
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: ${{ steps.php.outputs.version }}
@@ -299,10 +306,12 @@ jobs:
             memory_limit=4G
 
       - name: Get composer cache directory
+        if: ${{ needs.scope.outputs.scope != 'docs' }}
         id: composer-cache
         run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
 
       - name: Cache composer dependencies
+        if: ${{ needs.scope.outputs.scope != 'docs' }}
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ${{ steps.composer-cache.outputs.dir }}
@@ -311,6 +320,7 @@ jobs:
             ${{ runner.os }}-${{ runner.arch }}-composer-
 
       - name: Install dependencies
+        if: ${{ needs.scope.outputs.scope != 'docs' }}
         run: composer install --no-interaction --no-progress --prefer-dist --optimize-autoloader
 
       # The qa entry point lives in composer's bin-dir: vendor/bin unless
@@ -319,6 +329,7 @@ jobs:
       # actions-qa-ci bundle the actionsQa lane runs in place, so nothing else
       # needs installing.
       - name: Verify php-qa-ci installation
+        if: ${{ needs.scope.outputs.scope != 'docs' }}
         id: locate
         run: |
           QA="$(composer config bin-dir)/qa"
@@ -329,6 +340,7 @@ jobs:
           echo "qa=$QA" >> "$GITHUB_OUTPUT"
 
       - name: Cache QA tools
+        if: ${{ needs.scope.outputs.scope != 'docs' }}
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: var/qa/cache
@@ -341,6 +353,7 @@ jobs:
       # run mutates the files the scope gate measured, from the same base; a
       # `full` run (or one whose gate gave no base) leaves Infection's own scope.
       - name: Run QA Pipeline
+        if: ${{ needs.scope.outputs.scope != 'docs' }}
         env:
           QA: ${{ steps.locate.outputs.qa }}
           QA_READONLY: '1'
@@ -362,7 +375,7 @@ jobs:
           fi
 
       - name: Upload test results
-        if: always()
+        if: ${{ (always()) && needs.scope.outputs.scope != 'docs' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: test-results-${{ matrix.arch }}
@@ -372,7 +385,7 @@ jobs:
           retention-days: 7
 
       - name: Upload coverage reports
-        if: success() || failure()
+        if: ${{ (success() || failure()) && needs.scope.outputs.scope != 'docs' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: coverage-${{ matrix.arch }}
