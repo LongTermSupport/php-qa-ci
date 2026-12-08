@@ -22,26 +22,28 @@ Three ShellCheck versions were in play when this lane was written: one pinned in
 from the development host's package manager, one upstream. A check whose version depends on where
 it runs is not the same check — a finding appears or disappears with the host.
 
-So the official static `linux.x86_64` build is committed at `vendor-bin/shellcheck`, with its
-release tag in `vendor-bin/shellcheck.version`. The lane compares the two on every run and
-**crashes** on a mismatch rather than reporting a verdict from an unknown build. It is not a PHAR
-because it is not PHP: ShellCheck is a compiled Haskell executable.
+So upstream's official static builds are committed: `linux.x86_64` at `vendor-bin/shellcheck` and
+`linux.aarch64` at `vendor-bin/shellcheck.linux.aarch64`, both of the release named in
+`vendor-bin/shellcheck.version`, with upstream's GPLv3 text in `vendor-bin/shellcheck.LICENSE.txt`
+(the same file in both release assets). Nothing is fetched when the lane runs. The lane compares
+the build it runs with the pin on every run and **crashes** on a mismatch rather than reporting a
+verdict from an unknown build. It is not a PHAR because it is not PHP: ShellCheck is a compiled
+Haskell executable.
 
 ### On an aarch64 host
 
-The committed build is `linux.x86_64` and cannot run on a 64-bit ARM CPU. On a Linux host whose
-CPU reports `aarch64` or `arm64`, the lane uses upstream's static `linux.aarch64` build of the
-same pinned release instead, at `vendor-bin/shellcheck.linux.aarch64`. That build is not
-committed and is never downloaded automatically: the first run on such a host crashes and prints
-the one command that fetches it, and every later run uses it. The version check applies to it
-exactly as to the committed build. `vendor-bin/shellcheck` stays the x86_64 build whatever host
-runs the maintainer update, so committing an update never commits the wrong architecture.
+On a Linux host whose CPU reports `aarch64` or `arm64`, the lane runs
+`vendor-bin/shellcheck.linux.aarch64`; on `x86_64` or `amd64`, `vendor-bin/shellcheck`. The
+version check applies to both builds alike, and a checkout missing either is reported by
+`composer install` as broken, with the command that restores it.
 
 Any other host (macOS, Windows, another CPU) crashes with the host named: upstream publishes no
 static Linux build for it.
 
-Maintainers refresh it through `bin/shellcheck-install update`, which `scripts/tool-install.bash`
-calls, and which `composer update` and the scheduled `update-deps.yml` workflow already run. An
+Maintainers refresh both builds through `bin/shellcheck-install update`, which downloads and
+unpacks every build before it replaces any, so a failed download leaves the committed builds and
+the pin all of one release. `scripts/tool-install.bash` calls it, and `composer update` and the
+scheduled `update-deps.yml` workflow run that. An
 update is the maintainer path, so it does nothing unless `phive` is installed, as the PHAR
 rebuilds need Box. That
 updater is PHP rather than Bash — an HTTP release lookup and a `PharData` extract, with the

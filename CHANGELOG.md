@@ -51,6 +51,14 @@ the release and its tag. The full rules are in
   `0.2.0` in every release so far: a bundle of another release passed as the pinned one. The
   installer now records the release it verified in `vendor-bin/actions-qa-ci/.phpqa-release`, and
   both read that record; an install without one is replaced.
+- `shellCheck` runs on an aarch64 Linux host without a first failing run. The `linux.aarch64`
+  build of the pinned ShellCheck release is now committed at `vendor-bin/shellcheck.linux.aarch64`
+  beside the `linux.x86_64` one, so nothing is fetched on either CPU, and an arm64 CI leg (as in
+  the templates above) passes the lane. The lane still picks the build by the host's CPU and still
+  fails with the host named on any other. `composer install` now reports a checkout missing either
+  build, and `bin/shellcheck-install update` moves both builds to the new release together, or
+  neither. `ShellCheckBinary` gains `ARCHITECTURES`. See
+  [docs/tools/shellCheck.md](docs/tools/shellCheck.md#on-an-aarch64-host).
 
 ## 85.19.0 — 2026-11-24
 

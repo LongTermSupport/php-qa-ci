@@ -24,7 +24,7 @@ final readonly class ShellCheckBinary
     /** The lane's stable identifier, printed on failure. */
     public const string IDENTIFIER = RuleIdentifierInterface::PREFIX . '.shellCheck';
 
-    /** Library-root-relative: the committed static linux.x86_64 build. */
+    /** Library-root-relative: the committed static linux.x86_64 build; the other builds sit beside it. */
     public const string RELATIVE_PATH = 'vendor-bin/shellcheck';
 
     /** Library-root-relative: the release tag the committed binary was taken from. */
@@ -33,11 +33,17 @@ final readonly class ShellCheckBinary
     /** The severity the CI job asserted; matching today's behaviour is the point of the lane. */
     public const string SEVERITY = 'warning';
 
-    /** The committed build: a static binary, so it needs nothing from the host. */
+    /** The build at RELATIVE_PATH: a static binary, so it needs nothing from the host. */
     public const string ARCHITECTURE = 'linux.x86_64';
 
-    /** Upstream's static build for 64-bit ARM; fetched beside the committed one, never committed. */
+    /** Upstream's static build for 64-bit ARM, committed beside the x86_64 one. */
     public const string ARCHITECTURE_AARCH64 = 'linux.aarch64';
+
+    /**
+     * Every build the repository commits, all of the one pinned release. Nothing is fetched when
+     * the pipeline runs, so a host whose CPU is not in this list has no ShellCheck at all.
+     */
+    public const array ARCHITECTURES = [self::ARCHITECTURE, self::ARCHITECTURE_AARCH64];
 
     /** The line of the `--version` banner that carries the number. */
     private const string VERSION_PREFIX = 'version:';
@@ -60,10 +66,9 @@ final readonly class ShellCheckBinary
     }
 
     /**
-     * Where the build for an architecture lives: the committed path for the
-     * committed build, otherwise a sibling the .gitignore excludes. The update
-     * mode renames onto RELATIVE_PATH and says to commit it, so that path must
-     * keep holding the x86_64 build whatever host runs the update.
+     * Where the build for an architecture lives: RELATIVE_PATH for the x86_64
+     * build, which predates the others and keeps its path, otherwise a sibling
+     * named for the architecture.
      */
     public static function pathFor(string $libraryRoot, string $architecture): string
     {

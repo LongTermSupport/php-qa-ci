@@ -73,20 +73,22 @@ final readonly class ShellCheckInstaller implements InstallerOutputsInterface
     }
 
     /**
-     * The committed binary, its licence and its pin are tracked; an update stages beside the
-     * binary, and the build for another architecture is fetched by a command the installer prints.
+     * Every committed build and the pin are tracked; an update stages beside the binaries.
      *
      * @internal
      */
     public static function outputs(): array
     {
         $directory = \dirname(ShellCheckBinary::RELATIVE_PATH);
+        $outputs   = [];
+        foreach (ShellCheckBinary::ARCHITECTURES as $architecture) {
+            $outputs[] = new InstallerOutput(ltrim(ShellCheckBinary::pathFor('', $architecture), '/'), false, false);
+        }
 
         return [
-            new InstallerOutput(ShellCheckBinary::RELATIVE_PATH, false, false),
+            ...$outputs,
             new InstallerOutput(ShellCheckBinary::VERSION_FILE, false, false),
             new InstallerOutput($directory . '/' . self::STAGING_PREFIX . self::STAGING_SAMPLE_SUFFIX, true, true),
-            new InstallerOutput(ltrim(ShellCheckBinary::pathFor('', ShellCheckBinary::ARCHITECTURE_AARCH64), '/'), false, true, true),
         ];
     }
 
@@ -103,9 +105,9 @@ final readonly class ShellCheckInstaller implements InstallerOutputsInterface
 
     public function run(string $libraryRoot, string $mode): int
     {
-        $binary  = ShellCheckBinary::path($libraryRoot);
         $pinned  = ShellCheckBinary::pinnedVersion($libraryRoot);
-        $present = is_file($binary);
+        $missing = self::missingBuilds($libraryRoot);
+        $present = [] === $missing;
         $decider = new InstallDecider();
 
         if (self::MODE_UPDATE === $mode && !$this->maintainer) {
@@ -120,7 +122,7 @@ final readonly class ShellCheckInstaller implements InstallerOutputsInterface
 
         return match ($decision->action) {
             InstallActionEnum::Ready  => $this->reportReady($decision->message, $mode),
-            InstallActionEnum::Broken => $this->reportBroken($decision->message, $libraryRoot, $pinned),
+            InstallActionEnum::Broken => $this->reportBroken($decision->message, $libraryRoot, $pinned, $missing),
             InstallActionEnum::Fetch  => $this->fetch($libraryRoot, (string)$decision->version, $decision->message),
         };
     }
@@ -136,43 +138,66 @@ final readonly class ShellCheckInstaller implements InstallerOutputsInterface
         return 0;
     }
 
-    private function reportBroken(string $message, string $libraryRoot, ?string $pinned): int
+    /** @param list<string> $missing the architectures whose committed build is not on disk */
+    private function reportBroken(string $message, string $libraryRoot, ?string $pinned, array $missing): int
     {
+        // With every build present, what is missing is the pin, and the builds are named so the
+        // reader sees what the pin belongs to.
+        $named = [] === $missing ? ShellCheckBinary::ARCHITECTURES : $missing;
+
         $this->error('ERROR: ' . $message . '.');
-        $this->error(\sprintf('Expected: %s (%s)', ShellCheckBinary::path($libraryRoot), ShellCheckBinary::ARCHITECTURE));
+        foreach ($named as $architecture) {
+            $this->error(\sprintf('Expected: %s (%s)', ShellCheckBinary::pathFor($libraryRoot, $architecture), $architecture));
+        }
+
         $this->error('This indicates a corrupted or incomplete checkout. Re-clone, or restore it with:');
-        $this->error(
-            null === $pinned
-                ? '  scripts/tool-install.bash update   (re-pins to the newest release)'
-                : '  ' . ShellCheckBinary::fetchCommand($libraryRoot, $pinned),
-        );
+        if (null === $pinned) {
+            $this->error('  scripts/tool-install.bash update   (re-pins to the newest release)');
+
+            return 1;
+        }
+
+        foreach ($named as $architecture) {
+            $this->error('  ' . ShellCheckBinary::fetchCommand($libraryRoot, $pinned, $architecture));
+        }
 
         return 1;
+    }
+
+    /** @return list<string> the architectures whose committed build is not on disk */
+    private static function missingBuilds(string $libraryRoot): array
+    {
+        return array_values(array_filter(
+            ShellCheckBinary::ARCHITECTURES,
+            static fn (string $architecture): bool => !is_file(ShellCheckBinary::pathFor($libraryRoot, $architecture)),
+        ));
     }
 
     private function fetch(string $libraryRoot, string $version, string $message): int
     {
         $this->write($message);
 
-        // Staged beside the binary, so the rename swaps the inode: a ShellCheck running the old
+        // Staged beside the binaries, so each rename swaps the inode: a ShellCheck running an old
         // binary keeps it, and an interrupted update never leaves a partial one in its place.
-        $binary  = ShellCheckBinary::path($libraryRoot);
+        // Every build is downloaded and unpacked before any is renamed, so a failed download
+        // leaves the committed builds and the pin as they were, all of one release.
         $staging = null;
 
         try {
-            $staging = TemporaryDirectory::besides($binary, self::STAGING_PREFIX);
+            $staging = TemporaryDirectory::besides(ShellCheckBinary::path($libraryRoot), self::STAGING_PREFIX);
             foreach ($staging->unremovedLeftovers as $leftover => $why) {
                 $this->error(\sprintf('WARNING: could not remove %s, a staging directory a killed update left: %s', $leftover, $why));
             }
 
-            $archive = $staging->path . '/shellcheck.tar.gz';
-            $this->download(\sprintf(self::DOWNLOAD_URL, $version, ShellCheckBinary::ARCHITECTURE), $archive);
+            $staged = [];
+            foreach (ShellCheckBinary::ARCHITECTURES as $architecture) {
+                $staged[$architecture] = $this->stage($staging->path . '/' . $architecture, $version, $architecture);
+            }
 
-            $entry = \sprintf('shellcheck-%s/shellcheck', $version);
-            new PharData($archive)->extractTo($staging->path, $entry, true);
+            foreach ($staged as $architecture => $build) {
+                \Safe\rename($build, ShellCheckBinary::pathFor($libraryRoot, $architecture));
+            }
 
-            \Safe\chmod($staging->path . '/' . $entry, 0o755);
-            \Safe\rename($staging->path . '/' . $entry, $binary);
             \Safe\file_put_contents($libraryRoot . '/' . ShellCheckBinary::VERSION_FILE, $version . "\n");
         } catch (Throwable $throwable) {
             $staging?->remove();
@@ -182,9 +207,32 @@ final readonly class ShellCheckInstaller implements InstallerOutputsInterface
         }
 
         $staging->remove();
-        $this->write('IMPORTANT: ShellCheck is tracked in git. Commit vendor-bin/shellcheck and vendor-bin/shellcheck.version.');
+        $this->write(\sprintf(
+            'IMPORTANT: ShellCheck is tracked in git. Commit %s and %s.',
+            implode(', ', array_map(
+                static fn (string $architecture): string => ltrim(ShellCheckBinary::pathFor('', $architecture), '/'),
+                ShellCheckBinary::ARCHITECTURES,
+            )),
+            ShellCheckBinary::VERSION_FILE,
+        ));
 
         return 0;
+    }
+
+    /** Download and unpack one architecture's release asset into $directory; the executable build's path. */
+    private function stage(string $directory, string $version, string $architecture): string
+    {
+        \Safe\mkdir($directory);
+        $archive = $directory . '/shellcheck.tar.gz';
+        $this->download(\sprintf(self::DOWNLOAD_URL, $version, $architecture), $archive);
+
+        $entry = \sprintf('shellcheck-%s/shellcheck', $version);
+        new PharData($archive)->extractTo($directory, $entry, true);
+
+        $build = $directory . '/' . $entry;
+        \Safe\chmod($build, 0o755);
+
+        return $build;
     }
 
     /** The newest published release tag, or null when GitHub cannot be asked. */

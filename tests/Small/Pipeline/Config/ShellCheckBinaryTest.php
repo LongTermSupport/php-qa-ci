@@ -33,11 +33,14 @@ final class ShellCheckBinaryTest extends TestCase
     private const string X86_64 = 'x86_64';
 
     #[Test]
-    public function theShippedBinaryAndItsVersionPinAreBothCommitted(): void
+    public function everyShippedBuildAndTheVersionPinAreCommitted(): void
     {
         $libraryRoot = $this->libraryRoot();
 
-        self::assertFileExists(ShellCheckBinary::path($libraryRoot));
+        foreach (ShellCheckBinary::ARCHITECTURES as $architecture) {
+            self::assertFileExists(ShellCheckBinary::pathFor($libraryRoot, $architecture));
+        }
+
         self::assertFileExists($libraryRoot . '/' . ShellCheckBinary::VERSION_FILE);
     }
 
@@ -108,13 +111,9 @@ final class ShellCheckBinaryTest extends TestCase
         self::assertStringContainsString('mkdir -p /somewhere/php-qa-ci/vendor-bin', $command);
     }
 
-    /**
-     * The committed binary is x86_64; an aarch64 host fetches upstream's
-     * aarch64 build beside it, into a path the repository does not track, so
-     * neither the committed build nor its update path follows the host.
-     */
+    /** The command that restores the aarch64 build names upstream's aarch64 asset and the aarch64 build's own path. */
     #[Test]
-    public function theAarch64FetchCommandNamesTheAarch64ReleaseAndAnUntrackedPath(): void
+    public function theAarch64FetchCommandNamesTheAarch64ReleaseAndItsOwnPath(): void
     {
         $command = ShellCheckBinary::fetchCommand('/somewhere/php-qa-ci', 'v9.9.9', ShellCheckBinary::ARCHITECTURE_AARCH64);
 
@@ -134,16 +133,6 @@ final class ShellCheckBinaryTest extends TestCase
         self::assertSame(self::LIB . '/vendor-bin/shellcheck', ShellCheckBinary::path(self::LIB));
         self::assertSame(self::LIB . '/vendor-bin/shellcheck.linux.aarch64', ShellCheckBinary::pathFor(self::LIB, ShellCheckBinary::ARCHITECTURE_AARCH64));
         self::assertSame(ShellCheckBinary::fetchCommand(self::LIB, 'v1.0.0'), ShellCheckBinary::fetchCommand(self::LIB, 'v1.0.0', ShellCheckBinary::ARCHITECTURE));
-    }
-
-    /**
-     * The aarch64 build is fetched per host and never committed, so the
-     * repository must ignore it or a maintainer on an aarch64 host commits it.
-     */
-    #[Test]
-    public function theRepositoryIgnoresEveryFetchedBuildButTheCommittedOne(): void
-    {
-        self::assertContains('/vendor-bin/shellcheck.linux.*', explode("\n", \Safe\file_get_contents($this->libraryRoot() . '/.gitignore')));
     }
 
     #[Test]

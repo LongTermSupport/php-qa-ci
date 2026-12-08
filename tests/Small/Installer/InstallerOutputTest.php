@@ -28,6 +28,6 @@ final class InstallerOutputTest extends TestCase
 
     public function testAnOutputCanSayAPrintedCommandWritesIt(): void
     {
-        self::assertTrue(new InstallerOutput('vendor-bin/shellcheck.linux.aarch64', false, true, true)->printedCommand);
+        self::assertTrue(new InstallerOutput('vendor-bin/a-fetched-build', false, true, true)->printedCommand);
     }
 }
