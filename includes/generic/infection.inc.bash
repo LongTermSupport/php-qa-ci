@@ -53,6 +53,7 @@ fi
 # The check is scoped to srcDir/testsDir — dirt elsewhere (docs, tooling) cannot
 # affect mutation results and must not block the lane.
 function assertCleanTreeForInfectionDiffMode() {
+    # shellcheck disable=SC2154 # srcDir is set by bin/qa (setPaths) before this fragment is sourced
     local -a dirtyScopePaths=( "$srcDir" )
     if [[ -n "${testsDir:-}" ]]; then
         dirtyScopePaths+=( "$testsDir" )
@@ -265,6 +266,7 @@ function runInfection() {
     if [[ "1" == "${infectionOnlyCovered:-0}" ]]; then
         infectionArgs+=( --only-covered )
     fi
+    # shellcheck disable=SC2154 # infectionThreads/infectionConfig are set by bin/qa (setConfig) before this fragment is sourced
     infectionArgs+=(
         --coverage="$varDir/phpunit_logs"
         --skip-initial-tests
