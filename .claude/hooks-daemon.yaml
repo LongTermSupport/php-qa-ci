@@ -117,10 +117,6 @@ handlers:
       enabled: true
       priority: 21
 
-    daemon_restart_verifier: # Verifies daemon restart after code changes
-      enabled: false       # Enable for daemon development projects
-      priority: 22
-
     ask_user_question_blocker: # Blocks AskUserQuestion so Claude works autonomously (for unattended workflows)
       enabled: false           # Enable for fully unattended operation
       priority: 23
@@ -168,10 +164,6 @@ handlers:
       # Plan directory is the top-level plan_workflow.directory (single source
       # of truth) — no per-handler track_plans_in_project needed.
 
-    task_tdd_advisor:      # Advises on TDD workflow for tasks
-      enabled: true        # Enable for TDD guidance
-      priority: 36
-
     gh_issue_comments:     # Requires --comments flag for gh issue view
       enabled: true
       priority: 40
@@ -179,10 +171,6 @@ handlers:
     gh_pr_comments:        # Requires --comments flag for gh pr view
       enabled: true
       priority: 40
-
-    validate_plan_number:  # Validates plan number format (001-, 002-, etc)
-      enabled: true        # Enable for projects using CLAUDE/Plan/
-      priority: 38
 
     global_npm_advisor:    # Advises against global npm installs
       enabled: true
@@ -203,10 +191,6 @@ handlers:
     plan_workflow:         # Provides guidance when creating plans
       enabled: true        # Enable for projects using CLAUDE/Plan/
       priority: 44
-
-    plan_completion_advisor: # Advises on plan completion workflow
-      enabled: true        # Enable for projects using CLAUDE/Plan/
-      priority: 48
 
     validate_instruction_content: # Blocks ephemeral content in CLAUDE.md/README.md
       enabled: true        # Enable to prevent implementation logs in instruction files
@@ -266,10 +250,6 @@ handlers:
   post_tool_use:
     goal_injection:
       enabled: true
-    bash_error_detector:   # Detects bash errors and suggests corrections
-      enabled: true
-      priority: 10
-
     lint_on_edit:              # Language-aware lint validation after Write/Edit
       enabled: true            # php -l / bash -n / shellcheck after every edit
       priority: 25
@@ -306,10 +286,6 @@ handlers:
       enabled: true
     tool_disable_advisor:
       enabled: true
-    yolo_container_detection:  # Detects YOLO development environments (Docker, etc)
-      enabled: true
-      priority: 10
-
     project_handler_load_checker:  # Loud alert when project handlers fail to load (Plan 00143)
       enabled: true                 # Silent unless a project handler was skipped at startup
       priority: 50
@@ -348,29 +324,15 @@ handlers:
 
   # PreCompact handlers (run before conversation compaction)
   pre_compact:
-    transcript_archiver:  # Archives transcripts before compaction
-      enabled: false      # Enable to save conversation history
-      priority: 10
-
     compaction_signal:  # Drops <session>.compacting for the PTY supervisor (opt-in)
       enabled: false
       priority: 20
 
   # SessionEnd handlers (run when session ends)
-  session_end:
-    cleanup:  # Session cleanup operations
-      enabled: true
-      priority: 10
+  session_end: {}
 
   # SubagentStop handlers (run when subagent completes)
-  subagent_stop:
-    subagent_completion_logger:  # Logs subagent completion
-      enabled: false  # Enable for debugging subagent workflows
-      priority: 10
-
-    remind_prompt_library:  # Reminds about prompt library after agent work
-      enabled: false        # Enable if using prompt library system
-      priority: 20
+  subagent_stop: {}
 
   # UserPromptSubmit handlers (run when user submits prompt)
   user_prompt_submit:
@@ -392,10 +354,7 @@ handlers:
       enabled: true
       priority: 10
 
-  notification:
-    notification_logger:  # Logs notifications
-      enabled: false      # Enable for debugging
-      priority: 10
+  notification: {}
 
   stop:
     auto_continue_stop:  # Auto-continues after stop events based on criteria
@@ -405,10 +364,6 @@ handlers:
     # hedging_language_detector / dismissive_language_detector moved to the
     # `nitpick` pseudo-event (see pseudo_events: at the bottom of this file).
     # Anything registered on Stop above auto_continue_stop's priority 10 never runs.
-
-    task_completion_checker:  # Checks for task completion
-      enabled: false           # Enable if using task management system
-      priority: 20
 
   # Status line handlers (format daemon-based status display)
   status_line:
@@ -463,10 +418,6 @@ handlers:
     current_time:   # Shows current local time (24-hour format)
       enabled: true
       priority: 14
-
-    usage_tracking: # Tracks and displays usage statistics
-      enabled: true
-      priority: 60
 
 # Project-level handlers (custom handlers in .claude/hooks/handlers/)
 # Example:
