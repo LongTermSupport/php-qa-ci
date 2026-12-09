@@ -69,7 +69,7 @@ ps aux | grep hooks-daemon
 
 **Error:**
 
-```
+```text
 Can't instantiate abstract class MyHandler with abstract method get_acceptance_tests
 ```
 
@@ -156,6 +156,8 @@ mkdir -p untracked/scratch
 curl -sSL https://raw.githubusercontent.com/Edmonds-Commerce-Limited/claude-code-hooks-daemon/main/scripts/upgrade.sh -o untracked/scratch/hooks-daemon-upgrade.sh
 bash untracked/scratch/hooks-daemon-upgrade.sh
 ```
+
+The download is consumed by the run; scratch is swept after 24 hours by default.
 
 ### Upgrade Hangs
 

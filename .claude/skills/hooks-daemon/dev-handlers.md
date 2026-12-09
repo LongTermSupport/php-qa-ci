@@ -4,11 +4,22 @@ Scaffold new project-level handlers with automatic file generation and TDD struc
 
 ## Quick Start
 
-```claude-code
-/hooks-daemon dev-handlers
+Scaffolding is a CLI verb, not a skill subcommand (Plan 00330 — agents
+scaffold through the verb). On a self-install the wrapper is
+`bin/hooks-daemon`:
+
+```bash
+.claude/hooks-daemon/bin/hooks-daemon init-project-handlers
 ```
 
-This interactive command will:
+The interactive wrapper that used to sit behind the subcommand is still
+bundled for a human who prefers prompts:
+
+```bash
+bash .claude/skills/hooks-daemon/scripts/init-handlers.sh <the arguments you were given>
+```
+
+Either route will:
 
 1. Prompt for handler details (name, event type, priority)
 2. Create handler file in `.claude/project-handlers/{event_type}/`
@@ -182,11 +193,14 @@ Choose the appropriate event type for your handler:
 Choose priority based on handler type (bands defined by `PriorityRange` in
 the daemon's `constants/priority.py`, the source of truth):
 
-- **0-9**: Test fixtures only (no built-in handlers ship here)
-- **10-20**: Safety handlers (destructive operations)
+- **0-9**: Test fixtures, plus the Stop-family handlers that must run before a
+  terminal Stop catch-all (`cron_stop_enforcer`, `cron_subagent_stop_enforcer`,
+  `teammate_reap_advisor`) — a Stop handler placed after that catch-all never
+  fires on an ordinary stop
+- **10-21**: Safety handlers (destructive operations)
 - **25-35**: Code quality (linting, QA suppression)
 - **36-55**: Workflow (planning, project-specific rules)
-- **56-65**: Advisory (non-blocking guidance)
+- **56-73**: Advisory (non-blocking guidance)
 - **100+**: Logging/cleanup (reserved; no built-in handlers ship here)
 
 ## Testing Project Handlers
@@ -201,6 +215,9 @@ the daemon's `constants/priority.py`, the source of truth):
 # Generate acceptance test playbook (includes project handlers)
 .claude/hooks-daemon/bin/hooks-daemon generate-playbook > untracked/scratch/playbook.md
 ```
+
+The playbook is consumed by the acceptance run; scratch is swept after 24 hours
+by default, so record results in a plan folder, not beside it.
 
 ## Examples
 
