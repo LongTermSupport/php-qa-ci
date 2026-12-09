@@ -38,7 +38,8 @@ document before acting on its topic.
   listed once, in `.claude/hooks-daemon.yaml`. [CLAUDE/issue-sdlc.md](CLAUDE/issue-sdlc.md)
 - **Release lines** (Owner decision): every change is made on `php8.5`. `php8.4` takes a bug fix
   only when a `php8.4` project reports it (#36 the single exception); `php8.3` is dead. An issue
-  states the release line it was found on. [CLAUDE/release-lines.md](CLAUDE/release-lines.md)
+  states the release line it was found on. Only the default branch is supported; older `phpX.Y`
+  branches are locked, read-only reference. [CLAUDE/release-lines.md](CLAUDE/release-lines.md)
 - **Pre-push gate**: the pre-push battery is mandatory, and pushing `php8.5` deploys to
   production. Before an agent merges a pull request unreviewed, a separate sub-agent verifies it.
   [CLAUDE/prepush-verification.md](CLAUDE/prepush-verification.md), [CLAUDE/pr-verification.md](CLAUDE/pr-verification.md)
