@@ -64,6 +64,24 @@ conventions — neither is project-configurable — and the file-copy rule
 guards both roots identically. Everything below about isolation, cleanup, and
 never cross-copying applies no matter which mechanism created the worktree.
 
+### Branch Practice
+
+This is the one home for these three habits; other documents point here.
+
+- **Recovery copies are not branches.** The branch pools count only branches,
+  so a rescue or backup kept as a branch is counted as open work. Keep a
+  recovery copy as a ref under `refs/archive/<name>`
+  (`git update-ref refs/archive/<name> <sha>`) or as a `git bundle`. A branch
+  created with a `rescue/*`, `recovery/*`, `backup/*`, `*-rescue` or
+  `*-backup` name draws a daemon advisory saying so; it never blocks.
+- **Create worktrees from the main checkout, never nested.** A worktree
+  inside another worktree is lost when the outer one is removed. The
+  advisory above also fires on `git worktree add` into a linked worktree and
+  names the main checkout to run it from.
+- **Reap an agent's worktree after the agent.** Once the agent's branch is
+  pushed and its report is in, remove the worktree
+  (`git worktree remove <path>`); the daemon's housekeeping lists stale ones.
+
 ### Hierarchical Structure
 
 Worktrees support **parent-child relationships** for complex plans:
@@ -772,10 +790,16 @@ cat {worktree}/.claude/hooks-daemon/untracked/daemon-*.pid
 # Kill the daemon
 kill <PID>
 
-# Force-remove the worktree
-git worktree remove --force untracked/worktrees/worktree-child-plan-stuck
-git branch -D worktree-child-plan-stuck
+# Let the daemon judge the worktree: it is removed only when nothing would be lost
+.claude/hooks-daemon/bin/hooks-daemon worktree-reap --reap --only worktree-child-plan-stuck
 ```
+
+Never force-remove a teammate's worktree or force-delete its branch
+(`worktree remove --force`, `branch -D`): both lose unmerged or uncommitted
+work, and `destructive_git` denies them. A worktree the reaper keeps names
+its reason (unmerged, unpushed, dirty, live process). Push or merge that
+work first, or drop the branch through the no-value route
+(`branch-reject request <branch>`).
 
 ### Avoiding Conflicts Between Teammates
 
@@ -1053,17 +1077,27 @@ successfully!
 ### "Lock file exists"
 
 **Cause**: Previous worktree operation was interrupted
-**Solution**: `git worktree prune` to clean up
+**Solution**: `.claude/hooks-daemon/bin/hooks-daemon worktree-prune`. Never
+run a bare `git worktree prune`: in a checkout shared by a container and its
+host, git marks every worktree made on the other side `prunable`, and a bare
+prune drops their registrations while they are live. The daemon's prune
+spares those records and prints what it spared and pruned; the
+`destructive_git` handler denies the bare form while such a record exists
+(`explain-rule R-GIT-WORKTREE-PRUNE-OTHER-SIDE`).
 
 ### "Already exists"
 
 **Cause**: Worktree folder wasn't properly removed
-**Solution**: Manual cleanup:
+**Solution**: let the daemon judge it rather than deleting the folder by hand,
+which loses whatever the worktree still holds:
 
 ```bash
-rm -rf untracked/worktrees/worktree-plan
-git worktree prune
+.claude/hooks-daemon/bin/hooks-daemon worktree-reap          # one verdict per worktree: keep, remove or human
+.claude/hooks-daemon/bin/hooks-daemon worktree-reap --reap   # remove the lossless ones (scratch archived first, restorable)
 ```
+
+A worktree made from the other side of a shared checkout is never removed
+from this side; remove it from the side whose path it is.
 
 ### The Daemon Won't Start Inside a Worktree
 
