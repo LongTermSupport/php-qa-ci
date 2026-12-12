@@ -188,7 +188,7 @@ jobs:
 
       # Puts actions-qa on the PATH; the release is the one php-qa-ci pins.
       - name: Install actions-qa-ci
-        uses: LongTermSupport/actions-qa-ci@a300cf22b89fb2cb6ec7e34a936df80c89c3d6b5 # v0.4.0
+        uses: LongTermSupport/actions-qa-ci@2ce53e9733e98ca66f26943f15dbd3b3ba607b66 # v0.6.1
         with:
           args: version
 
