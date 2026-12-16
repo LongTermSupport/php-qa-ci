@@ -31,7 +31,7 @@ the release and its tag. The full rules are in
 
 ### Fixed
 
-- **The PHPStan lane no longer aborts with bleedingEdge on.** Four shipped collectors printed expressions with a plain php-parser printer, which cannot print the node types PHPStan adds once its bleeding-edge toggles are on; they now use PHPStan's own printer.
+- **The PHPStan lane no longer aborts with bleedingEdge on.** Three shipped collectors and a helper printed expressions with a plain php-parser printer, which cannot print the node types PHPStan adds once its bleeding-edge toggles are on; they now use PHPStan's own printer.
 
 ### Changed
 

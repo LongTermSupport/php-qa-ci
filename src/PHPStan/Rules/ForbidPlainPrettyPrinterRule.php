@@ -25,7 +25,10 @@ use PHPStan\Rules\RuleErrorBuilder;
  *   $this->printer = new PhpParser\PrettyPrinter\Standard();
  *
  * RIGHT:
- *   $this->printer = new PHPStan\Node\Printer\Printer();
+ *   public function __construct(private PHPStan\Node\Printer\Printer $printer) {}
+ *
+ * Only a plain printer built with `new` is flagged: a subclass of Standard, an
+ * anonymous class extending it and a printer built through a factory are not.
  *
  * Fires in a class declared under a namespace with a PHPStan segment, where a
  * project keeps its rules, collectors and their helpers. Namespace segments

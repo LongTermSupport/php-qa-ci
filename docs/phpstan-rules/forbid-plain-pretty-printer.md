@@ -61,7 +61,9 @@ stand-in, which is why the rule skips it.
 ## Limits
 
 The rule decides by namespace, not by what the class implements: a rule or collector that lives
-outside a `PHPStan` namespace is not covered.
+outside a `PHPStan` namespace is not covered. Only a plain printer built with `new` is flagged: a
+subclass of `Standard`, an anonymous class extending it and a printer built through a factory are
+not.
 
 ## Implementation
 
