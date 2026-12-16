@@ -25,6 +25,14 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+### Added
+
+- **`phpqaci.plainPrettyPrinter`** flags `new PhpParser\PrettyPrinter\Standard` in a class under a `PHPStan` namespace: print nodes with `PHPStan\Node\Printer\Printer`, or a rule aborts the run once bleeding edge is on.
+
+### Fixed
+
+- **The PHPStan lane no longer aborts with bleedingEdge on.** Four shipped collectors printed expressions with a plain php-parser printer, which cannot print the node types PHPStan adds once its bleeding-edge toggles are on; they now use PHPStan's own printer.
+
 ## 85.20.0 — 2026-12-08
 
 ### Changed — breaking

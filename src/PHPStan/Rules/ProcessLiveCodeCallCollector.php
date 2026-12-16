@@ -15,9 +15,9 @@ use PhpParser\Node\Expr\NullsafeMethodCall;
 use PhpParser\Node\Expr\StaticCall;
 use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
-use PhpParser\PrettyPrinter\Standard;
 use PHPStan\Analyser\Scope;
 use PHPStan\Collectors\Collector;
+use PHPStan\Node\Printer\Printer;
 use PHPStan\Reflection\ClassReflection;
 use PHPStan\Type\MixedType;
 use PHPStan\Type\ObjectType;
@@ -81,11 +81,11 @@ final readonly class ProcessLiveCodeCallCollector implements Collector
     /** The name of the input parameter on every method that takes one. */
     private const string INPUT = 'input';
 
-    private Standard $printer;
+    private Printer $printer;
 
     public function __construct()
     {
-        $this->printer = new Standard();
+        $this->printer = new Printer();
     }
 
     public function getNodeType(): string

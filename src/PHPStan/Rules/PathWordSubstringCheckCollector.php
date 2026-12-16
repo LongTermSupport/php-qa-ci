@@ -17,9 +17,9 @@ use PhpParser\Node\Stmt\Foreach_;
 use PhpParser\Node\Stmt\Global_;
 use PhpParser\Node\Stmt\Static_;
 use PhpParser\NodeFinder;
-use PhpParser\PrettyPrinter\Standard;
 use PHPStan\Analyser\Scope;
 use PHPStan\Collectors\Collector;
+use PHPStan\Node\Printer\Printer;
 use PHPStan\Reflection\ParameterReflection;
 use PHPStan\Type\Constant\ConstantStringType;
 
@@ -112,7 +112,7 @@ final readonly class PathWordSubstringCheckCollector implements Collector
             return null;
         }
 
-        $printed = new Standard()->prettyPrintExpr($haystack);
+        $printed = new Printer()->prettyPrintExpr($haystack);
         $isPath  = $this->paths->isPath($haystack, $scope);
         if ($haystack instanceof Variable && \is_string($haystack->name) && !$this->isParameter($haystack->name, $scope)) {
             return [$haystack->name, $call->getStartLine(), $function, $printed, $word, $isPath];

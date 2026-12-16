@@ -46,6 +46,11 @@ use PHPStan\Node\Printer\Printer;
 $this->printer = new Printer();
 ```
 
+It takes the same constructor options and has the same `prettyPrintExpr()` and `prettyPrint()`
+methods, so the change is the class named in the property type and in the `new`, with the import
+swapped. Nothing else in the collector or rule needs to change, and the printed text of every
+ordinary expression is identical, so receivers compared as strings still compare equal.
+
 ## Limits
 
 The rule decides by namespace, not by what the class implements: a rule or collector that lives
