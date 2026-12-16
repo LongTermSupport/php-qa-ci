@@ -29,6 +29,10 @@ the release and its tag. The full rules are in
 
 - **A pull request is judged against the default branch's release range too.** The changelog lane now also checks everything since the newest release tag, so a watched change nobody recorded fails on the pull request that follows it, not only on the default branch. A clone with no release tag reports that range as not judged.
 
+### Fixed
+
+- The dead-code lane no longer reports the generated, uneditable FactorySealedBy attribute as dead code; managed source files are left out of its analysis.
+
 ## 85.20.0 — 2026-12-08
 
 ### Changed — breaking
