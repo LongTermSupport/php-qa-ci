@@ -60,8 +60,7 @@ is audited against (`toolchain`), which stay the same from one release to the ne
 installer writes the release it verified into `vendor-bin/actions-qa-ci/.phpqa-release`, and that
 record, not the program's report, is what the installer and the lane read. An install with no
 record, such as one an older php-qa-ci made, is replaced on the next `composer install`. Nothing is piped into a shell. A
-failed install is reported and does not fail `composer install`; `php
-vendor/lts/php-qa-ci/bin/actions-qa-install state` says, without changing anything, whether the
+failed install is reported and does not fail `composer install`; `php vendor/lts/php-qa-ci/bin/actions-qa-install state` says, without changing anything, whether the
 pinned release is in place.
 
 A `composer install --no-scripts` dispatches no post-install event, so no plugin runs and the
