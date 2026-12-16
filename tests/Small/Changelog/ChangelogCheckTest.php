@@ -165,7 +165,8 @@ final class ChangelogCheckTest extends TestCase
             'CHANGELOG.md "## Unreleased" is valid: 2 entries, the next release bumps the patch.',
             'Range: since the merge base with origin/php8.5 (base1).',
             self::RECORDED_ONE,
-        ], $result->report);
+        ], \array_slice($result->report, 0, 3));
+        self::assertStringStartsWith('Release range not judged here: no X.Y.Z release tag', $result->report[3]);
     }
 
     #[Test]
@@ -460,7 +461,7 @@ final class ChangelogCheckTest extends TestCase
         $result = $this->check();
 
         self::assertSame([], $result->problems);
-        self::assertCount(12, $this->processes->specs, 'the base CHANGELOG.md is read once, for both checks');
+        self::assertCount(13, $this->processes->specs, 'the base CHANGELOG.md is read once, for both checks; the last call looks for release tags');
     }
 
     #[Test]
@@ -520,6 +521,7 @@ final class ChangelogCheckTest extends TestCase
         $this->onTheDefaultBranchWithTags("85.1.0\n86.0.0\n");
         self::assertSame('Range: since the last release tag 85.1.0.', $this->check(policy: ReleaseVersionPolicy::lockedMajorFromPhpRequirement())->report[1]);
 
+        $this->processes = new FakeProcessRunner();
         $this->onTheDefaultBranchWithTags("85.1.0\n86.0.0\n");
         self::assertSame('Range: since the last release tag 86.0.0.', $this->check()->report[1]);
     }
@@ -565,6 +567,9 @@ final class ChangelogCheckTest extends TestCase
     private function check(?WatchedPaths $watched = null, ReleaseVersionPolicy $policy = new ReleaseVersionPolicy()): ChangelogCheckResultDto
     {
         $root = $this->project->path;
+
+        // A branch run ends by asking for the release tags; none here, so its release range is not judged.
+        $this->processes->willSucceed();
 
         return new ChangelogCheck()->check(
             $root,

@@ -65,6 +65,12 @@ The section ends at the next `##` heading. Released sections below it are not ch
    section the base does not have: between a release being written and being tagged, its entries
    are no longer under `## Unreleased`, but they still record the changes.
 
+   On a branch or in a pull request build whose own range passes, the lane then judges the default
+   branch's range too: everything since the newest release tag, with the same coverage rule. A pull
+   request that touches nothing watched therefore fails when that range holds a watched change
+   nobody recorded, so the failure shows where it can be fixed, not on the default branch after the
+   merge. When the clone has no release tag, that range is reported as not judged, not failed.
+
 3. **A new or tightened runtime requirement is recorded as breaking.** When `composer.json`'s
    `require` gained a package or changed a constraint since the base, the record must have a
    `### Changed — breaking` entry. A consumer that cannot meet the requirement cannot install the

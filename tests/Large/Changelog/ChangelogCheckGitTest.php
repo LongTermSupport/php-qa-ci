@@ -289,6 +289,36 @@ final class ChangelogCheckGitTest extends TestCase
     }
 
     #[Test]
+    public function aBranchTouchingNothingWatchedFailsWhenTheDefaultBranchsReleaseRangeIsUnrecorded(): void
+    {
+        $this->sandbox->git(self::CHECKOUT, GitSandbox::DEFAULT_BRANCH);
+        $this->sandbox->commit(self::SOURCE, "<?php\n// merged without an entry\n");
+        $this->sandbox->git('push', 'origin', GitSandbox::DEFAULT_BRANCH);
+        $this->sandbox->git(self::CHECKOUT, '-b', 'feature/y');
+        $this->sandbox->commit(self::TEST_FILE, "<?php\n// tests only\n");
+
+        $failed = $this->check();
+
+        self::assertFalse($failed->passed(), 'the default branch would fail this range, so the pull request must too');
+        self::assertStringContainsString('changed since the last release tag 85.0.0 with no new "## Unreleased" entry', implode("\n", $failed->problems));
+    }
+
+    #[Test]
+    public function aBranchTouchingNothingWatchedPassesWhenTheDefaultBranchsReleaseRangeIsRecorded(): void
+    {
+        $this->sandbox->git(self::CHECKOUT, GitSandbox::DEFAULT_BRANCH);
+        $this->sandbox->commit(self::SOURCE, "<?php\n// merged with an entry\n");
+        $this->sandbox->commit(self::CHANGELOG_FILE, self::WITH_FIX);
+        $this->sandbox->git('push', 'origin', GitSandbox::DEFAULT_BRANCH);
+        $this->sandbox->git(self::CHECKOUT, '-b', 'feature/y');
+        $this->sandbox->commit(self::TEST_FILE, "<?php\n// tests only\n");
+
+        $result = $this->check();
+
+        self::assertTrue($result->passed(), implode("\n", $result->problems));
+    }
+
+    #[Test]
     public function aShallowCloneFailsInsteadOfPassingOnNoEvidence(): void
     {
         $shallow = $this->sandbox->root->path . '/shallow';
