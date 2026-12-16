@@ -129,10 +129,53 @@ final readonly class ChangelogCheck
                 }
             }
 
+            if ([] === $problems && !$range->sinceRelease) {
+                $this->judgeReleaseRange($head, $changelog, $git, $watched, $this->ranges, $policy->line($composer ?? '{}'), $report, $problems);
+            }
+
             return new ChangelogCheckResultDto($report, $problems);
         } catch (ChangelogHistoryException|ChangelogReleaseException|InvalidChangelogException $exception) {
             return new ChangelogCheckResultDto($report, [$exception->getMessage()]);
         }
+    }
+
+    /**
+     * What the default branch will judge once this change is merged: the whole
+     * range since the last release tag. A pull request that touches nothing
+     * watched still fails here when that range holds a watched change nobody
+     * recorded, so the failure appears where it can be fixed, not on the
+     * default branch after the merge.
+     *
+     * @param list<string> $report
+     * @param list<string> $problems
+     */
+    private function judgeReleaseRange(
+        ChangelogDocumentDto $head,
+        string $changelog,
+        ChangelogGit $git,
+        WatchedPaths $watched,
+        ChangelogRangeResolver $ranges,
+        ReleaseLine $line,
+        array &$report,
+        array &$problems,
+    ): void {
+        try {
+            $release = $ranges->sinceLastRelease($git, $line);
+        } catch (ChangelogHistoryException $changelogHistoryException) {
+            $report[] = 'Release range not judged here: ' . $changelogHistoryException->getMessage();
+
+            return;
+        }
+
+        $baseChangelog = $git->fileAt($release->base, self::CHANGELOG);
+        $coverage      = $this->coverage($head, $changelog, static fn (): ?string => $baseChangelog, $git, $release, $watched);
+        if (str_contains($coverage, "\n")) {
+            $problems[] = $coverage;
+
+            return;
+        }
+
+        $report[] = 'Release range: ' . $coverage;
     }
 
     private function validity(ChangelogDocumentDto $head): string
