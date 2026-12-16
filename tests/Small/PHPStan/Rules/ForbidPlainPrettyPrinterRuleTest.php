@@ -5,31 +5,44 @@ declare(strict_types=1);
 namespace LTS\PHPQA\Tests\Small\PHPStan\Rules;
 
 use LTS\PHPQA\PHPStan\Rules\ForbidPlainPrettyPrinterRule;
+use LTS\PHPQA\PHPStan\Rules\TestCodeDetector;
 use PhpParser\Node\Expr\New_;
 use PhpParser\Node\Expr\Variable;
 use PhpParser\Node\Name;
+use PHPStan\Analyser\CollectedDataEmitter;
+use PHPStan\Analyser\DependencyTracker;
+use PHPStan\Analyser\NodeCallbackInvoker;
 use PHPStan\Analyser\Scope;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Small;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\UsesClass;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 
 /**
  * @internal
  */
 #[CoversClass(ForbidPlainPrettyPrinterRule::class)]
+#[UsesClass(TestCodeDetector::class)]
 #[Small]
 final class ForbidPlainPrettyPrinterRuleTest extends TestCase
 {
     use ScopeStubTrait;
 
-    private const string PLAIN = 'PhpParser\PrettyPrinter\Standard';
+    private const string PLAIN = \PhpParser\PrettyPrinter\Standard::class;
+
+    private const string SHORT_NAME = 'Standard';
+
+    private const string PHPSTAN_RULES = 'App\PHPStan\Rules';
+
+    private const string SOURCE_FILE = '/app/src/PHPStan/Rules/Collector.php';
 
     private ForbidPlainPrettyPrinterRule $rule;
 
     protected function setUp(): void
     {
-        $this->rule = new ForbidPlainPrettyPrinterRule();
+        $this->rule = new ForbidPlainPrettyPrinterRule(new TestCodeDetector('/app'));
     }
 
     #[Test]
@@ -41,46 +54,53 @@ final class ForbidPlainPrettyPrinterRuleTest extends TestCase
     #[Test]
     public function aPlainPrinterInAClassUnderAPhpstanNamespaceIsFlagged(): void
     {
-        $errors = $this->rule->processNode(new New_(new Name('Standard')), $this->scope('App\PHPStan\Rules', self::PLAIN));
+        $errors = $this->rule->processNode(new New_(new Name(self::SHORT_NAME)), $this->scope(self::PHPSTAN_RULES, self::PLAIN, self::SOURCE_FILE));
 
         self::assertCount(1, $errors);
-        self::assertStringContainsString('PHPStan\Node\Printer\Printer', $errors[0]->getMessage());
+        self::assertStringContainsString(\PHPStan\Node\Printer\Printer::class, $errors[0]->getMessage());
         self::assertSame(ForbidPlainPrettyPrinterRule::IDENTIFIER, $errors[0]->getIdentifier());
+    }
+
+    #[Test]
+    public function aPlainPrinterInTestCodeIsNotFlagged(): void
+    {
+        $scope = $this->scope('App\Tests\PHPStan\Rules', self::PLAIN, '/app/tests/PHPStan/Rules/CollectorTest.php');
+
+        self::assertSame([], $this->rule->processNode(new New_(new Name(self::SHORT_NAME)), $scope));
     }
 
     #[Test]
     public function aPlainPrinterInOrdinaryCodeIsNotFlagged(): void
     {
-        self::assertSame([], $this->rule->processNode(new New_(new Name('Standard')), $this->scope('App\Codegen', self::PLAIN)));
+        self::assertSame([], $this->rule->processNode(new New_(new Name(self::SHORT_NAME)), $this->scope('App\Codegen', self::PLAIN, '/app/src/Codegen/Writer.php')));
     }
 
     #[Test]
     public function aNamespaceThatOnlyContainsTheWordIsNotAPhpstanNamespace(): void
     {
-        self::assertSame([], $this->rule->processNode(new New_(new Name('Standard')), $this->scope('App\MyPHPStanTools', self::PLAIN)));
+        self::assertSame([], $this->rule->processNode(new New_(new Name(self::SHORT_NAME)), $this->scope('App\MyPHPStanTools', self::PLAIN, '/app/src/MyPHPStanTools/Writer.php')));
     }
 
     #[Test]
     public function phpstansOwnPrinterIsNotFlagged(): void
     {
-        $name = 'PHPStan\Node\Printer\Printer';
+        $scope = $this->scope(self::PHPSTAN_RULES, \PHPStan\Node\Printer\Printer::class, self::SOURCE_FILE);
 
-        self::assertSame([], $this->rule->processNode(new New_(new Name('Printer')), $this->scope('App\PHPStan\Rules', $name)));
+        self::assertSame([], $this->rule->processNode(new New_(new Name('Printer')), $scope));
     }
 
     #[Test]
     public function aDynamicClassNameIsNotFlagged(): void
     {
-        $scope = self::scopeStub();
-
-        self::assertSame([], $this->rule->processNode(new New_(new Variable('class')), $scope));
+        self::assertSame([], $this->rule->processNode(new New_(new Variable('class')), self::scopeStub()));
     }
 
-    private function scope(string $namespace, string $resolvedName): Scope
+    private function scope(string $namespace, string $resolvedName, string $file): CollectedDataEmitter&DependencyTracker&NodeCallbackInvoker&Scope&Stub
     {
         $scope = self::scopeStub();
         $scope->method('getNamespace')->willReturn($namespace);
         $scope->method('resolveName')->willReturn($resolvedName);
+        $scope->method('getFile')->willReturn($file);
 
         return $scope;
     }

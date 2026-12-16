@@ -39,11 +39,9 @@ use PHPStan\Node\Printer\Printer;
  */
 final readonly class ProcessStopCallFinder
 {
-    private Printer $printer;
-
-    public function __construct()
+    /** @param Printer $printer PHPStan's own printer, which its container supplies: only it can print the node types PHPStan adds */
+    public function __construct(private Printer $printer)
     {
-        $this->printer = new Printer();
     }
 
     /**

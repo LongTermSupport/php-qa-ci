@@ -71,14 +71,9 @@ use PHPStan\Node\VirtualNode;
  */
 final readonly class ProcessStoppingFinallyCollector implements Collector
 {
-    private ProcessStopCallFinder $stops;
-
-    private Printer $printer;
-
-    public function __construct()
+    /** @param Printer $printer PHPStan's own printer, which its container supplies: only it can print the node types PHPStan adds */
+    public function __construct(private ProcessStopCallFinder $stops, private Printer $printer)
     {
-        $this->stops   = new ProcessStopCallFinder();
-        $this->printer = new Printer();
     }
 
     public function getNodeType(): string

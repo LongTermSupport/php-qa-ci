@@ -141,6 +141,8 @@ parametersSchema:
     ])
 
 services:
+    # Prints receivers with PHPStan's own printer, autowired from its container (see docs/phpstan-rules/forbid-plain-pretty-printer.md).
+    - LTS\PHPQA\PHPStan\Rules\ProcessStopCallFinder
     # The collectors RequireProcessStopOnThrowRule (under rules: above) matches.
     -
         class: LTS\PHPQA\PHPStan\Rules\ProcessLiveCodeCallCollector

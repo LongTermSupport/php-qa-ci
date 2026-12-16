@@ -9,11 +9,18 @@ use LTS\PHPQA\PHPStan\Rules\ProcessStopCallFinder;
 use LTS\PHPQA\PHPStan\Rules\ProcessStoppingFinallyCollector;
 use LTS\PHPQA\PHPStan\Rules\ProcessStoppingTearDownCollector;
 use LTS\PHPQA\PHPStan\Rules\RequireProcessStopOnThrowRule;
+use PhpParser\Node\Expr\MethodCall;
+use PhpParser\Node\Identifier;
+use PhpParser\Node\Stmt\Expression;
+use PHPStan\Node\Expr\TypeExpr;
+use PHPStan\Node\Printer\Printer;
 use PHPStan\Rules\Rule;
 use PHPStan\Testing\RuleTestCase;
+use PHPStan\Type\ObjectType;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Medium;
 use PHPUnit\Framework\Attributes\Test;
+use stdClass;
 use Symfony\Component\Process\InputStream;
 
 /**
@@ -192,18 +199,37 @@ final class RequireProcessStopOnThrowRuleTest extends RuleTestCase
         );
     }
 
+    #[Test]
+    public function thePrinterPhpstanSuppliesPrintsTheNodeTypesPhpstanAdds(): void
+    {
+        // With bleedingEdge on, PHPStan puts its own TypeExpr node into expressions it rewrites; a plain php-parser printer cannot print it.
+        $call = new MethodCall(new TypeExpr(new ObjectType(stdClass::class)), new Identifier('stop'));
+
+        self::assertCount(1, $this->finder()->receiversStoppedBy([new Expression($call)]));
+    }
+
     protected function getRule(): Rule
     {
-        return new RequireProcessStopOnThrowRule();
+        return new RequireProcessStopOnThrowRule($this->finder());
     }
 
     protected function getCollectors(): array
     {
         return [
-            new ProcessLiveCodeCallCollector(),
-            new ProcessStoppingFinallyCollector(),
-            new ProcessStoppingTearDownCollector(),
+            new ProcessLiveCodeCallCollector($this->printer()),
+            new ProcessStoppingFinallyCollector($this->finder(), $this->printer()),
+            new ProcessStoppingTearDownCollector($this->finder()),
         ];
+    }
+
+    private function printer(): Printer
+    {
+        return self::getContainer()->getByType(Printer::class);
+    }
+
+    private function finder(): ProcessStopCallFinder
+    {
+        return new ProcessStopCallFinder($this->printer());
     }
 
     private function message(string $method, string $receiver): string

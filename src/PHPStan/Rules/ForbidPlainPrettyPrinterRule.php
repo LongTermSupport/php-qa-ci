@@ -29,7 +29,8 @@ use PHPStan\Rules\RuleErrorBuilder;
  *
  * Fires in a class declared under a namespace with a PHPStan segment, where a
  * project keeps its rules, collectors and their helpers. Namespace segments
- * are compared whole: `MyPHPStanTools` is not one.
+ * are compared whole: `MyPHPStanTools` is not one. Test code is skipped, where a
+ * plain printer is a fine stand-in for the one PHPStan supplies.
  *
  * @implements Rule<New_>
  */
@@ -37,9 +38,14 @@ final readonly class ForbidPlainPrettyPrinterRule implements Rule
 {
     public const string IDENTIFIER = RuleIdentifierInterface::PREFIX . '.plainPrettyPrinter';
 
-    private const string PLAIN_PRINTER = 'PhpParser\PrettyPrinter\Standard';
+    private const string PLAIN_PRINTER = \PhpParser\PrettyPrinter\Standard::class;
 
     private const string PHPSTAN_SEGMENT = 'PHPStan';
+
+    public function __construct(
+        private TestCodeDetector $testCodeDetector,
+    ) {
+    }
 
     public function getNodeType(): string
     {
@@ -56,6 +62,10 @@ final readonly class ForbidPlainPrettyPrinterRule implements Rule
         }
 
         if (!\in_array(self::PHPSTAN_SEGMENT, explode('\\', $scope->getNamespace() ?? ''), true)) {
+            return [];
+        }
+
+        if ($this->testCodeDetector->isTestCode($scope->getFile(), $scope->getNamespace())) {
             return [];
         }
 
