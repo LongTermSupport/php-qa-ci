@@ -25,7 +25,7 @@ use PhpParser\NodeFinder;
 use PhpParser\NodeTraverser;
 use PhpParser\NodeVisitor;
 use PhpParser\NodeVisitorAbstract;
-use PhpParser\PrettyPrinter\Standard;
+use PHPStan\Node\Printer\Printer;
 
 /**
  * Finds the receivers of the stop() calls that run as part of a block, printed
@@ -39,11 +39,9 @@ use PhpParser\PrettyPrinter\Standard;
  */
 final readonly class ProcessStopCallFinder
 {
-    private Standard $printer;
-
-    public function __construct()
+    /** @param Printer $printer PHPStan's own printer, which its container supplies: only it can print the node types PHPStan adds */
+    public function __construct(private Printer $printer)
     {
-        $this->printer = new Standard();
     }
 
     /**

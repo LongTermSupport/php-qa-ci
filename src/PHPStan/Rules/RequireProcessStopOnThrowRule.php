@@ -54,11 +54,8 @@ final readonly class RequireProcessStopOnThrowRule implements Rule
     /** The calls that run first-party code only through a callback or an iterator input; start() runs the caller's after it, and waitUntil() always takes a callback. */
     private const array CALLBACK_ONLY = ['run', 'mustRun', 'wait'];
 
-    private ProcessStopCallFinder $stops;
-
-    public function __construct()
+    public function __construct(private ProcessStopCallFinder $stops)
     {
-        $this->stops = new ProcessStopCallFinder();
     }
 
     public function getNodeType(): string

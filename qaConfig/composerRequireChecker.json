@@ -32,6 +32,7 @@
     "PHPStan\\Node\\FileNode",
     "PHPStan\\Node\\InClassMethodNode",
     "PHPStan\\Node\\InClassNode",
+    "PHPStan\\Node\\Printer\\Printer",
     "PHPStan\\Node\\VariableWritesNode",
     "PHPStan\\Node\\VirtualNode",
     "PHPStan\\Reflection\\ClassReflection",
