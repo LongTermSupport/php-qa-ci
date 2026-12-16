@@ -16,6 +16,7 @@ rules:
     # docs/phpstan-rules/forbid-bin-dir-tool.md
     - LTS\PHPQA\PHPStan\Rules\ForbidBinDirToolRule
     - LTS\PHPQA\PHPStan\Rules\ForbidNewDateTimeRule
+    - LTS\PHPQA\PHPStan\Rules\ForbidPlainPrettyPrinterRule
     - LTS\PHPQA\PHPStan\Rules\ForbidEmptyLanguageConstructRule
     - LTS\PHPQA\PHPStan\Rules\ForbidLooseComparisonRule
     - LTS\PHPQA\PHPStan\Rules\ForbidDeprecatedSerializableRule
@@ -140,6 +141,8 @@ parametersSchema:
     ])
 
 services:
+    # Prints receivers with PHPStan's own printer, autowired from its container (see docs/phpstan-rules/forbid-plain-pretty-printer.md).
+    - LTS\PHPQA\PHPStan\Rules\ProcessStopCallFinder
     # The collectors RequireProcessStopOnThrowRule (under rules: above) matches.
     -
         class: LTS\PHPQA\PHPStan\Rules\ProcessLiveCodeCallCollector
