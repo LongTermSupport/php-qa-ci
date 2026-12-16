@@ -27,7 +27,7 @@ the release and its tag. The full rules are in
 
 ### Added
 
-- **`phpqaci.plainPrettyPrinter`** flags `new PhpParser\PrettyPrinter\Standard` in a class under a `PHPStan` namespace: print nodes with `PHPStan\Node\Printer\Printer`, or a rule aborts the run once bleeding edge is on.
+- **`phpqaci.plainPrettyPrinter`** flags `new PhpParser\PrettyPrinter\Standard` in a class under a `PHPStan` namespace: take `PHPStan\Node\Printer\Printer` by constructor injection, or a rule aborts the run once bleeding edge is on.
 
 ### Fixed
 

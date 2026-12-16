@@ -38,18 +38,25 @@ until a consumer turns bleeding edge on, and then no file can be analysed at all
 
 ## The correct construction
 
-Print with PHPStan's own printer, which extends the plain one and knows its node types:
+Take PHPStan's own printer by constructor injection and let PHPStan's container supply it. The
+printer extends the plain one and knows PHPStan's node types:
 
 ```php
 use PHPStan\Node\Printer\Printer;
 
-$this->printer = new Printer();
+public function __construct(private Printer $printer)
+{
+}
 ```
 
-It takes the same constructor options and has the same `prettyPrintExpr()` and `prettyPrint()`
-methods, so the change is the class named in the property type and in the `new`, with the import
-swapped. Nothing else in the collector or rule needs to change, and the printed text of every
-ordinary expression is identical, so receivers compared as strings still compare equal.
+Register the class as a service in the rule bundle's neon, so the container wires the printer in.
+Do not write `new Printer()` in your own code: PHPStan's backward-compatibility rule
+`phpstanApi.constructor` flags it, because the class is not covered by the promise. The printer
+has the same `prettyPrintExpr()` and `prettyPrint()` methods as the plain one, and the printed
+text of every ordinary expression is identical, so receivers compared as strings still compare
+equal. A test builds the collector with the printer from PHPStan's container
+(`self::getContainer()->getByType(Printer::class)`); test code may use a plain printer as a
+stand-in, which is why the rule skips it.
 
 ## Limits
 
