@@ -39,13 +39,13 @@ An internal link to a file that does not exist fails the lane, and so does an ex
 server says is gone: HTTP 404 or 410. Nothing else about an external link fails it, because
 the lane cannot tell a dead page from a host having a bad minute:
 
-| Answer                                                         | Result  | Printed as                                           |
-| -------------------------------------------------------------- | ------- | ---------------------------------------------------- |
-| 2xx                                                            | passes  | nothing                                              |
-| 301, 302, 307, 308 ending on a 2xx                             | warning | `redirected to <address>; update the link`           |
-| 5xx, such as a 502 from a host that is down                    | warning | `a server error is not treated as a broken link`     |
-| 401, 403, 429 or any other 4xx but 404 and 410                 | warning | `the server would not say whether the page exists`   |
-| No answer: connection refused, a timeout, a certificate error  | warning | the reason, then `is not treated as a broken link`   |
+| Answer                                                        | Result  | Printed as                                         |
+| ------------------------------------------------------------- | ------- | -------------------------------------------------- |
+| 2xx                                                           | passes  | nothing                                            |
+| 301, 302, 307, 308 ending on a 2xx                            | warning | `redirected to <address>; update the link`         |
+| 5xx, such as a 502 from a host that is down                   | warning | `a server error is not treated as a broken link`   |
+| 401, 403, 429 or any other 4xx but 404 and 410                | warning | `the server would not say whether the page exists` |
+| No answer: connection refused, a timeout, a certificate error | warning | the reason, then `is not treated as a broken link` |
 
 A warning is printed under the file, as `Warning for "<text>" to "<target>"`, and never changes the
 exit code. Fix a redirect warning when convenient by pointing the link at the address it ends
