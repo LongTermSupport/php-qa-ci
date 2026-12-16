@@ -207,6 +207,27 @@ final class DeadCodeToolTest extends TestCase
     }
 
     /**
+     * #540: the generated FactorySealedBy attribute is read by reflection and by a PHPStan rule,
+     * never constructed, so the detector reports it dead, and the project cannot edit the file.
+     */
+    #[Test]
+    public function theManagedSourceFilesAreNotReportedOn(): void
+    {
+        $this->factory->processes->willSucceed(self::NO_ERRORS);
+        $this->factory->project->write(self::COMPOSER_JSON, '{"type": "project", "autoload": {"psr-4": {"Acme\\\\App\\\\": "src/"}}}');
+
+        $root   = $this->factory->project->path;
+        $config = $this->factory->builder()->withDeadCodeDetection(true)->withoutDeadCodeEntryPoints()->build();
+
+        $this->tool()->run($this->factory->context($config));
+
+        self::assertStringContainsString(
+            "    excludePaths:\n        analyse:\n            - '" . $root . "/src/PhpQaCi/FactorySealedBy.php' (?)\n    shipmonkDeadCode:\n",
+            $this->factory->project->read(self::WRAPPER),
+        );
+    }
+
+    /**
      * The dead-code run keeps its own cache, apart from the PHPStan lane's: PHPStan holds one
      * result cache per tmpDir, so two configurations sharing one would invalidate each other on
      * every alternation (#123).
