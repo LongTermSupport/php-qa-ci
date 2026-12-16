@@ -61,11 +61,12 @@ final readonly class ForbidPlainPrettyPrinterRule implements Rule
             return [];
         }
 
-        if (!\in_array(self::PHPSTAN_SEGMENT, explode('\\', $scope->getNamespace() ?? ''), true)) {
+        $namespace = $scope->getNamespace();
+        if (null === $namespace || !\in_array(self::PHPSTAN_SEGMENT, explode('\\', $namespace), true)) {
             return [];
         }
 
-        if ($this->testCodeDetector->isTestCode($scope->getFile(), $scope->getNamespace())) {
+        if ($this->testCodeDetector->isTestCode($scope->getFile(), $namespace)) {
             return [];
         }
 

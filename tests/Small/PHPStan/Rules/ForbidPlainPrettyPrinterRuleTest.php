@@ -59,6 +59,8 @@ final class ForbidPlainPrettyPrinterRuleTest extends TestCase
         self::assertCount(1, $errors);
         self::assertStringContainsString(\PHPStan\Node\Printer\Printer::class, $errors[0]->getMessage());
         self::assertSame(ForbidPlainPrettyPrinterRule::IDENTIFIER, $errors[0]->getIdentifier());
+        self::assertStringContainsString('node types of its own', $errors[0]->getMessage());
+        self::assertStringContainsString('internal error', $errors[0]->getMessage());
     }
 
     #[Test]
