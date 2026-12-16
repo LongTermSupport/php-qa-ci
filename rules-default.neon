@@ -16,6 +16,7 @@ rules:
     # docs/phpstan-rules/forbid-bin-dir-tool.md
     - LTS\PHPQA\PHPStan\Rules\ForbidBinDirToolRule
     - LTS\PHPQA\PHPStan\Rules\ForbidNewDateTimeRule
+    - LTS\PHPQA\PHPStan\Rules\ForbidPlainPrettyPrinterRule
     - LTS\PHPQA\PHPStan\Rules\ForbidEmptyLanguageConstructRule
     - LTS\PHPQA\PHPStan\Rules\ForbidLooseComparisonRule
     - LTS\PHPQA\PHPStan\Rules\ForbidDeprecatedSerializableRule
