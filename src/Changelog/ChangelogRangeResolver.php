@@ -58,6 +58,19 @@ final readonly class ChangelogRangeResolver
         return $this->sinceBranchPoint($git, $default);
     }
 
+    /** The range the default branch judges: everything since the newest release tag, whichever branch is checked out. */
+    public function sinceLastRelease(ChangelogGit $git, ReleaseLine $line): ChangelogRangeDto
+    {
+        $tag = $line->latestTag(...$git->tags()) ?? throw new ChangelogHistoryException(\sprintf(
+            'no %s release tag is in this clone, so the changes since the last release cannot be found; fetch the tags (`git fetch --tags`, or %s), or tag the first release %s',
+            $line->describe(),
+            self::FETCH_ALL,
+            $line->tagOf($line->firstVersion()),
+        ));
+
+        return new ChangelogRangeDto($tag, 'since the last release tag ' . $tag, sinceRelease: true);
+    }
+
     private function sinceBranchPoint(ChangelogGit $git, string $branch): ChangelogRangeDto
     {
         foreach (['origin/' . $branch, $branch] as $ref) {
@@ -79,17 +92,5 @@ final readonly class ChangelogRangeResolver
             $branch,
             self::FETCH_ALL,
         ));
-    }
-
-    private function sinceLastRelease(ChangelogGit $git, ReleaseLine $line): ChangelogRangeDto
-    {
-        $tag = $line->latestTag(...$git->tags()) ?? throw new ChangelogHistoryException(\sprintf(
-            'no %s release tag is in this clone, so the changes since the last release cannot be found; fetch the tags (`git fetch --tags`, or %s), or tag the first release %s',
-            $line->describe(),
-            self::FETCH_ALL,
-            $line->tagOf($line->firstVersion()),
-        ));
-
-        return new ChangelogRangeDto($tag, 'since the last release tag ' . $tag, sinceRelease: true);
     }
 }
