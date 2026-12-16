@@ -215,7 +215,7 @@ final class DeadCodeToolTest extends TestCase
     public function theManagedSourceFilesAreNotReportedOn(): void
     {
         $this->factory->processes->willSucceed(self::NO_ERRORS);
-        $this->factory->project->write(self::COMPOSER_JSON, '{"type": "project", "autoload": {"psr-4": {"Acme\\\\App\\\\": "src/"}}}');
+        $this->factory->project->write(self::COMPOSER_JSON, '{"type": "project", "autoload": {"psr-4": {"Acme\\\App\\\": "src/"}}}');
 
         $root   = $this->factory->project->path;
         $config = $this->factory->builder()->withDeadCodeDetection(true)->withoutDeadCodeEntryPoints()->build();
