@@ -130,7 +130,7 @@ final readonly class ChangelogCheck
             }
 
             if ([] === $problems && !$range->sinceRelease) {
-                $this->judgeReleaseRange($head, $changelog, $git, $watched, $this->ranges, $policy->line($composer ?? '{}'), $report, $problems);
+                $this->judgeReleaseRange($head, $changelog, $git, $watched, $this->ranges, $policy, $composer ?? '{}', $report, $problems);
             }
 
             return new ChangelogCheckResultDto($report, $problems);
@@ -155,14 +155,16 @@ final readonly class ChangelogCheck
         ChangelogGit $git,
         WatchedPaths $watched,
         ChangelogRangeResolver $ranges,
-        ReleaseLine $line,
+        ReleaseVersionPolicy $policy,
+        string $composerJson,
         array &$report,
         array &$problems,
     ): void {
         try {
-            $release = $ranges->sinceLastRelease($git, $line);
-        } catch (ChangelogHistoryException $changelogHistoryException) {
-            $report[] = 'Release range not judged here: ' . $changelogHistoryException->getMessage();
+            $release = $ranges->sinceLastRelease($git, $policy->line($composerJson));
+        } catch (ChangelogHistoryException|ChangelogReleaseException $unjudgeable) {
+            // The default-branch run resolves the policy too and fails on it there.
+            $report[] = 'Release range not judged here: ' . $unjudgeable->getMessage();
 
             return;
         }
