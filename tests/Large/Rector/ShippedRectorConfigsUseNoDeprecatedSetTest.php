@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace LTS\PHPQA\Tests\Large\Rector;
 
+use PhpToken;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Large;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
-use PhpToken;
 
 /**
  * Defence for the class "a shipped Rector config names a set constant the bundled Rector
@@ -33,17 +33,6 @@ final class ShippedRectorConfigsUseNoDeprecatedSetTest extends TestCase
 
     private const string DEPRECATED_CONSTANT_PATTERN = '/@deprecated(?:(?!\*\/).)*\*\/\s*public const (?:string )?([A-Z][A-Z0-9_]*)\s*=/s';
 
-    /**
-     * @return iterable<string, array{string}>
-     */
-    public static function shippedConfigs(): iterable
-    {
-        $files = \Safe\glob(self::LIBRARY . '/configDefaults/generic/rector-*.php');
-        foreach ($files as $file) {
-            yield \basename($file) => [$file];
-        }
-    }
-
     #[Test]
     #[DataProvider('shippedConfigs')]
     public function aShippedConfigNamesNoSetConstantTheBundledRectorDeprecates(string $config): void
@@ -51,13 +40,24 @@ final class ShippedRectorConfigsUseNoDeprecatedSetTest extends TestCase
         $deprecated = $this->deprecatedConstants('SetList.php');
 
         \Safe\preg_match_all(self::SET_CLASS_PATTERN, $this->codeWithoutComments($config), $matches);
-        $used = \array_values(\array_unique($matches[1]));
+        $used = array_values(array_unique($matches[1]));
 
         self::assertSame(
             [],
-            \array_values(\array_intersect($used, $deprecated)),
-            \basename($config) . ' names a SetList constant the bundled Rector marks @deprecated; the next Rector release removes it',
+            array_values(array_intersect($used, $deprecated)),
+            basename($config) . ' names a SetList constant the bundled Rector marks @deprecated; the next Rector release removes it',
         );
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function shippedConfigs(): iterable
+    {
+        $files = \Safe\glob(self::LIBRARY . '/configDefaults/generic/rector-*.php');
+        foreach ($files as $file) {
+            yield basename($file) => [$file];
+        }
     }
 
     /**
@@ -84,6 +84,6 @@ final class ShippedRectorConfigsUseNoDeprecatedSetTest extends TestCase
     {
         \Safe\preg_match_all(self::DEPRECATED_CONSTANT_PATTERN, \Safe\file_get_contents(self::PHAR_SOURCE . $file), $matches);
 
-        return \array_values($matches[1]);
+        return array_values($matches[1]);
     }
 }
