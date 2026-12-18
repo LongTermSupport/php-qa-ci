@@ -31,16 +31,6 @@ final class ShippedRectorConfigsUseNoDeprecatedSetTest extends TestCase
 
     private const string SET_LIST = 'SetList';
 
-    /**
-     * @return iterable<string, array{string}>
-     */
-    public static function shippedConfigs(): iterable
-    {
-        foreach (array_filter(\Safe\glob(self::LIBRARY . '/configDefaults/generic/rector-*.php'), is_string(...)) as $file) {
-            yield basename($file) => [$file];
-        }
-    }
-
     #[Test]
     #[DataProvider('shippedConfigs')]
     public function aShippedConfigNamesNoSetConstantTheBundledRectorDeprecates(string $config): void
@@ -53,6 +43,16 @@ final class ShippedRectorConfigsUseNoDeprecatedSetTest extends TestCase
     }
 
     /**
+     * @return iterable<string, array{string}>
+     */
+    public static function shippedConfigs(): iterable
+    {
+        foreach (array_filter(\Safe\glob(self::LIBRARY . '/configDefaults/generic/rector-*.php'), is_string(...)) as $file) {
+            yield basename($file) => [$file];
+        }
+    }
+
+    /**
      * The constants the config reads from `SetList`. Its comments explain what is left out, so a
      * constant named only in a comment is not used.
      *
@@ -61,7 +61,7 @@ final class ShippedRectorConfigsUseNoDeprecatedSetTest extends TestCase
     private function setConstantsUsedBy(string $config): array
     {
         $tokens = $this->codeTokens(\Safe\file_get_contents($config));
-        $used = [];
+        $used   = [];
         foreach ($tokens as $index => $token) {
             $next = $tokens[$index + 1] ?? null;
             $name = $tokens[$index + 2] ?? null;
@@ -83,8 +83,8 @@ final class ShippedRectorConfigsUseNoDeprecatedSetTest extends TestCase
     private function deprecatedSetConstants(): array
     {
         $deprecated = [];
-        $pending = false;
-        $tokens = $this->tokensWithoutWhitespace(\Safe\file_get_contents(self::PHAR_SET_LIST));
+        $pending    = false;
+        $tokens     = $this->tokensWithoutWhitespace(\Safe\file_get_contents(self::PHAR_SET_LIST));
         foreach ($tokens as $index => $token) {
             if ($token->is(T_DOC_COMMENT)) {
                 $pending = str_contains($token->text, '@deprecated');
@@ -95,7 +95,7 @@ final class ShippedRectorConfigsUseNoDeprecatedSetTest extends TestCase
             $next = $tokens[$index + 1] ?? null;
             if ($pending && $token->is(T_STRING) && $next instanceof PhpToken && $next->is('=')) {
                 $deprecated[] = $token->text;
-                $pending = false;
+                $pending      = false;
             }
         }
 
