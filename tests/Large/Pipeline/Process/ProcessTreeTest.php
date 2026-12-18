@@ -108,7 +108,7 @@ final class ProcessTreeTest extends TestCase
         $this->parent = $this->bounded('sleep', '60');
         $this->parent->start();
 
-        $tree =new ProcessTree();
+        $tree = new ProcessTree();
 
         self::assertTrue($tree->isAlive((int)$this->parent->getPid()));
         self::assertFalse($tree->isAlive($finishedPid), 'exited and reaped');
