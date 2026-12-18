@@ -169,11 +169,7 @@ final class RunningProcessesTest extends TestCase
     public function aChildThatIgnoresSigtermIsGivenTheGracePeriodThenKilled(): void
     {
         $running = new RunningProcesses();
-        $child   = new Process(
-            [\PHP_BINARY, '-d', 'display_errors=stderr', '-r', 'pcntl_signal(SIGTERM, SIG_IGN); echo "ready\n"; fflush(STDOUT); sleep(60);'],
-            null,
-            ['XDEBUG_MODE' => 'off'],
-        );
+        $child   = $this->sigtermIgnorer();
 
         try {
             $child->start();
@@ -231,13 +227,9 @@ final class RunningProcessesTest extends TestCase
     {
         $proc      = \Safe\tempnam(sys_get_temp_dir(), 'fake-proc-');
         $child     = $this->sleeper();
-        $bystander = new Process(
-            [\PHP_BINARY, '-d', 'display_errors=stderr', '-r', 'pcntl_signal(SIGTERM, SIG_IGN); echo "ready\n"; fflush(STDOUT); sleep(60);'],
-            null,
-            ['XDEBUG_MODE' => 'off'],
-        );
-        $statDir  = '';
-        $statFile = '';
+        $bystander = $this->sigtermIgnorer();
+        $statDir   = '';
+        $statFile  = '';
 
         try {
             \Safe\unlink($proc);
@@ -268,6 +260,11 @@ final class RunningProcessesTest extends TestCase
             self::assertTrue($bystander->isRunning(), 'a descendant the tree reports gone was sent SIGKILL');
         } finally {
             $child->stop(0);
+            $bystanderRoot = $bystander->getPid();
+            if (null !== $bystanderRoot) {
+                $this->killLeftovers(...new ProcessTree()->descendantsOf($bystanderRoot));
+            }
+
             $bystander->stop(0);
             if ('' !== $statFile && is_file($statFile)) {
                 \Safe\unlink($statFile);
@@ -402,7 +399,7 @@ final class RunningProcessesTest extends TestCase
     {
         $worker = \sprintf('sh -c "echo \$\$; %s"', $body);
 
-        return new Process(['sh', '-c', \sprintf("%s & sh -c '%s & wait' & wait", $worker, $worker)]);
+        return $this->bounded('sh', '-c', \sprintf("%s & sh -c '%s & wait' & wait", $worker, $worker));
     }
 
     /** @return list<int> the pids the started tool's two descendants reported */
@@ -423,7 +420,21 @@ final class RunningProcessesTest extends TestCase
 
     private function sleeper(): Process
     {
-        return new Process([self::SLEEP, self::FOREVER]);
+        return $this->bounded(self::SLEEP, self::FOREVER);
+    }
+
+    /** A PHP child that prints "ready" once it ignores SIGTERM, then sleeps. */
+    private function sigtermIgnorer(): Process
+    {
+        return $this->bounded(\PHP_BINARY, '-d', 'display_errors=stderr', '-r', 'pcntl_signal(SIGTERM, SIG_IGN); echo "ready\n"; fflush(STDOUT); sleep(60);')
+            ->setEnv(['XDEBUG_MODE' => 'off'])
+        ;
+    }
+
+    /** A child that the operating system ends after two minutes, whatever became of the test that started it. */
+    private function bounded(string ...$command): Process
+    {
+        return new Process(['timeout', '--kill-after=2', '120', ...$command]);
     }
 
     /** A failed assertion must not leave a descendant running past the test. */

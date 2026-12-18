@@ -79,16 +79,24 @@ final class ProcessTreeTest extends TestCase
     #[Test]
     public function aProcessWithNoChildrenHasNoDescendants(): void
     {
-        $this->parent = new Process(['sleep', '60']);
+        $this->parent = $this->bounded('sleep', '60');
         $this->parent->start();
 
-        self::assertSame([], new ProcessTree()->descendantsOf((int)$this->parent->getPid()));
+        $tree     = new ProcessTree();
+        $deadline = microtime(true) + 10;
+        do {
+            $sleepers = $tree->descendantsOf((int)$this->parent->getPid());
+            usleep(10_000);
+        } while ([] === $sleepers && microtime(true) < $deadline);
+
+        self::assertCount(1, $sleepers, 'the timeout wrapper has the one sleep below it');
+        self::assertSame([], $tree->descendantsOf($sleepers[0]));
     }
 
     #[Test]
     public function aRunningProcessIsAliveAndAFinishedOneIsNot(): void
     {
-        $finished = new Process(['true']);
+        $finished = $this->bounded('true');
         try {
             $finished->start();
             $finishedPid = (int)$finished->getPid();
@@ -97,10 +105,10 @@ final class ProcessTreeTest extends TestCase
             $finished->stop(0);
         }
 
-        $this->parent = new Process(['sleep', '60']);
+        $this->parent = $this->bounded('sleep', '60');
         $this->parent->start();
 
-        $tree = new ProcessTree();
+        $tree =new ProcessTree();
 
         self::assertTrue($tree->isAlive((int)$this->parent->getPid()));
         self::assertFalse($tree->isAlive($finishedPid), 'exited and reaped');
@@ -117,7 +125,7 @@ final class ProcessTreeTest extends TestCase
     {
         $this->tempDir = TempDir::create('process-tree');
         $marker        = $this->tempDir->path . '/release';
-        $this->parent  = new Process(['sh', '-c', 'while [ ! -e "$1" ]; do sleep 0.01; done', 'sh', $marker]);
+        $this->parent  = $this->bounded('sh', '-c', 'while [ ! -e "$1" ]; do sleep 0.01; done', 'sh', $marker);
         $this->parent->start();
 
         $pid = (int)$this->parent->getPid();
@@ -142,7 +150,7 @@ final class ProcessTreeTest extends TestCase
      */
     private function parentWithDescendants(): array
     {
-        $this->parent = new Process(['sh', '-c', 'sh -c "sleep 60 & echo \$!; wait" & sleep 60 & echo $!; wait']);
+        $this->parent = $this->bounded('sh', '-c', 'sh -c "sleep 60 & echo \$!; wait" & sleep 60 & echo $!; wait');
         $this->parent->start();
 
         $deadline = microtime(true) + 10;
@@ -156,6 +164,12 @@ final class ProcessTreeTest extends TestCase
         } while (microtime(true) < $deadline);
 
         self::fail('the descendants never reported their pids: ' . $this->parent->getOutput());
+    }
+
+    /** A child that the operating system ends after two minutes, whatever became of the test that started it. */
+    private function bounded(string ...$command): Process
+    {
+        return new Process(['timeout', '--kill-after=2', '120', ...$command]);
     }
 
     private function isZombie(int $pid): bool
