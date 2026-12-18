@@ -473,7 +473,7 @@ final class TempLeakDirectoryTest extends TestCase
     /** A pid that was alive a moment ago and is not now: a process started and killed as Infection kills one. */
     private function deadPid(): int
     {
-        $process = new Process(['sleep', '30']);
+        $process = new Process(['timeout', '--kill-after=2', '120', 'sleep', '30']);
         try {
             $process->start();
             $pid = $process->getPid();
