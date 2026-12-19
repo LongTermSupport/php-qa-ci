@@ -542,6 +542,8 @@ vendor/bin/qa -t stan -p src/Domain
 
 ### Branches and versions
 
+Only the default branch is supported. Older `phpX.Y` branches are locked: read-only reference.
+
 Each PHP minor has its own long-lived branch:
 
 - `php8.5` -- Default branch, targets PHP 8.5. Every feature and fix lands here.
