@@ -44,6 +44,11 @@ structural false positive in eleven reports, the rest genuine (Plan 00005, journ
   does. Code under an ignored path is not analysed, so a member reached only from there is
   reported as unused: ignore generated production code only if nothing hand-written depends on
   it being called from there.
+- Never reports on php-qa-ci's own [managed source](../../CLAUDE/managed-source.md) (the generated
+  `<RootNs>\PhpQaCi\FactorySealedBy` attribute): it is drift-checked, so the project cannot edit a
+  finding away, and an attribute class is built by reflection, a use the detector cannot see. The
+  file is excluded from analysis (`analyse`, as an ignored path is), so code that uses the
+  attribute still sees it.
 - The tests usage excluder is always on: a member only tests reach is reported.
 - A library (composer `type: library`, or no type) with no `@api` tag anywhere in `src/` fails
   before anything runs: the detector treats `@api` classes as entry points, and a library without

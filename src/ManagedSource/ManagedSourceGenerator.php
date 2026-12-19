@@ -85,6 +85,32 @@ final readonly class ManagedSourceGenerator
     }
 
     /**
+     * The managed files' paths relative to the project root, as `generate()` would write them;
+     * empty when the project has no composer.json or no psr-4 mapping to host the tree. For a lane
+     * that must leave generated, uneditable code unreported.
+     *
+     * @return list<string>
+     */
+    public function managedPaths(string $projectRoot): array
+    {
+        $composerJson = $projectRoot . '/composer.json';
+        $decoded      = is_file($composerJson) ? \Safe\json_decode(\Safe\file_get_contents($composerJson), true) : null;
+        $autoload     = \is_array($decoded) ? ($decoded['autoload'] ?? null) : null;
+        $psr4         = \is_array($autoload) ? ($autoload['psr-4'] ?? null) : null;
+        if (!\is_array($psr4) || [] === $psr4) {
+            return [];
+        }
+
+        $target = self::resolveTarget($decoded);
+        $paths  = [];
+        foreach (array_keys($this->managedFiles($target['rootNamespace'])) as $relativePath) {
+            $paths[] = $target['srcDir'] . '/' . $relativePath;
+        }
+
+        return $paths;
+    }
+
+    /**
      * Write the managed tree into the project. Returns the absolute paths written.
      *
      * @return list<string>

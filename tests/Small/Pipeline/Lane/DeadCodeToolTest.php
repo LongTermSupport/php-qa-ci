@@ -57,6 +57,7 @@ use Symfony\Component\Console\Output\NullOutput;
 #[UsesClass(\LTS\PHPQA\Pipeline\Tool\ToolContext::class)]
 #[UsesClass(\LTS\PHPQA\Changelog\ReleaseVersionPolicy::class)]
 #[UsesClass(DetectorUnpacker::class)]
+#[UsesClass(\LTS\PHPQA\ManagedSource\ManagedSourceGenerator::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Lane\DeadCode\BinEntryPointScripts::class)]
 #[UsesClass(\LTS\PHPQA\PhpFile\DeclaredNamespaceReader::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Lane\DeadCode\AnalysedFiles::class)]
@@ -202,6 +203,27 @@ final class DeadCodeToolTest extends TestCase
 
         self::assertStringContainsString(
             "    excludePaths:\n        analyse:\n            - '" . $root . "/tests/assets' (?)\n    shipmonkDeadCode:\n",
+            $this->factory->project->read(self::WRAPPER),
+        );
+    }
+
+    /**
+     * #540: the generated FactorySealedBy attribute is read by reflection and by a PHPStan rule,
+     * never constructed, so the detector reports it dead, and the project cannot edit the file.
+     */
+    #[Test]
+    public function theManagedSourceFilesAreNotReportedOn(): void
+    {
+        $this->factory->processes->willSucceed(self::NO_ERRORS);
+        $this->factory->project->write(self::COMPOSER_JSON, '{"type": "project", "autoload": {"psr-4": {"Acme\\\App\\\": "src/"}}}');
+
+        $root   = $this->factory->project->path;
+        $config = $this->factory->builder()->withDeadCodeDetection(true)->withoutDeadCodeEntryPoints()->build();
+
+        $this->tool()->run($this->factory->context($config));
+
+        self::assertStringContainsString(
+            "    excludePaths:\n        analyse:\n            - '" . $root . "/src/PhpQaCi/FactorySealedBy.php' (?)\n    shipmonkDeadCode:\n",
             $this->factory->project->read(self::WRAPPER),
         );
     }
