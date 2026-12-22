@@ -223,15 +223,22 @@ final class ArmLegAndSelfHostedRunnerTemplatesTest extends TestCase
         self::assertStringContainsString('no `sudo`', $docs);
     }
 
-    /** The gate pushes nothing (autofix does), so its checkouts do not keep the token in .git/config, where a self-hosted runner would leave it. */
+    /**
+     * The gate's checkout keeps the token, as it did before the legs became jobs: the changelog
+     * check of a default-branch run asks the remote for its default branch, which fails without it.
+     * A self-hosted runner is protected by being ephemeral, and by the deploy-key clean-up.
+     */
     #[Test]
-    public function theGateCheckoutsKeepNoCredentials(): void
+    public function theGateCheckoutsKeepTheDefaultCredentialHandling(): void
     {
         foreach ([self::GATE, self::GATE_ARM] as $id) {
             $checkout = $this->job(self::AUTOFIX, $id)->child(self::STEPS, 0);
             self::assertStringStartsWith('actions/checkout@', $checkout->child(self::USES)->text());
-            self::assertFalse($checkout->child(self::WITH, 'persist-credentials')->boolean(), $id . ' keeps the token after checkout.');
+            self::assertFalse($checkout->child(self::WITH)->has('persist-credentials'), $id . ' overrides persist-credentials.');
         }
+
+        $docs = \Safe\file_get_contents(self::DOCS);
+        self::assertStringContainsString('keeps the token', $docs, 'The docs must say why the gate checkout keeps the token.');
     }
 
     private function assertCheckScript(string $run, string $where): void

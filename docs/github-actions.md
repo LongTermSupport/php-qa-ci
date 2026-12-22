@@ -166,7 +166,9 @@ repository field all get `ubuntu-24.04`, so an organisation-wide variable never 
 repository onto a self-hosted label and a self-hosted label never runs a fork's code. The runner
 the label names must be ephemeral (one job per runner, fresh each time): the deploy-key step
 writes private keys into `~/.ssh`, and each job that does so ends with an `always()` step that
-removes them, which is the only protection a reused runner has.
+removes them. The gate checkout keeps the token, as it always did (the changelog check of a
+default-branch run asks the remote for its default branch, which fails without it), so the
+protection of a self-hosted runner is that it is ephemeral and that cleanup.
 
 A self-hosted runner has its PHP and extensions pre-provisioned by its administrator (job users
 have no `sudo`, and egress is usually an allowlist). The `qa` and `gate` jobs, whose runner the

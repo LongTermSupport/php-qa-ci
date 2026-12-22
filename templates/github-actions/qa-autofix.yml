@@ -468,8 +468,6 @@ jobs:
         with:
           ref: ${{ github.head_ref || github.ref }}
           fetch-depth: 0
-          # The gate pushes nothing (autofix does), so it keeps no token in .git/config.
-          persist-credentials: false
 
       - name: Record the commit this gate checked
         # Directly after the checkout and before anything from the project runs, so the
@@ -731,8 +729,6 @@ jobs:
         with:
           ref: ${{ github.head_ref || github.ref }}
           fetch-depth: 0
-          # The gate pushes nothing (autofix does), so it keeps no token in .git/config.
-          persist-credentials: false
 
       - name: Record the commit this gate checked
         # Directly after the checkout and before anything from the project runs, so the
