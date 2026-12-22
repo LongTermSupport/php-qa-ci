@@ -50,7 +50,6 @@ return static function (RectorConfig $rectorConfig): void {
         SetList::CODING_STYLE,
         SetList::TYPE_DECLARATION,
         SetList::PRIVATIZATION,
-        SetList::EARLY_RETURN,
         // SetList::NAMING, // EXCLUDED - causes constructor parameter renaming
     ]);
 
