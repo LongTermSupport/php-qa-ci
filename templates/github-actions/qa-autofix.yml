@@ -454,8 +454,9 @@ jobs:
     # be ephemeral: one job per runner, fresh each time.
     runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && github.event.repository.private && vars.CI_RUNNER_LABEL || 'ubuntu-24.04' }}
     env:
-      # The one list of PHP extensions: set up by setup-php on a GitHub-hosted runner,
-      # and required to be loaded on a self-hosted one (see "Check the pre-provisioned PHP").
+      # The PHP extensions the check step requires on a self-hosted runner (see "Check
+      # the pre-provisioned PHP"): the same list as setup-php's `extensions` below, which
+      # holds it literally because an action input holds no expression.
       QA_PHP_EXTENSIONS: mbstring, intl, json, zip, dom, curl, libxml, xml, simplexml, iconv, pdo
     outputs:
       sha: ${{ steps.tip.outputs.sha }}
@@ -497,7 +498,7 @@ jobs:
           php-version: ${{ steps.php.outputs.version }}
           coverage: none
           tools: composer:v2
-          extensions: ${{ env.QA_PHP_EXTENSIONS }}
+          extensions: mbstring, intl, json, zip, dom, curl, libxml, xml, simplexml, iconv, pdo
 
       - name: Check the pre-provisioned PHP (self-hosted runner)
         if: ${{ (needs.scope.outputs.scope != 'docs' || needs.autofix.outputs.pushed == 'true') && runner.environment != 'github-hosted' }}
@@ -718,8 +719,9 @@ jobs:
           && needs.scope.result != 'skipped' && vars.CI_ARM_LEG != 'off' }}
     runs-on: ubuntu-24.04-arm
     env:
-      # The one list of PHP extensions: set up by setup-php on a GitHub-hosted runner,
-      # and required to be loaded on a self-hosted one (see "Check the pre-provisioned PHP").
+      # The PHP extensions the check step requires on a self-hosted runner (see "Check
+      # the pre-provisioned PHP"): the same list as setup-php's `extensions` below, which
+      # holds it literally because an action input holds no expression.
       QA_PHP_EXTENSIONS: mbstring, intl, json, zip, dom, curl, libxml, xml, simplexml, iconv, pdo
     steps:
       - name: Checkout the (possibly auto-fixed) tip
@@ -759,7 +761,7 @@ jobs:
           php-version: ${{ steps.php.outputs.version }}
           coverage: none
           tools: composer:v2
-          extensions: ${{ env.QA_PHP_EXTENSIONS }}
+          extensions: mbstring, intl, json, zip, dom, curl, libxml, xml, simplexml, iconv, pdo
 
       - name: Check the pre-provisioned PHP (self-hosted runner)
         if: ${{ (needs.scope.outputs.scope != 'docs' || needs.autofix.outputs.pushed == 'true') && runner.environment != 'github-hosted' }}

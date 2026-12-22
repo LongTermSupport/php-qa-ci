@@ -185,9 +185,13 @@ final class ArmLegAndSelfHostedRunnerTemplatesTest extends TestCase
             // One source for the version and the extensions, read by both steps.
             self::assertSame(self::VERSION, $setup->child(self::WITH, 'php-version')->text(), $where);
             self::assertSame(self::VERSION, $check->child(self::ENV, 'PHP_VERSION')->text(), $where);
-            self::assertSame(self::EXTENSIONS, $setup->child(self::WITH, 'extensions')->text(), $where);
+            // setup-php's input holds the list itself (an action input must hold no expression), and the
+            // job's variable is the same literal, which the check step reads from its env.
+            $listed = $job->child(self::ENV, 'QA_PHP_EXTENSIONS')->text();
+            self::assertNotSame('', $listed, $where . ' lists no extensions.');
+            self::assertSame($listed, $setup->child(self::WITH, 'extensions')->text(), $where . ': the extensions of setup-php and of the check differ.');
+            self::assertStringNotContainsString('${{', $listed, $where);
             self::assertSame(self::EXTENSIONS, $check->child(self::ENV, 'EXTENSIONS')->text(), $where);
-            self::assertNotSame('', $job->child(self::ENV, 'QA_PHP_EXTENSIONS')->text(), $where . ' lists no extensions.');
 
             $extra = explode(' ', $check->child(self::ENV, 'EXTRA_EXTENSIONS')->text());
             foreach (['filter', 'hash', 'openssl', 'pcntl', 'posix', 'tokenizer'] as $own) {

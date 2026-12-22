@@ -248,8 +248,9 @@ jobs:
     # be ephemeral: one job per runner, fresh each time.
     runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && github.event.repository.private && vars.CI_RUNNER_LABEL || 'ubuntu-24.04' }}
     env:
-      # The one list of PHP extensions: set up by setup-php on a GitHub-hosted runner,
-      # and required to be loaded on a self-hosted one (see "Check the pre-provisioned PHP").
+      # The PHP extensions the check step requires on a self-hosted runner (see "Check
+      # the pre-provisioned PHP"): the same list as setup-php's `extensions` below, which
+      # holds it literally because an action input holds no expression.
       QA_PHP_EXTENSIONS: mbstring, intl, json, zip, dom, curl, libxml, xmlwriter, xmlreader, xml, simplexml, iconv, pdo, pdo_sqlite, calendar
     # A lane that hangs would otherwise hold the required check open for hours.
     timeout-minutes: 45
@@ -314,8 +315,8 @@ jobs:
           # path or branch coverage needs Xdebug instead: `coverage: xdebug`.
           coverage: pcov
           # Add all common PHP extensions needed by most projects
-          # Add more if your project needs them: in QA_PHP_EXTENSIONS above
-          extensions: ${{ env.QA_PHP_EXTENSIONS }}
+          # Add more if your project needs them, here and in QA_PHP_EXTENSIONS above
+          extensions: mbstring, intl, json, zip, dom, curl, libxml, xmlwriter, xmlreader, xml, simplexml, iconv, pdo, pdo_sqlite, calendar
           ini-values: |
             memory_limit=4G
 
@@ -475,8 +476,9 @@ jobs:
     if: ${{ !cancelled() && vars.CI_ARM_LEG != 'off' }}
     runs-on: ubuntu-24.04-arm
     env:
-      # The one list of PHP extensions: set up by setup-php on a GitHub-hosted runner,
-      # and required to be loaded on a self-hosted one (see "Check the pre-provisioned PHP").
+      # The PHP extensions the check step requires on a self-hosted runner (see "Check
+      # the pre-provisioned PHP"): the same list as setup-php's `extensions` below, which
+      # holds it literally because an action input holds no expression.
       QA_PHP_EXTENSIONS: mbstring, intl, json, zip, dom, curl, libxml, xmlwriter, xmlreader, xml, simplexml, iconv, pdo, pdo_sqlite, calendar
     # A lane that hangs would otherwise hold the required check open for hours.
     timeout-minutes: 45
@@ -541,8 +543,8 @@ jobs:
           # path or branch coverage needs Xdebug instead: `coverage: xdebug`.
           coverage: pcov
           # Add all common PHP extensions needed by most projects
-          # Add more if your project needs them: in QA_PHP_EXTENSIONS above
-          extensions: ${{ env.QA_PHP_EXTENSIONS }}
+          # Add more if your project needs them, here and in QA_PHP_EXTENSIONS above
+          extensions: mbstring, intl, json, zip, dom, curl, libxml, xmlwriter, xmlreader, xml, simplexml, iconv, pdo, pdo_sqlite, calendar
           ini-values: |
             memory_limit=4G
 
