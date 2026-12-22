@@ -1,15 +1,15 @@
 # ============================================================================
 # PHP QA CI — Inline-Barrier Workflow Template (autofix → read-only gate)
 # ============================================================================
-# Five jobs, daisy-chained with `needs:`:
+# Six jobs, daisy-chained with `needs:`:
 #
-#   base-gate (PR only) ──► autofix (PR only, WRITES + commits back) ──► gate (READ-ONLY qa,
-#   scope (the scope gate) ─────────────────────────────────────────────►  x86_64 + arm64)
+#   base-gate (PR only) ──► autofix (PR only, WRITES + commits back) ──┬─► gate (READ-ONLY qa, x86_64)
+#   scope (the scope gate) ────────────────────────────────────────────┴─► gate-arm64 (the same, arm64)
 #                                                                            │
-#                                                  gate-status (PR only, posts a commit status) ◄─┘
+#                                    gate-status (PR only, posts a commit status) ◄─┘ (needs both gates)
 #
 # 0. base-gate fails a pull request whose head is behind its base branch, before
-#    anything is installed; autofix and gate then do not run. scope decides
+#    anything is installed; autofix, gate and gate-arm64 then do not run. scope decides
 #    what the change needs (actions-qa scope): `docs` makes the gate skip its
 #    checks (unless autofix pushed fixes, whose tip it checks), `full` adds the dependency freshness check, `changed` runs it as usual.
 #
@@ -57,9 +57,17 @@
 # The gate runs on ubuntu-24.04 (x86_64, the check "QA gate (read-only qa)") and on
 # ubuntu-24.04-arm (aarch64, the check "QA gate (read-only qa) on arm64"), so code
 # that breaks on arm64 fails here. For an auto-fixed commit, gate-status posts both
-# checks' names with the gate's result, which fails when either leg fails. To opt out of arm64, delete the
-# ubuntu-24.04-arm entry under the gate's `matrix: include:` and stop requiring its
-# check; the actionsQa lane then reports the workflow (actionsqaci.arm64Runner) until
+# checks' names with the gate's result, which fails when either leg fails. Each leg is
+# its own job (gate and gate-arm64). To switch the arm64 leg off without deleting it,
+# set the repository variable CI_ARM_LEG to 'off' ('OFF' also skips; clear it to switch
+# the leg on again). A job skipped by its own `if` is reported as a success under its
+# name, so branch protection keeps its arm64 requirement and stays satisfied, and
+# gate-status posts the arm64 context as a success for an auto-fixed commit. The variable
+# CI_RUNNER_LABEL, when set, is the runner label of the x86_64 leg; a pull request from
+# a fork never reads it (it gets ubuntu-24.04), and a public repository must keep hosted
+# runners. To remove arm64 for good, delete the gate-arm64 job, require only the other
+# check (scripts/setup-branch-protection.bash --no-arm64), and note that the actionsQa
+# lane then reports the workflow (actionsqaci.arm64Runner) until
 # .github/actions-qa-ci.yml records why, as an exception for this workflow's path
 # (`actions-qa rule-doc actionsqaci.arm64Runner`).
 #
@@ -405,37 +413,51 @@ jobs:
           echo "pushed=true" >> "$GITHUB_OUTPUT"
           echo "Auto-fix: pushed; the gate job checks out this fixed tip in the same run."
 
+      - name: Remove the deploy keys this job wrote (no-op if none)
+        # Last, and whatever the outcome: the keys unpacked above must not outlive the
+        # job on a runner that is reused. That step starts no ssh-agent.
+        if: ${{ always() }}
+        run: |
+          set -euo pipefail
+          rm -f "${HOME}"/.ssh/github_deploy_*
+          if [ -f "${HOME}/.ssh/config" ]; then
+            awk '/^Host / { skip = ($2 ~ /^github_deploy_/) } !skip' "${HOME}/.ssh/config" > "${HOME}/.ssh/config.new"
+            mv "${HOME}/.ssh/config.new" "${HOME}/.ssh/config"
+          fi
+
   # --------------------------------------------------------------------------
   # The read-only gate. `needs: autofix` so it validates the committed-back tip.
   # It runs wherever the scope gate ran: a push to a non-default branch skipped
   # the scope gate, so the gate is skipped too — no double-run, no hardcoded
   # branch name. On a `docs` change each leg runs and skips its steps after
-  # recording the commit, so both checks pass (a skipped matrix job would report
-  # neither), unless autofix pushed fixes: that tip is checked in full. On the default-branch push autofix is
+  # recording the commit, so both checks pass,
+  # unless autofix pushed fixes: that tip is checked in full. On the default-branch push autofix is
   # skipped (result 'skipped', not 'failure'), so the gate runs on the pushed
   # commit. It runs twice, on x86_64 and on arm64 (ubuntu-24.04-arm), each leg
-  # reporting its own check; to opt out of arm64, delete its matrix entry (see
-  # ARM64 in the header).
+  # a job of its own reporting its own check; to switch arm64 off, see ARM64 in
+  # the header.
   # --------------------------------------------------------------------------
   gate:
-    # Constants, one per leg: the first is the check to require, and the one
-    # gate-status posts for an auto-fixed commit.
-    name: ${{ matrix.check }}
+    # The x86_64 leg. Its name is a constant: it is the check to require, and the
+    # one gate-status posts for an auto-fixed commit. The runner is the repository
+    # variable CI_RUNNER_LABEL, ubuntu-24.04 when it is unset. The arm64 leg is the
+    # job gate-arm64 below, with the same steps: change both together.
+    name: QA gate (read-only qa)
     needs: [base-gate, autofix, scope]
     if: >-
       ${{ !cancelled() && needs.base-gate.result != 'failure' && needs.autofix.result != 'failure'
           && needs.scope.result != 'skipped' }}
-    strategy:
-      # Each leg reports on its own: an arm64-only failure is not hidden by
-      # cancelling the other leg.
-      fail-fast: false
-      matrix:
-        include:
-          - runner: ubuntu-24.04
-            check: QA gate (read-only qa)
-          - runner: ubuntu-24.04-arm
-            check: QA gate (read-only qa) on arm64
-    runs-on: ${{ matrix.runner }}
+    # CI_RUNNER_LABEL is read only for a run whose code the repository owns: a
+    # pull request from a fork gets the hosted runner, so a self-hosted label
+    # never runs a fork's code, and a public repository (or an event with no
+    # repository field) keeps the hosted runner. A runner named by the label must
+    # be ephemeral: one job per runner, fresh each time.
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && github.event.repository.private && vars.CI_RUNNER_LABEL || 'ubuntu-24.04' }}
+    env:
+      # The PHP extensions the check step requires on a self-hosted runner (see "Check
+      # the pre-provisioned PHP"): the same list as setup-php's `extensions` below, which
+      # holds it literally because an action input holds no expression.
+      QA_PHP_EXTENSIONS: mbstring, intl, json, zip, dom, curl, libxml, xml, simplexml, iconv, pdo
     outputs:
       sha: ${{ steps.tip.outputs.sha }}
     steps:
@@ -464,14 +486,69 @@ jobs:
           done
           echo "version=$PHP_VERSION" >> "$GITHUB_OUTPUT"
 
+      # A GitHub-hosted runner gets its PHP from setup-php. A self-hosted runner has
+      # its PHP provisioned by root and no way to install any, so the next step only
+      # checks it.
       - name: Set up PHP
-        if: ${{ needs.scope.outputs.scope != 'docs' || needs.autofix.outputs.pushed == 'true' }}
+        if: ${{ (needs.scope.outputs.scope != 'docs' || needs.autofix.outputs.pushed == 'true') && runner.environment == 'github-hosted' }}
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: ${{ steps.php.outputs.version }}
           coverage: none
           tools: composer:v2
           extensions: mbstring, intl, json, zip, dom, curl, libxml, xml, simplexml, iconv, pdo
+
+      - name: Check the pre-provisioned PHP (self-hosted runner)
+        if: ${{ (needs.scope.outputs.scope != 'docs' || needs.autofix.outputs.pushed == 'true') && runner.environment != 'github-hosted' }}
+        env:
+          PHP_VERSION: ${{ steps.php.outputs.version }}
+          EXTENSIONS: ${{ env.QA_PHP_EXTENSIONS }}
+          # php-qa-ci's own.
+          EXTRA_EXTENSIONS: filter hash openssl pcntl posix tokenizer
+        run: |
+          set -euo pipefail
+          problems=()
+          # The runner has several PHP versions and a job user cannot switch: select
+          # php<major.minor> and put a `php` link to it first on PATH for the later steps.
+          if ! php_binary="$(command -v "php${PHP_VERSION}")"; then
+            echo "::error::php${PHP_VERSION} is not installed on this runner: it is pre-provisioned, and this job cannot install it."
+            exit 1
+          fi
+          shim="${RUNNER_TEMP}/php-${PHP_VERSION}-bin"
+          mkdir -p "${shim}"
+          ln -sfn "${php_binary}" "${shim}/php"
+          echo "${shim}" >> "${GITHUB_PATH}"
+          export PATH="${shim}:${PATH}"
+          if ! installed="$(php -d display_errors=stderr -r 'echo PHP_MAJOR_VERSION, ".", PHP_MINOR_VERSION;')"; then
+            echo "::error::php crashed when asked for its version: ${php_binary}"
+            exit 1
+          fi
+          if [ "${installed}" != "${PHP_VERSION}" ]; then
+            problems+=("php ${installed} is installed, the project needs php ${PHP_VERSION}")
+          fi
+          for extension in ${EXTENSIONS//,/ } ${EXTRA_EXTENSIONS}; do
+            if ! php -r 'exit(extension_loaded($argv[1]) ? 0 : 1);' -- "${extension}"; then
+              problems+=("the php extension ${extension} is not loaded")
+            fi
+          done
+          if ! command -v composer > /dev/null; then
+            problems+=("composer is not installed")
+          elif ! composer_version="$(composer --version --no-ansi)"; then
+            problems+=("composer --version failed")
+          else
+            case "${composer_version}" in
+              "Composer version 2."*) ;;
+              *) problems+=("composer is not version 2: ${composer_version}") ;;
+            esac
+          fi
+          if [ "${#problems[@]}" -gt 0 ]; then
+            for problem in "${problems[@]}"; do
+              echo "::error::${problem}"
+            done
+            echo "::error::The runner's php and composer are provisioned by its administrator: ask for the above to be installed there."
+            exit 1
+          fi
+          echo "OK: php ${installed}, composer 2 and every required extension are present."
 
       - name: Install SSH deploy keys for private first-party deps (no-op if none)
         if: ${{ needs.scope.outputs.scope != 'docs' || needs.autofix.outputs.pushed == 'true' }}
@@ -614,6 +691,279 @@ jobs:
           CI: 'true'
         run: '"$(composer config bin-dir)/qa" -t dependencyFreshness'
 
+      - name: Remove the deploy keys this job wrote (no-op if none)
+        # Last, and whatever the outcome: the keys unpacked above must not outlive the
+        # job on a runner that is reused. That step starts no ssh-agent.
+        if: ${{ always() }}
+        run: |
+          set -euo pipefail
+          rm -f "${HOME}"/.ssh/github_deploy_*
+          if [ -f "${HOME}/.ssh/config" ]; then
+            awk '/^Host / { skip = ($2 ~ /^github_deploy_/) } !skip' "${HOME}/.ssh/config" > "${HOME}/.ssh/config.new"
+            mv "${HOME}/.ssh/config.new" "${HOME}/.ssh/config"
+          fi
+
+  gate-arm64:
+    # The arm64 leg (see ARM64 in the header): the same steps as the job gate.
+    # Setting the repository variable CI_ARM_LEG to 'off' (compared without regard
+    # to case) skips this job; unset, it runs. GitHub reports a job skipped by its
+    # own `if` as a success under its name, so a required "QA gate (read-only qa)
+    # on arm64" check stays satisfied while the leg is off, and gate-status posts
+    # that context as a success for an auto-fixed commit.
+    name: QA gate (read-only qa) on arm64
+    needs: [base-gate, autofix, scope]
+    if: >-
+      ${{ !cancelled() && needs.base-gate.result != 'failure' && needs.autofix.result != 'failure'
+          && needs.scope.result != 'skipped' && vars.CI_ARM_LEG != 'off' }}
+    runs-on: ubuntu-24.04-arm
+    env:
+      # The PHP extensions the check step requires on a self-hosted runner (see "Check
+      # the pre-provisioned PHP"): the same list as setup-php's `extensions` below, which
+      # holds it literally because an action input holds no expression.
+      QA_PHP_EXTENSIONS: mbstring, intl, json, zip, dom, curl, libxml, xml, simplexml, iconv, pdo
+    steps:
+      - name: Checkout the (possibly auto-fixed) tip
+        # Full history: the linting group includes the opt-in changelog check, which
+        # reads git history and refuses a shallow clone.
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.head_ref || github.ref }}
+          fetch-depth: 0
+
+      - name: Record the commit this gate checked
+        # Directly after the checkout and before anything from the project runs, so the
+        # commit named here is the one the gate validates. gate-status reports on it.
+        id: tip
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Detect PHP version from composer.json
+        if: ${{ needs.scope.outputs.scope != 'docs' || needs.autofix.outputs.pushed == 'true' }}
+        id: php
+        run: |
+          CONSTRAINT=$(jq -r '.require.php // "^8.5"' composer.json)
+          PHP_VERSION=8.5
+          for V in 8.5 8.4 8.3 8.2 8.1 8.0; do
+            if [[ "$CONSTRAINT" == *"$V"* ]]; then PHP_VERSION="$V"; break; fi
+          done
+          echo "version=$PHP_VERSION" >> "$GITHUB_OUTPUT"
+
+      # A GitHub-hosted runner gets its PHP from setup-php. A self-hosted runner has
+      # its PHP provisioned by root and no way to install any, so the next step only
+      # checks it.
+      - name: Set up PHP
+        if: ${{ (needs.scope.outputs.scope != 'docs' || needs.autofix.outputs.pushed == 'true') && runner.environment == 'github-hosted' }}
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: ${{ steps.php.outputs.version }}
+          coverage: none
+          tools: composer:v2
+          extensions: mbstring, intl, json, zip, dom, curl, libxml, xml, simplexml, iconv, pdo
+
+      - name: Check the pre-provisioned PHP (self-hosted runner)
+        if: ${{ (needs.scope.outputs.scope != 'docs' || needs.autofix.outputs.pushed == 'true') && runner.environment != 'github-hosted' }}
+        env:
+          PHP_VERSION: ${{ steps.php.outputs.version }}
+          EXTENSIONS: ${{ env.QA_PHP_EXTENSIONS }}
+          # php-qa-ci's own.
+          EXTRA_EXTENSIONS: filter hash openssl pcntl posix tokenizer
+        run: |
+          set -euo pipefail
+          problems=()
+          # The runner has several PHP versions and a job user cannot switch: select
+          # php<major.minor> and put a `php` link to it first on PATH for the later steps.
+          if ! php_binary="$(command -v "php${PHP_VERSION}")"; then
+            echo "::error::php${PHP_VERSION} is not installed on this runner: it is pre-provisioned, and this job cannot install it."
+            exit 1
+          fi
+          shim="${RUNNER_TEMP}/php-${PHP_VERSION}-bin"
+          mkdir -p "${shim}"
+          ln -sfn "${php_binary}" "${shim}/php"
+          echo "${shim}" >> "${GITHUB_PATH}"
+          export PATH="${shim}:${PATH}"
+          if ! installed="$(php -d display_errors=stderr -r 'echo PHP_MAJOR_VERSION, ".", PHP_MINOR_VERSION;')"; then
+            echo "::error::php crashed when asked for its version: ${php_binary}"
+            exit 1
+          fi
+          if [ "${installed}" != "${PHP_VERSION}" ]; then
+            problems+=("php ${installed} is installed, the project needs php ${PHP_VERSION}")
+          fi
+          for extension in ${EXTENSIONS//,/ } ${EXTRA_EXTENSIONS}; do
+            if ! php -r 'exit(extension_loaded($argv[1]) ? 0 : 1);' -- "${extension}"; then
+              problems+=("the php extension ${extension} is not loaded")
+            fi
+          done
+          if ! command -v composer > /dev/null; then
+            problems+=("composer is not installed")
+          elif ! composer_version="$(composer --version --no-ansi)"; then
+            problems+=("composer --version failed")
+          else
+            case "${composer_version}" in
+              "Composer version 2."*) ;;
+              *) problems+=("composer is not version 2: ${composer_version}") ;;
+            esac
+          fi
+          if [ "${#problems[@]}" -gt 0 ]; then
+            for problem in "${problems[@]}"; do
+              echo "::error::${problem}"
+            done
+            echo "::error::The runner's php and composer are provisioned by its administrator: ask for the above to be installed there."
+            exit 1
+          fi
+          echo "OK: php ${installed}, composer 2 and every required extension are present."
+
+      - name: Install SSH deploy keys for private first-party deps (no-op if none)
+        if: ${{ needs.scope.outputs.scope != 'docs' || needs.autofix.outputs.pushed == 'true' }}
+        # If composer.lock pins private repos to github_deploy_* SSH aliases, CI's
+        # GITHUB_TOKEN cannot clone them. Provision the read-only keys ONCE with
+        #   vendor/lts/php-qa-ci/scripts/ci-push-ssh-deploy-bundle.bash
+        # run from a dev container that holds them — it sets the CI_SSH_DEPLOY_BUNDLE
+        # secret. This step unpacks that secret and recreates the host aliases. If the
+        # secret is unset (all deps are public), it is a clean no-op.
+        env:
+          CI_SSH_DEPLOY_BUNDLE: ${{ secrets.CI_SSH_DEPLOY_BUNDLE }}
+        run: |
+          set -euo pipefail
+          if [ -z "${CI_SSH_DEPLOY_BUNDLE}" ]; then
+            echo "No CI_SSH_DEPLOY_BUNDLE secret — assuming all dependencies are public; skipping."
+            exit 0
+          fi
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s' "${CI_SSH_DEPLOY_BUNDLE}" | base64 -d | tar -xzf - -C ~/.ssh
+          ssh-keyscan -t rsa,ecdsa,ed25519 github.com >> ~/.ssh/known_hosts
+          for key in ~/.ssh/github_deploy_*; do
+            [ -f "$key" ] || continue
+            chmod 600 "$key"
+            printf 'Host %s\n  HostName github.com\n  User git\n  IdentityFile %s\n  IdentitiesOnly yes\n' \
+              "$(basename "$key")" "$key" >> ~/.ssh/config
+          done
+
+      - name: Verify deploy keys cover every private dep (fail fast, clear message)
+        if: ${{ needs.scope.outputs.scope != 'docs' || needs.autofix.outputs.pushed == 'true' }}
+        # FAIL-FAST GUARD for the #1 cryptic CI failure. composer.lock can pin a
+        # private first-party dep to a github_deploy_* SSH alias; if the
+        # CI_SSH_DEPLOY_BUNDLE secret does not carry that key (stale bundle after
+        # a new dep was added, or unset entirely), `composer install` dies deep in
+        # a `git clone` with:
+        #     ssh: Could not resolve hostname github_deploy_<x>: ... name resolution
+        # — which says nothing about the real cause. This step compares the aliases
+        # composer.lock REQUIRES against the keys the bundle actually installed and,
+        # if any are missing, names them up front with the one-command fix.
+        #
+        # It is inline (not the vendored ci-push-ssh-deploy-bundle.bash helper)
+        # BECAUSE it must run BEFORE `composer install` — at which point vendor/ (and
+        # thus that script) does not exist yet. It needs only composer.lock, jq, and
+        # the ~/.ssh keys the previous step unpacked. The discovery jq mirrors
+        # scripts/ci-push-ssh-deploy-bundle.bash (same source of truth: the
+        # github_deploy_* aliases in composer.lock).
+        run: |
+          set -euo pipefail
+          # Fail loudly on a malformed lock: otherwise an unparseable composer.lock
+          # yields an empty alias list and this step falsely reports "all public",
+          # masking the real breakage until composer errors one step later.
+          jq empty composer.lock
+          # Aliases this lock REQUIRES an SSH deploy key for (process substitution,
+          # so a no-match `grep` exit does not trip errexit).
+          mapfile -t required < <(
+            jq -r '(.packages + (.["packages-dev"] // []))[].source.url // empty' composer.lock \
+              | grep -oE '^github_deploy_[a-z0-9_]+' | sort -u
+          )
+          if [ "${#required[@]}" -eq 0 ]; then
+            echo "No github_deploy_* aliases in composer.lock — all deps are public; nothing to verify."
+            exit 0
+          fi
+          # A key is "available" iff the previous step wrote ~/.ssh/<alias> (it only
+          # creates the matching Host alias when the bundle contained that key).
+          present=()
+          missing=()
+          for alias in "${required[@]}"; do
+            if [ -f "$HOME/.ssh/$alias" ]; then present+=("$alias"); else missing+=("$alias"); fi
+          done
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error::CI_SSH_DEPLOY_BUNDLE is missing deploy key(s) for: ${missing[*]}"
+            {
+              echo ""
+              echo "composer.lock requires ${#required[@]} private-dep SSH alias(es):"
+              echo "    required : ${required[*]}"
+              echo "    present  : ${present[*]:-(none)}"
+              echo "    MISSING  : ${missing[*]}"
+              echo ""
+              echo "Without these keys 'composer install' will fail cloning the missing repos"
+              echo "with 'ssh: Could not resolve hostname github_deploy_<name>'."
+              echo ""
+              echo "FIX (once): from a dev container that holds the read-only deploy keys, run"
+              echo "    vendor/lts/php-qa-ci/scripts/ci-push-ssh-deploy-bundle.bash"
+              echo "It re-discovers ALL aliases from composer.lock, bundles their keys, and (re)sets"
+              echo "the CI_SSH_DEPLOY_BUNDLE repository secret. If the secret was unset, it creates it."
+            } >&2
+            exit 1
+          fi
+          echo "OK: CI_SSH_DEPLOY_BUNDLE provides all ${#required[@]} required deploy key(s): ${required[*]}"
+
+      - name: Install dependencies
+        if: ${{ needs.scope.outputs.scope != 'docs' || needs.autofix.outputs.pushed == 'true' }}
+        # --no-scripts skips framework post-install scripts (e.g. Symfony @auto-scripts
+        # cache:clear / assets:install) that need runtime env not present in CI. The
+        # php-qa-ci composer PLUGIN still runs (a plugin event, not a script) — which is
+        # why PHP_QA_CI_DISABLE_CONFIG_PUSH is set above. Drop --no-scripts if your
+        # project's post-install scripts are required and CI-safe.
+        run: composer install --no-interaction --no-progress --prefer-dist --optimize-autoloader --no-scripts
+
+      # Read-only gate (GITHUB_ACTIONS=true → fixers run --dry-run and FAIL on any
+      # pending change). Runs coding standards, linting and static analysis, in the
+      # pipeline's own order: a PHPUnit suite usually needs a DB / services not
+      # present on the runner, so tests are deferred. When your suite runs WITHOUT
+      # external services, add a tests step (`qa -t allTests`, or the full `qa`,
+      # run as above) plus a `services:` block to this job.
+      - name: Coding standards — read-only check (Rector + PHP CS Fixer)
+        if: ${{ needs.scope.outputs.scope != 'docs' || needs.autofix.outputs.pushed == 'true' }}
+        env:
+          CI: 'true'
+        run: '"$(composer config bin-dir)/qa" -t allCS'
+
+      # The actionsQa linting lane checks the workflows with the actions-qa-ci
+      # bundle, which is not committed. A plain composer install puts it in
+      # place through php-qa-ci's Composer plugin, but the install above runs
+      # with --no-scripts, and Composer then dispatches no post-install-cmd, so
+      # no plugin runs: this step installs it instead. It fetches the release
+      # php-qa-ci pins, and runs its install script only once its SHA-256
+      # matches the pin.
+      - name: Install actions-qa-ci
+        if: ${{ needs.scope.outputs.scope != 'docs' || needs.autofix.outputs.pushed == 'true' }}
+        run: '"$(composer config bin-dir)/actions-qa-install"'
+
+      - name: Linting (composer, version pins, shell, workflows, markdown, YAML, PHP syntax)
+        if: ${{ needs.scope.outputs.scope != 'docs' || needs.autofix.outputs.pushed == 'true' }}
+        env:
+          CI: 'true'
+        run: '"$(composer config bin-dir)/qa" -t allLints'
+
+      - name: Static analysis (PHPStan + PHPArkitect)
+        if: ${{ needs.scope.outputs.scope != 'docs' || needs.autofix.outputs.pushed == 'true' }}
+        env:
+          CI: 'true'
+        run: '"$(composer config bin-dir)/qa" -t allStatic'
+
+      # A full run (by hand, or a change to composer.lock, .github/ or the QA
+      # configuration) also checks that the locked packages are what composer
+      # update would install: drift no diff shows. A `changed` run skips it.
+      - name: Dependency freshness (full runs)
+        if: ${{ (needs.scope.outputs.scope != 'changed') && needs.scope.outputs.scope != 'docs' }}
+        env:
+          CI: 'true'
+        run: '"$(composer config bin-dir)/qa" -t dependencyFreshness'
+
+      - name: Remove the deploy keys this job wrote (no-op if none)
+        # Last, and whatever the outcome: the keys unpacked above must not outlive the
+        # job on a runner that is reused. That step starts no ssh-agent.
+        if: ${{ always() }}
+        run: |
+          set -euo pipefail
+          rm -f "${HOME}"/.ssh/github_deploy_*
+          if [ -f "${HOME}/.ssh/config" ]; then
+            awk '/^Host / { skip = ($2 ~ /^github_deploy_/) } !skip' "${HOME}/.ssh/config" > "${HOME}/.ssh/config.new"
+            mv "${HOME}/.ssh/config.new" "${HOME}/.ssh/config"
+          fi
+
   # --------------------------------------------------------------------------
   # PR-only: put the gate's result on the commit the gate checked out. The commit
   # autofix pushes starts no run, so no check is attached to it; a required status
@@ -628,7 +978,7 @@ jobs:
   # --------------------------------------------------------------------------
   gate-status:
     name: Report the gate on the checked-out commit
-    needs: gate
+    needs: [gate, gate-arm64]
     if: >-
       ${{ !cancelled() && github.event_name == 'pull_request'
           && github.event.pull_request.head.repo.full_name == github.repository
@@ -642,6 +992,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GATE_RESULT: ${{ needs.gate.result }}
+          ARM64_RESULT: ${{ needs.gate-arm64.result }}
           SHA: ${{ needs.gate.outputs.sha }}
           CONTEXT: QA gate (read-only qa)
           ARM64_CONTEXT: QA gate (read-only qa) on arm64
@@ -649,15 +1000,26 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
-          if [ "${GATE_RESULT}" = "success" ]; then
+          case "${ARM64_RESULT}" in
+            success | skipped) ARM64_PASSED=true ;;
+            *) ARM64_PASSED=false ;;
+          esac
+          STATE=failure
+          if [ "${GATE_RESULT}" = "success" ] && [ "${ARM64_PASSED}" = "true" ]; then
             STATE=success
-          else
-            STATE=failure
           fi
           for NAME in "${CONTEXT}" "${ARM64_CONTEXT}"; do
+            CONTEXT_STATE="${STATE}"
+            DESCRIPTION="Read-only qa on the auto-fixed commit, every leg: ${GATE_RESULT} (arm64: ${ARM64_RESULT})"
+            # A skipped arm64 leg (CI_ARM_LEG is 'off') passes under its own name, so a
+            # protection that requires the arm64 check is not left waiting for it.
+            if [ "${NAME}" = "${ARM64_CONTEXT}" ] && [ "${ARM64_RESULT}" = "skipped" ]; then
+              CONTEXT_STATE=success
+              DESCRIPTION="arm64 leg off (CI_ARM_LEG)"
+            fi
             gh api --method POST "repos/${REPOSITORY}/statuses/${SHA}" \
-              -f state="${STATE}" \
+              -f state="${CONTEXT_STATE}" \
               -f context="${NAME}" \
-              -f description="Read-only qa on the auto-fixed commit, both legs: ${GATE_RESULT}" \
+              -f description="${DESCRIPTION}" \
               -f target_url="${RUN_URL}"
           done

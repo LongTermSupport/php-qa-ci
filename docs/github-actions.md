@@ -145,16 +145,56 @@ permissions".
 #### arm64 by default, and opting out
 
 Both templates run their QA on two GitHub-hosted runners, `ubuntu-24.04` (x86_64) and
-`ubuntu-24.04-arm` (aarch64), from a `matrix: include:` list whose entries also name each leg's
-check. Code that is built and tested only on x86_64 reaches arm64 users (Apple silicon, Graviton
-and Ampere servers, a Raspberry Pi) untested, and the `actionsQa` lane reports such a workflow
-(`actionsqaci.arm64Runner`).
+`ubuntu-24.04-arm` (aarch64), each leg a job of its own (`qa` and `qa-arm64`; `gate` and
+`gate-arm64`) with a constant check name. Code that is built and tested only on x86_64 reaches
+arm64 users (Apple silicon, Graviton and Ampere servers, a Raspberry Pi) untested, and the
+`actionsQa` lane reports such a workflow (`actionsqaci.arm64Runner`).
 
-To opt out, delete the `ubuntu-24.04-arm` entry from the job's `matrix: include:` list and stop
-requiring its check (`QA Pipeline on arm64`, or `QA gate (read-only qa) on arm64` for
-`qa-autofix.yml`). The `actionsQa` lane then reports the workflow until `.github/actions-qa-ci.yml`
-records why, as an exception for `actionsqaci.arm64Runner` and the workflow's path with a hazard,
-a scope and a decision (`actions-qa rule-doc actionsqaci.arm64Runner` shows the shape).
+To switch the arm64 leg off without deleting anything, set the repository variable `CI_ARM_LEG`
+to `off` (the comparison ignores case, so `OFF` also switches it off); clearing it, or any value
+that is not `off`, runs the leg again. A job skipped by its own `if` is reported as a success
+under its name, so branch protection keeps requiring `QA Pipeline on arm64` (or
+`QA gate (read-only qa) on arm64`) and stays satisfied while the leg is off. In `qa-autofix.yml`
+the `gate-status` job treats the skipped leg as passing and posts a success status for the arm64
+context (`arm64 leg off (CI_ARM_LEG)`), so an auto-fixed head is not left without it. The
+`actionsQa` lane stays clean, because the arm64 job is still there.
+
+The repository variable `CI_RUNNER_LABEL`, when set, is the runner label of the x86_64 leg
+(default `ubuntu-24.04`). It is read only for a private repository, and for a run that is not a
+pull request from a fork: a fork's pull request, a public repository and an event with no
+repository field all get `ubuntu-24.04`, so an organisation-wide variable never moves a public
+repository onto a self-hosted label and a self-hosted label never runs a fork's code. The runner
+the label names must be ephemeral (one job per runner, fresh each time): the deploy-key step
+writes private keys into `~/.ssh`, and each job that does so ends with an `always()` step that
+removes them. The gate checkout keeps the token, as it always did (the changelog check of a
+default-branch run asks the remote for its default branch, which fails without it), so the
+protection of a self-hosted runner is that it is ephemeral and that cleanup.
+
+A self-hosted runner has its PHP and extensions pre-provisioned by its administrator (job users
+have no `sudo`, and egress is usually an allowlist). The `qa` and `gate` jobs, whose runner the
+label can choose, therefore run `shivammathur/setup-php` only when `runner.environment` is
+`github-hosted`; on any other runner the step "Check the pre-provisioned PHP" installs nothing
+and fails with a message unless the installed `php` is the major.minor the detect step chose,
+every extension in the job's `QA_PHP_EXTENSIONS` (plus `filter`, `hash`, `openssl`, `pcntl`,
+`posix`, `tokenizer`) is loaded, and `composer` is version 2. A coverage driver (`pcov` or
+`xdebug`) is not required: without one the run goes on without coverage, and `qa` prints a
+notice. The runner needs one PHP binary per supported minor version on `PATH`, named
+`php8.4` and `php8.5` as the ondrej packages provide: the check selects `php<major.minor>` of
+the detected version and puts a `php` link to it first on `PATH`, in a directory under
+`RUNNER_TEMP`, so `composer` and `qa` use it. Both steps read the detected version, and a
+test keeps the extension list of `setup-php` equal to the job's `QA_PHP_EXTENSIONS`, so they
+cannot drift. The check does not set `memory_limit`; the provisioned
+`php.ini` must. The `autofix` job and the `qa-arm64` and
+`gate-arm64` jobs run on fixed hosted labels and keep `setup-php` as it was; the arm jobs carry
+the same pair of steps, which never takes the self-hosted branch.
+
+In the pipeline template `coverage-report` needs only `qa`, so a failure of the `qa-arm64` job
+no longer skips the coverage comment.
+
+A repository that has no arm64 runner at all, and so deletes the arm64 job, stops requiring its
+check (`scripts/setup-branch-protection.bash --no-arm64`) and records a
+whole-repository exception for `actionsqaci.arm64Runner` in `.github/actions-qa-ci.yml`: the
+workflow's path with a hazard, a scope and a decision (`actions-qa rule-doc actionsqaci.arm64Runner` shows the shape). Until then the `actionsQa` lane reports the workflow.
 
 ## Inline-Barrier (autofix → read-only gate)
 
