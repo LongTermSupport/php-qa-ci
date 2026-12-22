@@ -247,6 +247,10 @@ jobs:
     # repository field) keeps the hosted runner. A runner named by the label must
     # be ephemeral: one job per runner, fresh each time.
     runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && github.event.repository.private && vars.CI_RUNNER_LABEL || 'ubuntu-24.04' }}
+    env:
+      # The one list of PHP extensions: set up by setup-php on a GitHub-hosted runner,
+      # and required to be loaded on a self-hosted one (see "Check the pre-provisioned PHP").
+      QA_PHP_EXTENSIONS: mbstring, intl, json, zip, dom, curl, libxml, xmlwriter, xmlreader, xml, simplexml, iconv, pdo, pdo_sqlite, calendar
     # A lane that hangs would otherwise hold the required check open for hours.
     timeout-minutes: 45
 
@@ -296,8 +300,11 @@ jobs:
           echo "Found PHP constraint $CONSTRAINT, using PHP $PHP_VERSION"
           echo "version=$PHP_VERSION" >> "$GITHUB_OUTPUT"
 
+      # A GitHub-hosted runner gets its PHP from setup-php. A self-hosted runner has
+      # its PHP provisioned by root and no way to install any, so the next step only
+      # checks it.
       - name: Setup PHP
-        if: ${{ needs.scope.outputs.scope != 'docs' }}
+        if: ${{ needs.scope.outputs.scope != 'docs' && runner.environment == 'github-hosted' }}
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: ${{ steps.php.outputs.version }}
@@ -307,10 +314,51 @@ jobs:
           # path or branch coverage needs Xdebug instead: `coverage: xdebug`.
           coverage: pcov
           # Add all common PHP extensions needed by most projects
-          # Add more if your project needs them
-          extensions: mbstring, intl, json, zip, dom, curl, libxml, xmlwriter, xmlreader, xml, simplexml, iconv, pdo, pdo_sqlite, calendar
+          # Add more if your project needs them: in QA_PHP_EXTENSIONS above
+          extensions: ${{ env.QA_PHP_EXTENSIONS }}
           ini-values: |
             memory_limit=4G
+
+      - name: Check the pre-provisioned PHP (self-hosted runner)
+        if: ${{ needs.scope.outputs.scope != 'docs' && runner.environment != 'github-hosted' }}
+        env:
+          PHP_VERSION: ${{ steps.php.outputs.version }}
+          EXTENSIONS: ${{ env.QA_PHP_EXTENSIONS }}
+          # php-qa-ci's own, and pcov for the coverage run.
+          EXTRA_EXTENSIONS: filter hash openssl pcntl posix tokenizer pcov
+        run: |
+          set -euo pipefail
+          problems=()
+          if ! command -v php > /dev/null; then
+            echo "::error::No php on this runner: it is pre-provisioned, and this job cannot install it."
+            exit 1
+          fi
+          installed="$(php -r 'echo PHP_MAJOR_VERSION, ".", PHP_MINOR_VERSION;')"
+          if [ "${installed}" != "${PHP_VERSION}" ]; then
+            problems+=("php ${installed} is installed, the project needs php ${PHP_VERSION}")
+          fi
+          for extension in ${EXTENSIONS//,/ } ${EXTRA_EXTENSIONS}; do
+            if ! php -r 'exit(extension_loaded($argv[1]) ? 0 : 1);' -- "${extension}"; then
+              problems+=("the php extension ${extension} is not loaded")
+            fi
+          done
+          if ! command -v composer > /dev/null; then
+            problems+=("composer is not installed")
+          else
+            composer_version="$(composer --version --no-ansi)"
+            case "${composer_version}" in
+              "Composer version 2."*) ;;
+              *) problems+=("composer is not version 2: ${composer_version}") ;;
+            esac
+          fi
+          if [ "${#problems[@]}" -gt 0 ]; then
+            for problem in "${problems[@]}"; do
+              echo "::error::${problem}"
+            done
+            echo "::error::The runner's php and composer are provisioned by its administrator: ask for the above to be installed there."
+            exit 1
+          fi
+          echo "OK: php ${installed}, composer 2 and every required extension are present."
 
       - name: Get composer cache directory
         if: ${{ needs.scope.outputs.scope != 'docs' }}
@@ -412,6 +460,10 @@ jobs:
     # On a `docs` change the job runs and skips its steps, so its check passes.
     if: ${{ !cancelled() && vars.CI_ARM_LEG != 'off' }}
     runs-on: ubuntu-24.04-arm
+    env:
+      # The one list of PHP extensions: set up by setup-php on a GitHub-hosted runner,
+      # and required to be loaded on a self-hosted one (see "Check the pre-provisioned PHP").
+      QA_PHP_EXTENSIONS: mbstring, intl, json, zip, dom, curl, libxml, xmlwriter, xmlreader, xml, simplexml, iconv, pdo, pdo_sqlite, calendar
     # A lane that hangs would otherwise hold the required check open for hours.
     timeout-minutes: 45
 
@@ -461,8 +513,11 @@ jobs:
           echo "Found PHP constraint $CONSTRAINT, using PHP $PHP_VERSION"
           echo "version=$PHP_VERSION" >> "$GITHUB_OUTPUT"
 
+      # A GitHub-hosted runner gets its PHP from setup-php. A self-hosted runner has
+      # its PHP provisioned by root and no way to install any, so the next step only
+      # checks it.
       - name: Setup PHP
-        if: ${{ needs.scope.outputs.scope != 'docs' }}
+        if: ${{ needs.scope.outputs.scope != 'docs' && runner.environment == 'github-hosted' }}
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: ${{ steps.php.outputs.version }}
@@ -472,10 +527,51 @@ jobs:
           # path or branch coverage needs Xdebug instead: `coverage: xdebug`.
           coverage: pcov
           # Add all common PHP extensions needed by most projects
-          # Add more if your project needs them
-          extensions: mbstring, intl, json, zip, dom, curl, libxml, xmlwriter, xmlreader, xml, simplexml, iconv, pdo, pdo_sqlite, calendar
+          # Add more if your project needs them: in QA_PHP_EXTENSIONS above
+          extensions: ${{ env.QA_PHP_EXTENSIONS }}
           ini-values: |
             memory_limit=4G
+
+      - name: Check the pre-provisioned PHP (self-hosted runner)
+        if: ${{ needs.scope.outputs.scope != 'docs' && runner.environment != 'github-hosted' }}
+        env:
+          PHP_VERSION: ${{ steps.php.outputs.version }}
+          EXTENSIONS: ${{ env.QA_PHP_EXTENSIONS }}
+          # php-qa-ci's own, and pcov for the coverage run.
+          EXTRA_EXTENSIONS: filter hash openssl pcntl posix tokenizer pcov
+        run: |
+          set -euo pipefail
+          problems=()
+          if ! command -v php > /dev/null; then
+            echo "::error::No php on this runner: it is pre-provisioned, and this job cannot install it."
+            exit 1
+          fi
+          installed="$(php -r 'echo PHP_MAJOR_VERSION, ".", PHP_MINOR_VERSION;')"
+          if [ "${installed}" != "${PHP_VERSION}" ]; then
+            problems+=("php ${installed} is installed, the project needs php ${PHP_VERSION}")
+          fi
+          for extension in ${EXTENSIONS//,/ } ${EXTRA_EXTENSIONS}; do
+            if ! php -r 'exit(extension_loaded($argv[1]) ? 0 : 1);' -- "${extension}"; then
+              problems+=("the php extension ${extension} is not loaded")
+            fi
+          done
+          if ! command -v composer > /dev/null; then
+            problems+=("composer is not installed")
+          else
+            composer_version="$(composer --version --no-ansi)"
+            case "${composer_version}" in
+              "Composer version 2."*) ;;
+              *) problems+=("composer is not version 2: ${composer_version}") ;;
+            esac
+          fi
+          if [ "${#problems[@]}" -gt 0 ]; then
+            for problem in "${problems[@]}"; do
+              echo "::error::${problem}"
+            done
+            echo "::error::The runner's php and composer are provisioned by its administrator: ask for the above to be installed there."
+            exit 1
+          fi
+          echo "OK: php ${installed}, composer 2 and every required extension are present."
 
       - name: Get composer cache directory
         if: ${{ needs.scope.outputs.scope != 'docs' }}

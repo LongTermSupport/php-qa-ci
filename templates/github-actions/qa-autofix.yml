@@ -453,6 +453,10 @@ jobs:
     # repository field) keeps the hosted runner. A runner named by the label must
     # be ephemeral: one job per runner, fresh each time.
     runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && github.event.repository.private && vars.CI_RUNNER_LABEL || 'ubuntu-24.04' }}
+    env:
+      # The one list of PHP extensions: set up by setup-php on a GitHub-hosted runner,
+      # and required to be loaded on a self-hosted one (see "Check the pre-provisioned PHP").
+      QA_PHP_EXTENSIONS: mbstring, intl, json, zip, dom, curl, libxml, xml, simplexml, iconv, pdo
     outputs:
       sha: ${{ steps.tip.outputs.sha }}
     steps:
@@ -483,14 +487,58 @@ jobs:
           done
           echo "version=$PHP_VERSION" >> "$GITHUB_OUTPUT"
 
+      # A GitHub-hosted runner gets its PHP from setup-php. A self-hosted runner has
+      # its PHP provisioned by root and no way to install any, so the next step only
+      # checks it.
       - name: Set up PHP
-        if: ${{ needs.scope.outputs.scope != 'docs' || needs.autofix.outputs.pushed == 'true' }}
+        if: ${{ (needs.scope.outputs.scope != 'docs' || needs.autofix.outputs.pushed == 'true') && runner.environment == 'github-hosted' }}
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: ${{ steps.php.outputs.version }}
           coverage: none
           tools: composer:v2
-          extensions: mbstring, intl, json, zip, dom, curl, libxml, xml, simplexml, iconv, pdo
+          extensions: ${{ env.QA_PHP_EXTENSIONS }}
+
+      - name: Check the pre-provisioned PHP (self-hosted runner)
+        if: ${{ (needs.scope.outputs.scope != 'docs' || needs.autofix.outputs.pushed == 'true') && runner.environment != 'github-hosted' }}
+        env:
+          PHP_VERSION: ${{ steps.php.outputs.version }}
+          EXTENSIONS: ${{ env.QA_PHP_EXTENSIONS }}
+          # php-qa-ci's own.
+          EXTRA_EXTENSIONS: filter hash openssl pcntl posix tokenizer
+        run: |
+          set -euo pipefail
+          problems=()
+          if ! command -v php > /dev/null; then
+            echo "::error::No php on this runner: it is pre-provisioned, and this job cannot install it."
+            exit 1
+          fi
+          installed="$(php -r 'echo PHP_MAJOR_VERSION, ".", PHP_MINOR_VERSION;')"
+          if [ "${installed}" != "${PHP_VERSION}" ]; then
+            problems+=("php ${installed} is installed, the project needs php ${PHP_VERSION}")
+          fi
+          for extension in ${EXTENSIONS//,/ } ${EXTRA_EXTENSIONS}; do
+            if ! php -r 'exit(extension_loaded($argv[1]) ? 0 : 1);' -- "${extension}"; then
+              problems+=("the php extension ${extension} is not loaded")
+            fi
+          done
+          if ! command -v composer > /dev/null; then
+            problems+=("composer is not installed")
+          else
+            composer_version="$(composer --version --no-ansi)"
+            case "${composer_version}" in
+              "Composer version 2."*) ;;
+              *) problems+=("composer is not version 2: ${composer_version}") ;;
+            esac
+          fi
+          if [ "${#problems[@]}" -gt 0 ]; then
+            for problem in "${problems[@]}"; do
+              echo "::error::${problem}"
+            done
+            echo "::error::The runner's php and composer are provisioned by its administrator: ask for the above to be installed there."
+            exit 1
+          fi
+          echo "OK: php ${installed}, composer 2 and every required extension are present."
 
       - name: Install SSH deploy keys for private first-party deps (no-op if none)
         if: ${{ needs.scope.outputs.scope != 'docs' || needs.autofix.outputs.pushed == 'true' }}
@@ -658,6 +706,10 @@ jobs:
       ${{ !cancelled() && needs.base-gate.result != 'failure' && needs.autofix.result != 'failure'
           && needs.scope.result != 'skipped' && vars.CI_ARM_LEG != 'off' }}
     runs-on: ubuntu-24.04-arm
+    env:
+      # The one list of PHP extensions: set up by setup-php on a GitHub-hosted runner,
+      # and required to be loaded on a self-hosted one (see "Check the pre-provisioned PHP").
+      QA_PHP_EXTENSIONS: mbstring, intl, json, zip, dom, curl, libxml, xml, simplexml, iconv, pdo
     steps:
       - name: Checkout the (possibly auto-fixed) tip
         # Full history: the linting group includes the opt-in changelog check, which
@@ -686,14 +738,58 @@ jobs:
           done
           echo "version=$PHP_VERSION" >> "$GITHUB_OUTPUT"
 
+      # A GitHub-hosted runner gets its PHP from setup-php. A self-hosted runner has
+      # its PHP provisioned by root and no way to install any, so the next step only
+      # checks it.
       - name: Set up PHP
-        if: ${{ needs.scope.outputs.scope != 'docs' || needs.autofix.outputs.pushed == 'true' }}
+        if: ${{ (needs.scope.outputs.scope != 'docs' || needs.autofix.outputs.pushed == 'true') && runner.environment == 'github-hosted' }}
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: ${{ steps.php.outputs.version }}
           coverage: none
           tools: composer:v2
-          extensions: mbstring, intl, json, zip, dom, curl, libxml, xml, simplexml, iconv, pdo
+          extensions: ${{ env.QA_PHP_EXTENSIONS }}
+
+      - name: Check the pre-provisioned PHP (self-hosted runner)
+        if: ${{ (needs.scope.outputs.scope != 'docs' || needs.autofix.outputs.pushed == 'true') && runner.environment != 'github-hosted' }}
+        env:
+          PHP_VERSION: ${{ steps.php.outputs.version }}
+          EXTENSIONS: ${{ env.QA_PHP_EXTENSIONS }}
+          # php-qa-ci's own.
+          EXTRA_EXTENSIONS: filter hash openssl pcntl posix tokenizer
+        run: |
+          set -euo pipefail
+          problems=()
+          if ! command -v php > /dev/null; then
+            echo "::error::No php on this runner: it is pre-provisioned, and this job cannot install it."
+            exit 1
+          fi
+          installed="$(php -r 'echo PHP_MAJOR_VERSION, ".", PHP_MINOR_VERSION;')"
+          if [ "${installed}" != "${PHP_VERSION}" ]; then
+            problems+=("php ${installed} is installed, the project needs php ${PHP_VERSION}")
+          fi
+          for extension in ${EXTENSIONS//,/ } ${EXTRA_EXTENSIONS}; do
+            if ! php -r 'exit(extension_loaded($argv[1]) ? 0 : 1);' -- "${extension}"; then
+              problems+=("the php extension ${extension} is not loaded")
+            fi
+          done
+          if ! command -v composer > /dev/null; then
+            problems+=("composer is not installed")
+          else
+            composer_version="$(composer --version --no-ansi)"
+            case "${composer_version}" in
+              "Composer version 2."*) ;;
+              *) problems+=("composer is not version 2: ${composer_version}") ;;
+            esac
+          fi
+          if [ "${#problems[@]}" -gt 0 ]; then
+            for problem in "${problems[@]}"; do
+              echo "::error::${problem}"
+            done
+            echo "::error::The runner's php and composer are provisioned by its administrator: ask for the above to be installed there."
+            exit 1
+          fi
+          echo "OK: php ${installed}, composer 2 and every required extension are present."
 
       - name: Install SSH deploy keys for private first-party deps (no-op if none)
         if: ${{ needs.scope.outputs.scope != 'docs' || needs.autofix.outputs.pushed == 'true' }}

@@ -227,6 +227,83 @@ final class PipelineTemplateRunsOncePerPushTest extends TestCase
         self::assertStringContainsString('coverage-report', $docs);
     }
 
+    /**
+     * A self-hosted runner has its PHP provisioned by root, no sudo for job users and an egress
+     * allowlist, so setup-php (which downloads and installs) runs on a GitHub-hosted runner only.
+     * There, a step that installs nothing checks that the provisioned PHP is the one the detect
+     * step chose and that every extension is loaded, and fails with a message when it is not.
+     * Only the jobs whose runner the label variable can choose carry the pair; the legs on a fixed
+     * arm64 label carry it too, so both legs of a template keep identical steps.
+     */
+    #[Test]
+    public function setupPhpRunsOnAHostedRunnerAndASelfHostedRunnerChecksItsOwnPhp(): void
+    {
+        $autofix = self::REPOSITORY . '/templates/github-actions/qa-autofix.yml';
+        $jobs    = [
+            self::TEMPLATE => ['qa', 'qa-arm64'],
+            $autofix       => ['gate', 'gate-arm64'],
+        ];
+        foreach ($jobs as $file => $ids) {
+            foreach ($ids as $id) {
+                $job   = WorkflowNode::ofFile($file)->child(self::JOBS, $id);
+                $steps = $job->child(self::STEPS)->items();
+                $at    = null;
+                foreach ($steps as $index => $step) {
+                    if (str_starts_with($step->child('uses')->text(), 'shivammathur/setup-php@')) {
+                        $at = $index;
+                    }
+                }
+
+                self::assertNotNull($at, $id . ' has no setup-php step.');
+                $setup = $steps[$at];
+                $check = $steps[$at + 1] ?? null;
+                self::assertNotNull($check, $id . ' has no step after setup-php.');
+                $where = basename($file) . ' ' . $id;
+
+                self::assertStringContainsString("runner.environment == 'github-hosted'", $setup->child('if')->text(), $where . ': setup-php must run on a hosted runner only.');
+                self::assertStringStartsWith('Check the pre-provisioned PHP', $check->child(self::NAME)->text(), $where);
+                self::assertSame(str_replace("== 'github-hosted'", "!= 'github-hosted'", $setup->child('if')->text()), $check->child('if')->text(), $where . ': the check runs exactly where setup-php does not.');
+
+                // One source for the version and the extensions, read by both steps.
+                self::assertSame('${{ steps.php.outputs.version }}', $setup->child('with', 'php-version')->text(), $where);
+                self::assertSame('${{ steps.php.outputs.version }}', $check->child('env', 'PHP_VERSION')->text(), $where);
+                self::assertSame('${{ env.QA_PHP_EXTENSIONS }}', $setup->child('with', 'extensions')->text(), $where);
+                self::assertSame('${{ env.QA_PHP_EXTENSIONS }}', $check->child('env', 'EXTENSIONS')->text(), $where);
+                self::assertNotSame('', $job->child('env', 'QA_PHP_EXTENSIONS')->text(), $where . ' lists no extensions.');
+                foreach (['filter', 'hash', 'openssl', 'pcntl', 'posix', 'tokenizer'] as $own) {
+                    self::assertContains($own, explode(' ', $check->child('env', 'EXTRA_EXTENSIONS')->text()), $where . ' does not require ' . $own);
+                }
+
+                $run = $check->child('run')->text();
+                foreach (['sudo', 'apt', 'curl', 'wget', 'setup-php'] as $forbidden) {
+                    self::assertStringNotContainsString($forbidden, $run, $where . ' calls ' . $forbidden . ' on a runner that allows none of it.');
+                }
+
+                self::assertStringContainsString('extension_loaded', $run, $where);
+                self::assertStringContainsString('PHP_MAJOR_VERSION', $run, $where);
+                self::assertStringContainsString('Composer version 2.', $run, $where);
+                self::assertStringContainsString('exit 1', $run, $where);
+            }
+        }
+
+        // The autofix job runs on a hosted runner the variable cannot change, so it stays as it was.
+        $autofixSetup = array_values(array_filter(
+            WorkflowNode::ofFile($autofix)->child(self::JOBS, 'autofix', self::STEPS)->items(),
+            static fn (WorkflowNode $step): bool => str_starts_with($step->child('uses')->text(), 'shivammathur/setup-php@'),
+        ));
+        self::assertCount(1, $autofixSetup);
+        self::assertSame('ubuntu-latest', WorkflowNode::ofFile($autofix)->child(self::JOBS, 'autofix', 'runs-on')->string());
+        self::assertFalse($autofixSetup[0]->has('if'));
+
+        self::assertSame(
+            \Safe\file_get_contents(self::TEMPLATE),
+            \Safe\file_get_contents(self::REPOSITORY . '/.github/workflows/qa.yml'),
+        );
+        $docs = \Safe\file_get_contents(self::REPOSITORY . '/docs/github-actions.md');
+        self::assertStringContainsString('pre-provisioned', $docs);
+        self::assertStringContainsString('no `sudo`', $docs);
+    }
+
     /** The gate pushes nothing (autofix does), so its checkouts do not keep the token in .git/config, where a self-hosted runner would leave it. */
     #[Test]
     public function theGateCheckoutsKeepNoCredentials(): void

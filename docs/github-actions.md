@@ -168,6 +168,18 @@ the label names must be ephemeral (one job per runner, fresh each time): the dep
 writes private keys into `~/.ssh`, and each job that does so ends with an `always()` step that
 removes them, which is the only protection a reused runner has.
 
+A self-hosted runner has its PHP and extensions pre-provisioned by its administrator (job users
+have no `sudo`, and egress is usually an allowlist). The `qa` and `gate` jobs, whose runner the
+label can choose, therefore run `shivammathur/setup-php` only when `runner.environment` is
+`github-hosted`; on any other runner the step "Check the pre-provisioned PHP" installs nothing
+and fails with a message unless the installed `php` is the major.minor the detect step chose,
+every extension in the job's `QA_PHP_EXTENSIONS` (plus `filter`, `hash`, `openssl`, `pcntl`,
+`posix`, `tokenizer`, and `pcov` for `qa`) is loaded, and `composer` is version 2. The two steps
+read the same version and extension list, so they cannot drift. The check does not set
+`memory_limit`; the provisioned `php.ini` must. The `autofix` job and the `qa-arm64` and
+`gate-arm64` jobs run on fixed hosted labels and keep `setup-php` as it was; the arm jobs carry
+the same pair of steps, which never takes the self-hosted branch.
+
 In the pipeline template `coverage-report` needs only `qa`, so a failure of the `qa-arm64` job
 no longer skips the coverage comment.
 

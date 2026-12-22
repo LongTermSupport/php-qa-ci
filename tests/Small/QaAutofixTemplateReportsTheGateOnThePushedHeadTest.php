@@ -139,12 +139,12 @@ final class QaAutofixTemplateReportsTheGateOnThePushedHeadTest extends TestCase
     public function theGateJobCarriesNoKeyThatChangesHowItRunsOrFails(): void
     {
         self::assertSame(
-            [self::NAME, self::NEEDS, self::CONDITION, 'runs-on', 'outputs', self::STEPS],
+            [self::NAME, self::NEEDS, self::CONDITION, 'runs-on', self::ENV, 'outputs', self::STEPS],
             $this->job(self::GATE)->keys(),
             'the gate job carries a key such as continue-on-error, which lets a failed gate report success',
         );
         self::assertSame(
-            [self::NAME, self::NEEDS, self::CONDITION, 'runs-on', self::STEPS],
+            [self::NAME, self::NEEDS, self::CONDITION, 'runs-on', self::ENV, self::STEPS],
             $this->job(self::ARM_GATE)->keys(),
             'the arm64 gate job carries a key such as continue-on-error, which lets a failed gate report success',
         );
