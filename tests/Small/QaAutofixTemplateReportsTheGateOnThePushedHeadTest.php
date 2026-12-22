@@ -37,6 +37,8 @@ final class QaAutofixTemplateReportsTheGateOnThePushedHeadTest extends TestCase
 
     private const string ENV = 'env';
 
+    private const string RUNS_ON = 'runs-on';
+
     private const string NEEDS = 'needs';
 
     private const string CONDITION = 'if';
@@ -114,7 +116,7 @@ final class QaAutofixTemplateReportsTheGateOnThePushedHeadTest extends TestCase
     {
         $job = $this->job(self::STATUS_JOB);
 
-        self::assertSame([self::NAME, self::NEEDS, self::CONDITION, 'runs-on', 'permissions', self::STEPS], $job->keys(), 'the status job carries a key that changes how it runs or fails');
+        self::assertSame([self::NAME, self::NEEDS, self::CONDITION, self::RUNS_ON, 'permissions', self::STEPS], $job->keys(), 'the status job carries a key that changes how it runs or fails');
         self::assertCount(1, $job->child(self::STEPS)->items(), 'the status job runs more than the one step that posts the status');
         self::assertSame([self::NAME, self::ENV, self::RUN], $job->child(self::STEPS, 0)->keys(), 'the status step carries a condition or an error-handling key');
         self::assertStringContainsString('set -euo pipefail', $job->child(self::STEPS, 0, self::RUN)->text());
@@ -139,12 +141,12 @@ final class QaAutofixTemplateReportsTheGateOnThePushedHeadTest extends TestCase
     public function theGateJobCarriesNoKeyThatChangesHowItRunsOrFails(): void
     {
         self::assertSame(
-            [self::NAME, self::NEEDS, self::CONDITION, 'runs-on', self::ENV, 'outputs', self::STEPS],
+            [self::NAME, self::NEEDS, self::CONDITION, self::RUNS_ON, self::ENV, 'outputs', self::STEPS],
             $this->job(self::GATE)->keys(),
             'the gate job carries a key such as continue-on-error, which lets a failed gate report success',
         );
         self::assertSame(
-            [self::NAME, self::NEEDS, self::CONDITION, 'runs-on', self::ENV, self::STEPS],
+            [self::NAME, self::NEEDS, self::CONDITION, self::RUNS_ON, self::ENV, self::STEPS],
             $this->job(self::ARM_GATE)->keys(),
             'the arm64 gate job carries a key such as continue-on-error, which lets a failed gate report success',
         );
