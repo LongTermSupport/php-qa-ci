@@ -153,7 +153,7 @@ final class QaAutofixTemplateReportsTheGateOnThePushedHeadTest extends TestCase
     #[Test]
     public function theStatusScriptIsExactlyTheOneThatPostsTheGatesResult(): void
     {
-        $expected = <<<'SCRIPT'
+        $expected = <<<'SCRIPT_WRAP'
             set -euo pipefail
             case "${ARM64_RESULT}" in
               success | skipped) ARM64_PASSED=true ;;
@@ -178,7 +178,7 @@ final class QaAutofixTemplateReportsTheGateOnThePushedHeadTest extends TestCase
                 -f description="${DESCRIPTION}" \
                 -f target_url="${RUN_URL}"
             done
-            SCRIPT;
+            SCRIPT_WRAP;
 
         self::assertSame($expected, trim($this->job(self::STATUS_JOB)->child(self::STEPS, 0, self::RUN)->text()), 'the status script differs from the one that was verified; a change such as `set +e`, `; true` or a pipe can post success for a failed gate');
     }

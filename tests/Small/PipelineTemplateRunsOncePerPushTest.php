@@ -214,7 +214,7 @@ final class PipelineTemplateRunsOncePerPushTest extends TestCase
             $names = array_map(static fn (WorkflowNode $step): string => $step->child(self::NAME)->text(), $steps);
             self::assertCount(1, array_filter($names, static fn (string $name): bool => str_starts_with($name, 'Install SSH deploy keys')), $job . ' unpacks the deploy keys once.');
 
-            $last = $steps[array_key_last($steps)];
+            $last = array_last($steps);
             self::assertStringStartsWith('Remove the deploy keys', $last->child(self::NAME)->text(), $job . ' does not end with the clean-up step.');
             self::assertSame('${{ always() }}', $last->child('if')->string(), $job . ' removes the keys only when it succeeds.');
             self::assertStringContainsString('rm -f "${HOME}"/.ssh/github_deploy_*', $last->child('run')->text());
