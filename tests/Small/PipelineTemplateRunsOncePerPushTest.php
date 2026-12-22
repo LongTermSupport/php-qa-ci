@@ -112,21 +112,16 @@ final class PipelineTemplateRunsOncePerPushTest extends TestCase
         $jobs = $this->template()->child(self::JOBS);
         $qa   = $jobs->child(self::QA_JOB);
 
-        self::assertSame([self::SCOPE_JOB, self::QA_JOB, self::COVERAGE_JOB], $jobs->keys(), 'The scope gate runs first, then the QA job: a job of its own for the PHP version costs a runner and a check name.');
+        self::assertSame([self::SCOPE_JOB, self::QA_JOB, 'qa-arm64', self::COVERAGE_JOB], $jobs->keys(), 'The scope gate runs first, then one QA job per architecture: a job of its own for the PHP version costs a runner and a check name.');
         self::assertSame(self::SCOPE_JOB, $qa->child('needs')->string());
         self::assertFalse($qa->has('outputs'));
 
-        // Each leg's check name is a constant of its matrix entry: one that followed the PHP
+        // Each leg's check name is a constant of its job: one that followed the PHP
         // version would leave branch protection waiting for a check that never arrives.
-        self::assertSame('${{ matrix.check }}', $qa->child(self::NAME)->string());
-        self::assertSame('${{ matrix.runner }}', $qa->child('runs-on')->string());
-        $legs = [];
-        foreach ($qa->child('strategy', 'matrix', 'include')->items() as $leg) {
-            $legs[$leg->child('runner')->text()] = $leg->child('check')->string();
-        }
-
-        self::assertSame(['ubuntu-24.04' => self::QA_JOB_NAME, 'ubuntu-24.04-arm' => self::QA_JOB_NAME . ' on arm64'], $legs, 'The pipeline runs on x86_64 and arm64 by default, each leg under a constant check name.');
-        self::assertFalse($qa->child('strategy', 'fail-fast')->boolean(), 'A failing leg must not cancel the other, or an arm64-only failure hides an x86_64 result.');
+        self::assertSame(self::QA_JOB_NAME, $qa->child(self::NAME)->string());
+        self::assertSame('${{ vars.CI_RUNNER_LABEL || \'ubuntu-24.04\' }}', $qa->child('runs-on')->string(), 'The x86_64 runner is ubuntu-24.04 unless CI_RUNNER_LABEL names another.');
+        self::assertFalse($qa->has('strategy'));
+        self::assertSame('${{ !cancelled() }}', $qa->child('if')->string(), 'The x86_64 leg always reports.');
 
         $setupPhp = array_values(array_filter(
             $qa->child(self::STEPS)->items(),
@@ -137,6 +132,37 @@ final class PipelineTemplateRunsOncePerPushTest extends TestCase
 
         $detecting = array_filter($qa->child(self::STEPS)->items(), static fn (WorkflowNode $step): bool => str_contains($step->child('run')->text(), 'composer.json'));
         self::assertNotSame([], $detecting, 'A step must read composer.json for the PHP version.');
+    }
+
+    /**
+     * The arm64 leg is switched off by the repository variable CI_ARM_LEG being 'off', never by
+     * deleting its job: it keeps its check name and runner, runs by default, and has the steps
+     * of the x86_64 job.
+     */
+    #[Test]
+    public function theArm64LegIsItsOwnJobSwitchedOffByTheVariableAndByNothingElse(): void
+    {
+        $jobs = $this->template()->child(self::JOBS);
+        $qa   = $jobs->child(self::QA_JOB);
+        $arm  = $jobs->child('qa-arm64');
+
+        self::assertSame(self::QA_JOB_NAME . ' on arm64', $arm->child(self::NAME)->string());
+        self::assertSame('ubuntu-24.04-arm', $arm->child('runs-on')->string());
+        self::assertSame('${{ !cancelled() && vars.CI_ARM_LEG != \'off\' }}', $arm->child('if')->string());
+        self::assertSame(self::SCOPE_JOB, $arm->child('needs')->string());
+
+        $stepNames = static fn (WorkflowNode $job): array => array_map(static fn (WorkflowNode $step): string => $step->child(self::NAME)->text(), $job->child(self::STEPS)->items());
+        self::assertSame($stepNames($qa), $stepNames($arm), 'Both legs run the same steps.');
+
+        $autofix = WorkflowNode::ofFile(self::REPOSITORY . '/templates/github-actions/qa-autofix.yml')->child(self::JOBS);
+        self::assertSame('QA gate (read-only qa)', $autofix->child('gate')->child(self::NAME)->string());
+        self::assertSame('QA gate (read-only qa) on arm64', $autofix->child('gate-arm64')->child(self::NAME)->string());
+        self::assertSame('ubuntu-24.04-arm', $autofix->child('gate-arm64')->child('runs-on')->string());
+        self::assertSame('${{ vars.CI_RUNNER_LABEL || \'ubuntu-24.04\' }}', $autofix->child('gate')->child('runs-on')->string());
+        self::assertStringContainsString("vars.CI_ARM_LEG != 'off'", $autofix->child('gate-arm64')->child('if')->text());
+        self::assertStringNotContainsString('CI_ARM_LEG', $autofix->child('gate')->child('if')->text());
+        self::assertSame($stepNames($autofix->child('gate')), $stepNames($autofix->child('gate-arm64')), 'Both gate legs run the same steps.');
+        self::assertSame(['gate', 'gate-arm64'], $autofix->child('gate-status')->child('needs')->strings(), 'gate-status reads both legs.');
     }
 
     /** A hung lane (an Infection run was seen to sit for 20 minutes without output) must not hold the check open for hours. */

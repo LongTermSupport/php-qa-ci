@@ -38,15 +38,18 @@
 #
 # ARM64:
 # ------
-# The `qa` job runs the whole pipeline twice, on ubuntu-24.04 (x86_64, the
-# check "QA Pipeline") and on ubuntu-24.04-arm (aarch64, the check "QA Pipeline
-# on arm64"), so code that breaks on arm64 fails here rather than on an Apple
-# silicon laptop, a Graviton server or a Raspberry Pi. To opt out, delete the
-# ubuntu-24.04-arm entry under `matrix: include:` and stop requiring its check
-# (scripts/setup-branch-protection.bash --no-arm64 requires only the other).
-# The actionsQa lane then reports the workflow (actionsqaci.arm64Runner) until
-# .github/actions-qa-ci.yml records why, as an exception for this workflow's
-# path: `actions-qa rule-doc actionsqaci.arm64Runner` shows how.
+# The jobs `qa` and `qa-arm64` run the whole pipeline twice, on ubuntu-24.04
+# (x86_64, the check "QA Pipeline") and on ubuntu-24.04-arm (aarch64, the check
+# "QA Pipeline on arm64"), so code that breaks on arm64 fails here rather than on
+# an Apple silicon laptop, a Graviton server or a Raspberry Pi. To switch the
+# arm64 leg off without deleting it, set the repository variable CI_ARM_LEG to
+# 'off' (clear it to switch it on again) and stop requiring its check meanwhile
+# (scripts/setup-branch-protection.bash --no-arm64 requires only the other). The
+# variable CI_RUNNER_LABEL, when set, is the runner label of the x86_64 leg.
+# To remove arm64 for good, delete the qa-arm64 job; the actionsQa lane then
+# reports the workflow (actionsqaci.arm64Runner) until .github/actions-qa-ci.yml
+# records why, as an exception for this workflow's path:
+# `actions-qa rule-doc actionsqaci.arm64Runner` shows how.
 #
 # SCOPE:
 # ------
@@ -227,27 +230,17 @@ jobs:
             actions-qa scope --event "$EVENT" --ref "$REF" --head-ref "$HEAD_REF" --title "$TITLE" >> "$GITHUB_OUTPUT"
 
   qa:
-    # Constants, one per leg: these are the status checks branch protection
-    # requires. To opt out of arm64, delete its entry: see "ARM64" above.
-    name: ${{ matrix.check }}
+    # The x86_64 leg. Its name is a constant: it is the status check branch
+    # protection requires. The runner is the repository variable CI_RUNNER_LABEL,
+    # ubuntu-24.04 when it is unset. The arm64 leg is the job qa-arm64 below, with
+    # the same steps: change both together.
+    name: QA Pipeline
     needs: scope
-    # Never skipped as a whole: a skipped matrix job reports neither leg's
-    # check, and branch protection would wait for them for ever. On a `docs`
-    # change each leg runs and skips its steps, so both checks pass.
+    # Never skipped as a whole: a skipped job reports no check, and branch
+    # protection would wait for it for ever. On a `docs` change the job runs and
+    # skips its steps, so its check passes.
     if: ${{ !cancelled() }}
-    strategy:
-      # Each leg reports on its own: an arm64-only failure is not hidden by
-      # cancelling the other leg.
-      fail-fast: false
-      matrix:
-        include:
-          - runner: ubuntu-24.04
-            check: QA Pipeline
-            arch: amd64
-          - runner: ubuntu-24.04-arm
-            check: QA Pipeline on arm64
-            arch: arm64
-    runs-on: ${{ matrix.runner }}
+    runs-on: ${{ vars.CI_RUNNER_LABEL || 'ubuntu-24.04' }}
     # A lane that hangs would otherwise hold the required check open for hours.
     timeout-minutes: 45
 
@@ -386,7 +379,7 @@ jobs:
         if: ${{ (always()) && needs.scope.outputs.scope != 'docs' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: test-results-${{ matrix.arch }}
+          name: test-results-amd64
           path: |
             var/qa/phpunit_logs/
             var/qa/infection/
@@ -396,7 +389,172 @@ jobs:
         if: ${{ (success() || failure()) && needs.scope.outputs.scope != 'docs' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: coverage-${{ matrix.arch }}
+          name: coverage-amd64
+          path: |
+            var/qa/phpunit_coverage/
+            var/qa/phpunit_logs/coverage.clover
+          retention-days: 7
+
+  qa-arm64:
+    # The arm64 leg (see "ARM64" above): the same steps as the job qa. Setting the
+    # repository variable CI_ARM_LEG to 'off' skips this job, and with it the check
+    # "QA Pipeline on arm64"; unset, it runs.
+    name: QA Pipeline on arm64
+    needs: scope
+    # Never skipped as a whole: a skipped job reports no check, and branch
+    # protection would wait for it for ever. On a `docs` change the job runs and
+    # skips its steps, so its check passes.
+    if: ${{ !cancelled() && vars.CI_ARM_LEG != 'off' }}
+    runs-on: ubuntu-24.04-arm
+    # A lane that hangs would otherwise hold the required check open for hours.
+    timeout-minutes: 45
+
+    steps:
+      # Full history and tags: the opt-in changelog lane judges everything
+      # since the merge base or the last release tag, and fails on a shallow
+      # clone. Nothing here pushes, so the token is not kept in the checkout.
+      - name: Checkout code
+        if: ${{ needs.scope.outputs.scope != 'docs' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # A pull request whose head is behind its base describes a tree that will
+      # never be merged, so the run stops here, before PHP is set up or
+      # anything is installed. The base branch is fetched by the full-history
+      # checkout above. Branch names and shas reach the script as variables. A
+      # run that is not for a pull request has no base, and the step passes.
+      - name: Require the branch to be up to date with its base
+        if: ${{ needs.scope.outputs.scope != 'docs' }}
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ -z "${BASE_REF}" ]; then
+            echo "Not a pull request: there is no base to be behind."
+            exit 0
+          fi
+          if ! git merge-base --is-ancestor "origin/${BASE_REF}" "${HEAD_SHA}"; then
+            echo "::error::This pull request is behind ${BASE_REF}. Update the branch (merge or rebase ${BASE_REF} into it) and the run starts again."
+            exit 1
+          fi
+
+      # The newest version listed that appears in composer.json's php
+      # constraint; add a newer version to the front of the list when you move
+      # to it. Falls back to 8.5 for a project that states no php constraint.
+      - name: Detect PHP version from composer.json
+        if: ${{ needs.scope.outputs.scope != 'docs' }}
+        id: php
+        run: |
+          CONSTRAINT=$(jq -r '.require.php // "^8.5"' composer.json)
+          PHP_VERSION=8.5
+          for V in 8.5 8.4 8.3 8.2 8.1 8.0; do
+            if [[ "$CONSTRAINT" == *"$V"* ]]; then PHP_VERSION="$V"; break; fi
+          done
+          echo "Found PHP constraint $CONSTRAINT, using PHP $PHP_VERSION"
+          echo "version=$PHP_VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Setup PHP
+        if: ${{ needs.scope.outputs.scope != 'docs' }}
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: ${{ steps.php.outputs.version }}
+          tools: composer:v2
+          # pcov collects the coverage PHPUnit and Infection need, several
+          # times faster than Xdebug. A project whose phpunit.xml asks for
+          # path or branch coverage needs Xdebug instead: `coverage: xdebug`.
+          coverage: pcov
+          # Add all common PHP extensions needed by most projects
+          # Add more if your project needs them
+          extensions: mbstring, intl, json, zip, dom, curl, libxml, xmlwriter, xmlreader, xml, simplexml, iconv, pdo, pdo_sqlite, calendar
+          ini-values: |
+            memory_limit=4G
+
+      - name: Get composer cache directory
+        if: ${{ needs.scope.outputs.scope != 'docs' }}
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache composer dependencies
+        if: ${{ needs.scope.outputs.scope != 'docs' }}
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: ${{ runner.os }}-${{ runner.arch }}-composer-${{ hashFiles('**/composer.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-composer-
+
+      - name: Install dependencies
+        if: ${{ needs.scope.outputs.scope != 'docs' }}
+        run: composer install --no-interaction --no-progress --prefer-dist --optimize-autoloader
+
+      # The qa entry point lives in composer's bin-dir: vendor/bin unless
+      # composer.json sets config.bin-dir. The QA tools themselves ship inside
+      # the package (vendor-phar/), and composer install above put the
+      # actions-qa-ci bundle the actionsQa lane runs in place, so nothing else
+      # needs installing.
+      - name: Verify php-qa-ci installation
+        if: ${{ needs.scope.outputs.scope != 'docs' }}
+        id: locate
+        run: |
+          QA="$(composer config bin-dir)/qa"
+          if [ ! -f "$QA" ]; then
+            echo "Error: $QA not found. Add 'lts/php-qa-ci' to your composer.json"
+            exit 1
+          fi
+          echo "qa=$QA" >> "$GITHUB_OUTPUT"
+
+      - name: Cache QA tools
+        if: ${{ needs.scope.outputs.scope != 'docs' }}
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: var/qa/cache
+          # Per CPU: the cache holds what the tools built for this runner.
+          key: ${{ runner.os }}-${{ runner.arch }}-qa-cache-${{ steps.php.outputs.version }}-${{ hashFiles('**/composer.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-qa-cache-${{ steps.php.outputs.version }}-
+
+      # Read-only: the fixers dry-run and fail on a pending change. A `changed`
+      # run mutates the files the scope gate measured, from the same base; a
+      # `full` run (or one whose gate gave no base) leaves Infection's own scope.
+      - name: Run QA Pipeline
+        if: ${{ needs.scope.outputs.scope != 'docs' }}
+        env:
+          QA: ${{ steps.locate.outputs.qa }}
+          QA_READONLY: '1'
+          QA_TOOL: ${{ inputs.qa_tools || 'all' }}
+          SCOPE: ${{ needs.scope.outputs.scope }}
+          BASE: ${{ needs.scope.outputs.base }}
+          useInfection: ${{ github.event_name == 'push' && '0' || '1' }}
+        run: |
+          echo "Scope of the change: ${SCOPE:-unknown}"
+          if [ "$SCOPE" = changed ] && [ -n "$BASE" ] && [ -z "${infectionDiffBase:-}" ]; then
+            export infectionDiffBase="$BASE"
+          fi
+          if [ "$QA_TOOL" = "all" ]; then
+            echo "Running full QA pipeline"
+            "$QA"
+          else
+            echo "Running specific tool: $QA_TOOL"
+            "$QA" -t "$QA_TOOL"
+          fi
+
+      - name: Upload test results
+        if: ${{ (always()) && needs.scope.outputs.scope != 'docs' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: test-results-arm64
+          path: |
+            var/qa/phpunit_logs/
+            var/qa/infection/
+          retention-days: 7
+
+      - name: Upload coverage reports
+        if: ${{ (success() || failure()) && needs.scope.outputs.scope != 'docs' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: coverage-arm64
           path: |
             var/qa/phpunit_coverage/
             var/qa/phpunit_logs/coverage.clover

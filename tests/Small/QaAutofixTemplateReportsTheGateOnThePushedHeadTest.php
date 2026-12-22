@@ -43,7 +43,7 @@ final class QaAutofixTemplateReportsTheGateOnThePushedHeadTest extends TestCase
 
     private const string GATE = 'gate';
 
-    private const string STRATEGY = 'strategy';
+    private const string ARM_GATE = 'gate-arm64';
 
     private const string STATUS_JOB = 'gate-status';
 
@@ -71,7 +71,7 @@ final class QaAutofixTemplateReportsTheGateOnThePushedHeadTest extends TestCase
     {
         $job = $this->job(self::STATUS_JOB);
 
-        self::assertSame(self::GATE, $job->child(self::NEEDS)->string(), 'the status job does not wait for the gate alone');
+        self::assertSame([self::GATE, self::ARM_GATE], $job->child(self::NEEDS)->strings(), 'the status job does not wait for both gate legs');
     }
 
     #[Test]
@@ -139,9 +139,14 @@ final class QaAutofixTemplateReportsTheGateOnThePushedHeadTest extends TestCase
     public function theGateJobCarriesNoKeyThatChangesHowItRunsOrFails(): void
     {
         self::assertSame(
-            [self::NAME, self::NEEDS, self::CONDITION, self::STRATEGY, 'runs-on', 'outputs', self::STEPS],
+            [self::NAME, self::NEEDS, self::CONDITION, 'runs-on', 'outputs', self::STEPS],
             $this->job(self::GATE)->keys(),
             'the gate job carries a key such as continue-on-error, which lets a failed gate report success',
+        );
+        self::assertSame(
+            [self::NAME, self::NEEDS, self::CONDITION, 'runs-on', self::STEPS],
+            $this->job(self::ARM_GATE)->keys(),
+            'the arm64 gate job carries a key such as continue-on-error, which lets a failed gate report success',
         );
     }
 
@@ -150,16 +155,25 @@ final class QaAutofixTemplateReportsTheGateOnThePushedHeadTest extends TestCase
     {
         $expected = <<<'SCRIPT'
             set -euo pipefail
-            if [ "${GATE_RESULT}" = "success" ]; then
+            # A skipped arm64 leg (CI_ARM_LEG is 'off') passes and gets no status:
+            # its check is not required while it is off.
+            case "${ARM64_RESULT}" in
+              success | skipped) ARM64_PASSED=true ;;
+              *) ARM64_PASSED=false ;;
+            esac
+            STATE=failure
+            if [ "${GATE_RESULT}" = "success" ] && [ "${ARM64_PASSED}" = "true" ]; then
               STATE=success
-            else
-              STATE=failure
             fi
-            for NAME in "${CONTEXT}" "${ARM64_CONTEXT}"; do
+            NAMES=("${CONTEXT}")
+            if [ "${ARM64_RESULT}" != "skipped" ]; then
+              NAMES+=("${ARM64_CONTEXT}")
+            fi
+            for NAME in "${NAMES[@]}"; do
               gh api --method POST "repos/${REPOSITORY}/statuses/${SHA}" \
                 -f state="${STATE}" \
                 -f context="${NAME}" \
-                -f description="Read-only qa on the auto-fixed commit, both legs: ${GATE_RESULT}" \
+                -f description="Read-only qa on the auto-fixed commit, every leg: ${GATE_RESULT} (arm64: ${ARM64_RESULT})" \
                 -f target_url="${RUN_URL}"
             done
             SCRIPT;
@@ -177,7 +191,8 @@ final class QaAutofixTemplateReportsTheGateOnThePushedHeadTest extends TestCase
         self::assertSame('${{ ' . self::GATE_SHA . ' }}', $step->child(self::ENV, 'SHA')->string());
         self::assertSame('${{ github.token }}', $step->child(self::ENV, 'GH_TOKEN')->string());
         self::assertStringContainsString('gh api --method POST "repos/${REPOSITORY}/statuses/${SHA}"', $run);
-        self::assertMatchesRegularExpression('/if \[ "\$\{GATE_RESULT\}" = "success" \]; then\n\s*STATE=success\n\s*else\n\s*STATE=failure\n\s*fi/', $run, 'only a gate whose result is success may post success');
+        self::assertSame('${{ needs.gate-arm64.result }}', $step->child(self::ENV, 'ARM64_RESULT')->string());
+        self::assertMatchesRegularExpression('/success \| skipped\) ARM64_PASSED=true ;;\n\s*\*\) ARM64_PASSED=false ;;\n\s*esac\nSTATE=failure\nif \[ "\$\{GATE_RESULT\}" = "success" \] && \[ "\$\{ARM64_PASSED\}" = "true" \]; then\n\s*STATE=success\nfi/', $run, 'only a gate whose result is success, with an arm64 leg that succeeded or was skipped, may post success');
         self::assertStringContainsString('state="${STATE}"', $run);
         self::assertStringContainsString('context="${NAME}"', $run);
     }
@@ -185,18 +200,16 @@ final class QaAutofixTemplateReportsTheGateOnThePushedHeadTest extends TestCase
     #[Test]
     public function theStatusContextIsTheNameTheGateJobReports(): void
     {
-        // The gate is a matrix whose legs each name their check; the first, x86_64 leg's is the one to require.
-        self::assertSame('${{ matrix.check }}', $this->job(self::GATE)->child('name')->string(), 'the gate job is not named by its matrix legs');
-        $name = $this->job(self::GATE)->child(self::STRATEGY, 'matrix', 'include', 0, 'check')->string();
+        // Each leg is a job with a constant name; the x86_64 leg's is the one to require.
+        $name = $this->job(self::GATE)->child(self::NAME)->string();
 
         self::assertNotNull($name, 'the gate job has no name');
         self::assertSame($name, $this->job(self::STATUS_JOB)->child(self::STEPS, 0, self::ENV, 'CONTEXT')->string(), 'a rename of the gate leaves the status under a name nothing requires');
         self::assertSame(
-            $this->job(self::GATE)->child(self::STRATEGY, 'matrix', 'include', 1, 'check')->string(),
+            $this->job(self::ARM_GATE)->child(self::NAME)->string(),
             $this->job(self::STATUS_JOB)->child(self::STEPS, 0, self::ENV, 'ARM64_CONTEXT')->string(),
             "the arm64 leg's check is not posted for an auto-fixed commit, so a protection that requires it waits for ever",
         );
-        self::assertFalse($this->job(self::GATE)->child(self::STRATEGY, 'fail-fast')->boolean(), 'a failing leg must not cancel the other');
     }
 
     private function job(string $id): WorkflowNode

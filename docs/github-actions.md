@@ -145,16 +145,23 @@ permissions".
 #### arm64 by default, and opting out
 
 Both templates run their QA on two GitHub-hosted runners, `ubuntu-24.04` (x86_64) and
-`ubuntu-24.04-arm` (aarch64), from a `matrix: include:` list whose entries also name each leg's
-check. Code that is built and tested only on x86_64 reaches arm64 users (Apple silicon, Graviton
-and Ampere servers, a Raspberry Pi) untested, and the `actionsQa` lane reports such a workflow
-(`actionsqaci.arm64Runner`).
+`ubuntu-24.04-arm` (aarch64), each leg a job of its own (`qa` and `qa-arm64`; `gate` and
+`gate-arm64`) with a constant check name. Code that is built and tested only on x86_64 reaches
+arm64 users (Apple silicon, Graviton and Ampere servers, a Raspberry Pi) untested, and the
+`actionsQa` lane reports such a workflow (`actionsqaci.arm64Runner`).
 
-To opt out, delete the `ubuntu-24.04-arm` entry from the job's `matrix: include:` list and stop
-requiring its check (`QA Pipeline on arm64`, or `QA gate (read-only qa) on arm64` for
-`qa-autofix.yml`). The `actionsQa` lane then reports the workflow until `.github/actions-qa-ci.yml`
-records why, as an exception for `actionsqaci.arm64Runner` and the workflow's path with a hazard,
-a scope and a decision (`actions-qa rule-doc actionsqaci.arm64Runner` shows the shape).
+To switch the arm64 leg off without deleting anything, set the repository variable `CI_ARM_LEG`
+to `off`; clearing it, or any other value, runs the leg again. While it is off the arm64 job is
+skipped and reports no check, so branch protection must stop requiring it
+(`scripts/setup-branch-protection.bash --no-arm64`) and require it again when the leg is back on.
+In `qa-autofix.yml` the `gate-status` job treats the skipped leg as passing and posts no status
+for it. The repository variable `CI_RUNNER_LABEL`, when set, is the runner label of the x86_64
+leg (default `ubuntu-24.04`). The `actionsQa` lane stays clean, because the arm64 job is still
+there.
+
+A repository that has no arm64 runner at all, and so deletes the arm64 job, records a
+whole-repository exception for `actionsqaci.arm64Runner` in `.github/actions-qa-ci.yml`: the
+workflow's path with a hazard, a scope and a decision (`actions-qa rule-doc actionsqaci.arm64Runner` shows the shape). Until then the `actionsQa` lane reports the workflow.
 
 ## Inline-Barrier (autofix → read-only gate)
 

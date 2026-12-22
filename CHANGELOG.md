@@ -41,6 +41,8 @@ the release and its tag. The full rules are in
 
 - **A pull request is judged against the default branch's release range too.** The changelog lane now also checks everything since the newest release tag, so a watched change nobody recorded fails on the pull request that follows it, not only on the default branch. A clone with no release tag reports that range as not judged.
 
+- The shipped GitHub Actions templates run the arm64 leg as a job of its own (`qa-arm64` in php-qa-ci.yml, `gate-arm64` in qa-autofix.yml) with the same check names, so the repository variable `CI_ARM_LEG` set to `off` switches it off without deleting anything (unset, the default, runs it as before; stop requiring its check with `scripts/setup-branch-protection.bash --no-arm64` meanwhile), and `CI_RUNNER_LABEL` sets the x86_64 runner label (default `ubuntu-24.04`). `gate-status` treats a skipped arm64 gate as passing. Copy the new jobs when you update your copy of either template.
+
 ## 85.20.0 — 2026-12-08
 
 ### Changed — breaking
