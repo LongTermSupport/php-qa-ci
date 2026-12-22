@@ -279,6 +279,23 @@ final class PipelineTemplateRunsOncePerPushTest extends TestCase
                     self::assertStringNotContainsString($forbidden, $run, $where . ' calls ' . $forbidden . ' on a runner that allows none of it.');
                 }
 
+                // A coverage driver is optional: the pipeline runs without one, so no job may require it.
+                $required = [...explode(' ', $check->child('env', 'EXTRA_EXTENSIONS')->text()), ...explode(', ', $job->child('env', 'QA_PHP_EXTENSIONS')->text())];
+                foreach (['pcov', 'xdebug'] as $driver) {
+                    self::assertNotContains($driver, $required, $where . ' requires the coverage driver ' . $driver . ', which the self-hosted runner does not have.');
+                }
+
+                // The runner has several PHP versions and a job user cannot switch: the check selects
+                // php<major.minor> and puts a `php` link to it first on PATH for the later steps.
+                self::assertStringContainsString('command -v "php${PHP_VERSION}"', $run, $where);
+                self::assertStringContainsString('"${RUNNER_TEMP}/', $run, $where . ': the PATH directory must be under RUNNER_TEMP.');
+                self::assertStringNotContainsString('GITHUB_WORKSPACE', $run, $where);
+                self::assertStringContainsString('ln -sf "${php_binary}" "${shim}/php"', $run, $where);
+                self::assertStringContainsString('>> "${GITHUB_PATH}"', $run, $where);
+                self::assertStringContainsString('php${PHP_VERSION} is not installed', $run, $where . ': a missing php<version> must fail with a message.');
+                self::assertStringContainsString('composer --version failed', $run, $where . ': a composer that cannot report its version must fail with a message.');
+                self::assertStringNotContainsString('${{', $run, $where);
+
                 self::assertStringContainsString('extension_loaded', $run, $where);
                 self::assertStringContainsString('PHP_MAJOR_VERSION', $run, $where);
                 self::assertStringContainsString('Composer version 2.', $run, $where);

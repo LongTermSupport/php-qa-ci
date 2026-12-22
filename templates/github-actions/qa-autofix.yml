@@ -509,10 +509,17 @@ jobs:
         run: |
           set -euo pipefail
           problems=()
-          if ! command -v php > /dev/null; then
-            echo "::error::No php on this runner: it is pre-provisioned, and this job cannot install it."
+          # The runner has several PHP versions and a job user cannot switch: select
+          # php<major.minor> and put a `php` link to it first on PATH for the later steps.
+          if ! php_binary="$(command -v "php${PHP_VERSION}")"; then
+            echo "::error::php${PHP_VERSION} is not installed on this runner: it is pre-provisioned, and this job cannot install it."
             exit 1
           fi
+          shim="${RUNNER_TEMP}/php-${PHP_VERSION}-bin"
+          mkdir -p "${shim}"
+          ln -sf "${php_binary}" "${shim}/php"
+          echo "${shim}" >> "${GITHUB_PATH}"
+          export PATH="${shim}:${PATH}"
           installed="$(php -r 'echo PHP_MAJOR_VERSION, ".", PHP_MINOR_VERSION;')"
           if [ "${installed}" != "${PHP_VERSION}" ]; then
             problems+=("php ${installed} is installed, the project needs php ${PHP_VERSION}")
@@ -524,8 +531,9 @@ jobs:
           done
           if ! command -v composer > /dev/null; then
             problems+=("composer is not installed")
+          elif ! composer_version="$(composer --version --no-ansi)"; then
+            problems+=("composer --version failed")
           else
-            composer_version="$(composer --version --no-ansi)"
             case "${composer_version}" in
               "Composer version 2."*) ;;
               *) problems+=("composer is not version 2: ${composer_version}") ;;
@@ -760,10 +768,17 @@ jobs:
         run: |
           set -euo pipefail
           problems=()
-          if ! command -v php > /dev/null; then
-            echo "::error::No php on this runner: it is pre-provisioned, and this job cannot install it."
+          # The runner has several PHP versions and a job user cannot switch: select
+          # php<major.minor> and put a `php` link to it first on PATH for the later steps.
+          if ! php_binary="$(command -v "php${PHP_VERSION}")"; then
+            echo "::error::php${PHP_VERSION} is not installed on this runner: it is pre-provisioned, and this job cannot install it."
             exit 1
           fi
+          shim="${RUNNER_TEMP}/php-${PHP_VERSION}-bin"
+          mkdir -p "${shim}"
+          ln -sf "${php_binary}" "${shim}/php"
+          echo "${shim}" >> "${GITHUB_PATH}"
+          export PATH="${shim}:${PATH}"
           installed="$(php -r 'echo PHP_MAJOR_VERSION, ".", PHP_MINOR_VERSION;')"
           if [ "${installed}" != "${PHP_VERSION}" ]; then
             problems+=("php ${installed} is installed, the project needs php ${PHP_VERSION}")
@@ -775,8 +790,9 @@ jobs:
           done
           if ! command -v composer > /dev/null; then
             problems+=("composer is not installed")
+          elif ! composer_version="$(composer --version --no-ansi)"; then
+            problems+=("composer --version failed")
           else
-            composer_version="$(composer --version --no-ansi)"
             case "${composer_version}" in
               "Composer version 2."*) ;;
               *) problems+=("composer is not version 2: ${composer_version}") ;;

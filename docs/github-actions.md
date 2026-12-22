@@ -174,9 +174,14 @@ label can choose, therefore run `shivammathur/setup-php` only when `runner.envir
 `github-hosted`; on any other runner the step "Check the pre-provisioned PHP" installs nothing
 and fails with a message unless the installed `php` is the major.minor the detect step chose,
 every extension in the job's `QA_PHP_EXTENSIONS` (plus `filter`, `hash`, `openssl`, `pcntl`,
-`posix`, `tokenizer`, and `pcov` for `qa`) is loaded, and `composer` is version 2. The two steps
-read the same version and extension list, so they cannot drift. The check does not set
-`memory_limit`; the provisioned `php.ini` must. The `autofix` job and the `qa-arm64` and
+`posix`, `tokenizer`) is loaded, and `composer` is version 2. A coverage driver (`pcov` or
+`xdebug`) is not required: without one the run goes on without coverage, and `qa` prints a
+notice. The runner needs one PHP binary per supported minor version on `PATH`, named
+`php8.4` and `php8.5` as the ondrej packages provide: the check selects `php<major.minor>` of
+the detected version and puts a `php` link to it first on `PATH`, in a directory under
+`RUNNER_TEMP`, so `composer` and `qa` use it. The two steps read the same version and
+extension list, so they cannot drift. The check does not set `memory_limit`; the provisioned
+`php.ini` must. The `autofix` job and the `qa-arm64` and
 `gate-arm64` jobs run on fixed hosted labels and keep `setup-php` as it was; the arm jobs carry
 the same pair of steps, which never takes the self-hosted branch.
 
