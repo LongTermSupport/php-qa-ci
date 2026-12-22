@@ -517,10 +517,13 @@ jobs:
           fi
           shim="${RUNNER_TEMP}/php-${PHP_VERSION}-bin"
           mkdir -p "${shim}"
-          ln -sf "${php_binary}" "${shim}/php"
+          ln -sfn "${php_binary}" "${shim}/php"
           echo "${shim}" >> "${GITHUB_PATH}"
           export PATH="${shim}:${PATH}"
-          installed="$(php -r 'echo PHP_MAJOR_VERSION, ".", PHP_MINOR_VERSION;')"
+          if ! installed="$(php -d display_errors=stderr -r 'echo PHP_MAJOR_VERSION, ".", PHP_MINOR_VERSION;')"; then
+            echo "::error::php crashed when asked for its version: ${php_binary}"
+            exit 1
+          fi
           if [ "${installed}" != "${PHP_VERSION}" ]; then
             problems+=("php ${installed} is installed, the project needs php ${PHP_VERSION}")
           fi
@@ -776,10 +779,13 @@ jobs:
           fi
           shim="${RUNNER_TEMP}/php-${PHP_VERSION}-bin"
           mkdir -p "${shim}"
-          ln -sf "${php_binary}" "${shim}/php"
+          ln -sfn "${php_binary}" "${shim}/php"
           echo "${shim}" >> "${GITHUB_PATH}"
           export PATH="${shim}:${PATH}"
-          installed="$(php -r 'echo PHP_MAJOR_VERSION, ".", PHP_MINOR_VERSION;')"
+          if ! installed="$(php -d display_errors=stderr -r 'echo PHP_MAJOR_VERSION, ".", PHP_MINOR_VERSION;')"; then
+            echo "::error::php crashed when asked for its version: ${php_binary}"
+            exit 1
+          fi
           if [ "${installed}" != "${PHP_VERSION}" ]; then
             problems+=("php ${installed} is installed, the project needs php ${PHP_VERSION}")
           fi

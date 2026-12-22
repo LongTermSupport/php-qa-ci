@@ -290,7 +290,12 @@ final class PipelineTemplateRunsOncePerPushTest extends TestCase
                 self::assertStringContainsString('command -v "php${PHP_VERSION}"', $run, $where);
                 self::assertStringContainsString('"${RUNNER_TEMP}/', $run, $where . ': the PATH directory must be under RUNNER_TEMP.');
                 self::assertStringNotContainsString('GITHUB_WORKSPACE', $run, $where);
-                self::assertStringContainsString('ln -sf "${php_binary}" "${shim}/php"', $run, $where);
+                self::assertStringContainsString('ln -sfn "${php_binary}" "${shim}/php"', $run, $where);
+                // php whose output a command substitution captures sends its warnings to stderr, and a
+                // crash of it ends in a message, not a silent exit.
+                self::assertStringContainsString('if ! installed="$(php -d display_errors=stderr -r ', $run, $where);
+                self::assertStringNotContainsString('="$(php -r', $run, $where);
+                self::assertStringContainsString('::error::php crashed', $run, $where);
                 self::assertStringContainsString('>> "${GITHUB_PATH}"', $run, $where);
                 self::assertStringContainsString('php${PHP_VERSION} is not installed', $run, $where . ': a missing php<version> must fail with a message.');
                 self::assertStringContainsString('composer --version failed', $run, $where . ': a composer that cannot report its version must fail with a message.');
