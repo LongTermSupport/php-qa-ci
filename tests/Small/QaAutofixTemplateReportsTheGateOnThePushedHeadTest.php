@@ -155,8 +155,6 @@ final class QaAutofixTemplateReportsTheGateOnThePushedHeadTest extends TestCase
     {
         $expected = <<<'SCRIPT'
             set -euo pipefail
-            # A skipped arm64 leg (CI_ARM_LEG is 'off') passes and gets no status:
-            # its check is not required while it is off.
             case "${ARM64_RESULT}" in
               success | skipped) ARM64_PASSED=true ;;
               *) ARM64_PASSED=false ;;
@@ -165,15 +163,19 @@ final class QaAutofixTemplateReportsTheGateOnThePushedHeadTest extends TestCase
             if [ "${GATE_RESULT}" = "success" ] && [ "${ARM64_PASSED}" = "true" ]; then
               STATE=success
             fi
-            NAMES=("${CONTEXT}")
-            if [ "${ARM64_RESULT}" != "skipped" ]; then
-              NAMES+=("${ARM64_CONTEXT}")
-            fi
-            for NAME in "${NAMES[@]}"; do
+            for NAME in "${CONTEXT}" "${ARM64_CONTEXT}"; do
+              CONTEXT_STATE="${STATE}"
+              DESCRIPTION="Read-only qa on the auto-fixed commit, every leg: ${GATE_RESULT} (arm64: ${ARM64_RESULT})"
+              # A skipped arm64 leg (CI_ARM_LEG is 'off') passes under its own name, so a
+              # protection that requires the arm64 check is not left waiting for it.
+              if [ "${NAME}" = "${ARM64_CONTEXT}" ] && [ "${ARM64_RESULT}" = "skipped" ]; then
+                CONTEXT_STATE=success
+                DESCRIPTION="arm64 leg off (CI_ARM_LEG)"
+              fi
               gh api --method POST "repos/${REPOSITORY}/statuses/${SHA}" \
-                -f state="${STATE}" \
+                -f state="${CONTEXT_STATE}" \
                 -f context="${NAME}" \
-                -f description="Read-only qa on the auto-fixed commit, every leg: ${GATE_RESULT} (arm64: ${ARM64_RESULT})" \
+                -f description="${DESCRIPTION}" \
                 -f target_url="${RUN_URL}"
             done
             SCRIPT;
@@ -193,7 +195,8 @@ final class QaAutofixTemplateReportsTheGateOnThePushedHeadTest extends TestCase
         self::assertStringContainsString('gh api --method POST "repos/${REPOSITORY}/statuses/${SHA}"', $run);
         self::assertSame('${{ needs.gate-arm64.result }}', $step->child(self::ENV, 'ARM64_RESULT')->string());
         self::assertMatchesRegularExpression('/success \| skipped\) ARM64_PASSED=true ;;\n\s*\*\) ARM64_PASSED=false ;;\n\s*esac\nSTATE=failure\nif \[ "\$\{GATE_RESULT\}" = "success" \] && \[ "\$\{ARM64_PASSED\}" = "true" \]; then\n\s*STATE=success\nfi/', $run, 'only a gate whose result is success, with an arm64 leg that succeeded or was skipped, may post success');
-        self::assertStringContainsString('state="${STATE}"', $run);
+        self::assertStringContainsString('state="${CONTEXT_STATE}"', $run);
+        self::assertStringContainsString('DESCRIPTION="arm64 leg off (CI_ARM_LEG)"', $run, 'a skipped arm64 leg posts a success status under its own name');
         self::assertStringContainsString('context="${NAME}"', $run);
     }
 

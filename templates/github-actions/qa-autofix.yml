@@ -59,13 +59,17 @@
 # that breaks on arm64 fails here. For an auto-fixed commit, gate-status posts both
 # checks' names with the gate's result, which fails when either leg fails. Each leg is
 # its own job (gate and gate-arm64). To switch the arm64 leg off without deleting it,
-# set the repository variable CI_ARM_LEG to 'off' (clear it to switch it on again) and
-# stop requiring its check meanwhile (scripts/setup-branch-protection.bash
-# --no-arm64); gate-status then treats the skipped leg as passing. The variable
-# CI_RUNNER_LABEL, when set, is the runner label of the x86_64 leg. To remove arm64
-# for good, delete the gate-arm64 job; the actionsQa lane then reports the workflow
-# (actionsqaci.arm64Runner) until .github/actions-qa-ci.yml records why, as an
-# exception for this workflow's path (`actions-qa rule-doc actionsqaci.arm64Runner`).
+# set the repository variable CI_ARM_LEG to 'off' ('OFF' also skips; clear it to switch
+# the leg on again). A job skipped by its own `if` is reported as a success under its
+# name, so branch protection keeps its arm64 requirement and stays satisfied, and
+# gate-status posts the arm64 context as a success for an auto-fixed commit. The variable
+# CI_RUNNER_LABEL, when set, is the runner label of the x86_64 leg; a pull request from
+# a fork never reads it (it gets ubuntu-24.04), and a public repository must keep hosted
+# runners. To remove arm64 for good, delete the gate-arm64 job, require only the other
+# check (scripts/setup-branch-protection.bash --no-arm64), and note that the actionsQa
+# lane then reports the workflow (actionsqaci.arm64Runner) until
+# .github/actions-qa-ci.yml records why, as an exception for this workflow's path
+# (`actions-qa rule-doc actionsqaci.arm64Runner`).
 #
 # DEFAULT BRANCH IS DYNAMIC (no hardcoded name)
 # ---------------------------------------------
@@ -414,7 +418,7 @@ jobs:
   # It runs wherever the scope gate ran: a push to a non-default branch skipped
   # the scope gate, so the gate is skipped too — no double-run, no hardcoded
   # branch name. On a `docs` change each leg runs and skips its steps after
-  # recording the commit, so both checks pass (a skipped job reports no check),
+  # recording the commit, so both checks pass,
   # unless autofix pushed fixes: that tip is checked in full. On the default-branch push autofix is
   # skipped (result 'skipped', not 'failure'), so the gate runs on the pushed
   # commit. It runs twice, on x86_64 and on arm64 (ubuntu-24.04-arm), each leg
@@ -431,7 +435,10 @@ jobs:
     if: >-
       ${{ !cancelled() && needs.base-gate.result != 'failure' && needs.autofix.result != 'failure'
           && needs.scope.result != 'skipped' }}
-    runs-on: ${{ vars.CI_RUNNER_LABEL || 'ubuntu-24.04' }}
+    # CI_RUNNER_LABEL is read only for a run whose code the repository owns: a
+    # pull request from a fork gets the hosted runner, so a self-hosted label
+    # never runs a fork's code. A public repository keeps hosted runners.
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER_LABEL || 'ubuntu-24.04' }}
     outputs:
       sha: ${{ steps.tip.outputs.sha }}
     steps:
@@ -442,6 +449,8 @@ jobs:
         with:
           ref: ${{ github.head_ref || github.ref }}
           fetch-depth: 0
+          # The gate pushes nothing (autofix does), so it keeps no token in .git/config.
+          persist-credentials: false
 
       - name: Record the commit this gate checked
         # Directly after the checkout and before anything from the project runs, so the
@@ -612,8 +621,11 @@ jobs:
 
   gate-arm64:
     # The arm64 leg (see ARM64 in the header): the same steps as the job gate.
-    # Setting the repository variable CI_ARM_LEG to 'off' skips this job, and with
-    # it the check "QA gate (read-only qa) on arm64"; unset, it runs.
+    # Setting the repository variable CI_ARM_LEG to 'off' (compared without regard
+    # to case) skips this job; unset, it runs. GitHub reports a job skipped by its
+    # own `if` as a success under its name, so a required "QA gate (read-only qa)
+    # on arm64" check stays satisfied while the leg is off, and gate-status posts
+    # that context as a success for an auto-fixed commit.
     name: QA gate (read-only qa) on arm64
     needs: [base-gate, autofix, scope]
     if: >-
@@ -628,6 +640,8 @@ jobs:
         with:
           ref: ${{ github.head_ref || github.ref }}
           fetch-depth: 0
+          # The gate pushes nothing (autofix does), so it keeps no token in .git/config.
+          persist-credentials: false
 
       - name: Record the commit this gate checked
         # Directly after the checkout and before anything from the project runs, so the
@@ -832,8 +846,6 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
-          # A skipped arm64 leg (CI_ARM_LEG is 'off') passes and gets no status:
-          # its check is not required while it is off.
           case "${ARM64_RESULT}" in
             success | skipped) ARM64_PASSED=true ;;
             *) ARM64_PASSED=false ;;
@@ -842,14 +854,18 @@ jobs:
           if [ "${GATE_RESULT}" = "success" ] && [ "${ARM64_PASSED}" = "true" ]; then
             STATE=success
           fi
-          NAMES=("${CONTEXT}")
-          if [ "${ARM64_RESULT}" != "skipped" ]; then
-            NAMES+=("${ARM64_CONTEXT}")
-          fi
-          for NAME in "${NAMES[@]}"; do
+          for NAME in "${CONTEXT}" "${ARM64_CONTEXT}"; do
+            CONTEXT_STATE="${STATE}"
+            DESCRIPTION="Read-only qa on the auto-fixed commit, every leg: ${GATE_RESULT} (arm64: ${ARM64_RESULT})"
+            # A skipped arm64 leg (CI_ARM_LEG is 'off') passes under its own name, so a
+            # protection that requires the arm64 check is not left waiting for it.
+            if [ "${NAME}" = "${ARM64_CONTEXT}" ] && [ "${ARM64_RESULT}" = "skipped" ]; then
+              CONTEXT_STATE=success
+              DESCRIPTION="arm64 leg off (CI_ARM_LEG)"
+            fi
             gh api --method POST "repos/${REPOSITORY}/statuses/${SHA}" \
-              -f state="${STATE}" \
+              -f state="${CONTEXT_STATE}" \
               -f context="${NAME}" \
-              -f description="Read-only qa on the auto-fixed commit, every leg: ${GATE_RESULT} (arm64: ${ARM64_RESULT})" \
+              -f description="${DESCRIPTION}" \
               -f target_url="${RUN_URL}"
           done

@@ -151,15 +151,21 @@ arm64 users (Apple silicon, Graviton and Ampere servers, a Raspberry Pi) unteste
 `actionsQa` lane reports such a workflow (`actionsqaci.arm64Runner`).
 
 To switch the arm64 leg off without deleting anything, set the repository variable `CI_ARM_LEG`
-to `off`; clearing it, or any other value, runs the leg again. While it is off the arm64 job is
-skipped and reports no check, so branch protection must stop requiring it
-(`scripts/setup-branch-protection.bash --no-arm64`) and require it again when the leg is back on.
-In `qa-autofix.yml` the `gate-status` job treats the skipped leg as passing and posts no status
-for it. The repository variable `CI_RUNNER_LABEL`, when set, is the runner label of the x86_64
-leg (default `ubuntu-24.04`). The `actionsQa` lane stays clean, because the arm64 job is still
-there.
+to `off` (the comparison ignores case, so `OFF` also switches it off); clearing it, or any value
+that is not `off`, runs the leg again. A job skipped by its own `if` is reported as a success
+under its name, so branch protection keeps requiring `QA Pipeline on arm64` (or
+`QA gate (read-only qa) on arm64`) and stays satisfied while the leg is off. In `qa-autofix.yml`
+the `gate-status` job treats the skipped leg as passing and posts a success status for the arm64
+context (`arm64 leg off (CI_ARM_LEG)`), so an auto-fixed head is not left without it. The
+`actionsQa` lane stays clean, because the arm64 job is still there.
 
-A repository that has no arm64 runner at all, and so deletes the arm64 job, records a
+The repository variable `CI_RUNNER_LABEL`, when set, is the runner label of the x86_64 leg
+(default `ubuntu-24.04`). It is read only for a run that is not a pull request from a fork: a
+fork's pull request gets `ubuntu-24.04`, so a self-hosted label never runs a fork's code. A
+public repository must keep hosted runners.
+
+A repository that has no arm64 runner at all, and so deletes the arm64 job, stops requiring its
+check (`scripts/setup-branch-protection.bash --no-arm64`) and records a
 whole-repository exception for `actionsqaci.arm64Runner` in `.github/actions-qa-ci.yml`: the
 workflow's path with a hazard, a scope and a decision (`actions-qa rule-doc actionsqaci.arm64Runner` shows the shape). Until then the `actionsQa` lane reports the workflow.
 

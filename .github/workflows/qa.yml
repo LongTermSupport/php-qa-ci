@@ -43,12 +43,15 @@
 # "QA Pipeline on arm64"), so code that breaks on arm64 fails here rather than on
 # an Apple silicon laptop, a Graviton server or a Raspberry Pi. To switch the
 # arm64 leg off without deleting it, set the repository variable CI_ARM_LEG to
-# 'off' (clear it to switch it on again) and stop requiring its check meanwhile
-# (scripts/setup-branch-protection.bash --no-arm64 requires only the other). The
-# variable CI_RUNNER_LABEL, when set, is the runner label of the x86_64 leg.
-# To remove arm64 for good, delete the qa-arm64 job; the actionsQa lane then
-# reports the workflow (actionsqaci.arm64Runner) until .github/actions-qa-ci.yml
-# records why, as an exception for this workflow's path:
+# 'off' ('OFF' also skips; clear it to switch the leg on again). A job skipped by
+# its own `if` is reported as a success under its name, so branch protection keeps
+# its "QA Pipeline on arm64" requirement and stays satisfied. The variable
+# CI_RUNNER_LABEL, when set, is the runner label of the x86_64 leg; a pull request
+# from a fork never reads it (it gets ubuntu-24.04), and a public repository must
+# keep hosted runners. To remove arm64 for good, delete the qa-arm64 job, require
+# only the other check (scripts/setup-branch-protection.bash --no-arm64), and note
+# that the actionsQa lane then reports the workflow (actionsqaci.arm64Runner) until
+# .github/actions-qa-ci.yml records why, as an exception for this workflow's path:
 # `actions-qa rule-doc actionsqaci.arm64Runner` shows how.
 #
 # SCOPE:
@@ -236,11 +239,12 @@ jobs:
     # the same steps: change both together.
     name: QA Pipeline
     needs: scope
-    # Never skipped as a whole: a skipped job reports no check, and branch
-    # protection would wait for it for ever. On a `docs` change the job runs and
-    # skips its steps, so its check passes.
+    # On a `docs` change the job runs and skips its steps, so its check passes.
     if: ${{ !cancelled() }}
-    runs-on: ${{ vars.CI_RUNNER_LABEL || 'ubuntu-24.04' }}
+    # CI_RUNNER_LABEL is read only for a run whose code the repository owns: a
+    # pull request from a fork gets the hosted runner, so a self-hosted label
+    # never runs a fork's code. A public repository keeps hosted runners.
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER_LABEL || 'ubuntu-24.04' }}
     # A lane that hangs would otherwise hold the required check open for hours.
     timeout-minutes: 45
 
@@ -397,13 +401,13 @@ jobs:
 
   qa-arm64:
     # The arm64 leg (see "ARM64" above): the same steps as the job qa. Setting the
-    # repository variable CI_ARM_LEG to 'off' skips this job, and with it the check
-    # "QA Pipeline on arm64"; unset, it runs.
+    # repository variable CI_ARM_LEG to 'off' (compared without regard to case)
+    # skips this job; unset, it runs. GitHub reports a job skipped by its own `if`
+    # as a success under its name, so a required "QA Pipeline on arm64" check stays
+    # satisfied while the leg is off.
     name: QA Pipeline on arm64
     needs: scope
-    # Never skipped as a whole: a skipped job reports no check, and branch
-    # protection would wait for it for ever. On a `docs` change the job runs and
-    # skips its steps, so its check passes.
+    # On a `docs` change the job runs and skips its steps, so its check passes.
     if: ${{ !cancelled() && vars.CI_ARM_LEG != 'off' }}
     runs-on: ubuntu-24.04-arm
     # A lane that hangs would otherwise hold the required check open for hours.

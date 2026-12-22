@@ -11,6 +11,7 @@ use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Small;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Yaml\Yaml;
 
 /**
  * Defence for the class "a pull request push that starts the pipeline more than once, or starts it
@@ -35,6 +36,9 @@ final class PipelineTemplateRunsOncePerPushTest extends TestCase
     private const string TEMPLATE = __DIR__ . '/../../templates/github-actions/php-qa-ci.yml';
 
     private const string REPOSITORY = __DIR__ . '/../..';
+
+    // The x86_64 runner: the repository variable's label, for a run that is not a fork pull request only.
+    private const string X86_RUNNER = "\${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER_LABEL || 'ubuntu-24.04' }}";
 
     private const string QA_JOB_NAME = 'QA Pipeline';
 
@@ -119,7 +123,7 @@ final class PipelineTemplateRunsOncePerPushTest extends TestCase
         // Each leg's check name is a constant of its job: one that followed the PHP
         // version would leave branch protection waiting for a check that never arrives.
         self::assertSame(self::QA_JOB_NAME, $qa->child(self::NAME)->string());
-        self::assertSame('${{ vars.CI_RUNNER_LABEL || \'ubuntu-24.04\' }}', $qa->child('runs-on')->string(), 'The x86_64 runner is ubuntu-24.04 unless CI_RUNNER_LABEL names another.');
+        self::assertSame(self::X86_RUNNER, $qa->child('runs-on')->string(), 'The x86_64 runner is ubuntu-24.04 unless CI_RUNNER_LABEL names another.');
         self::assertFalse($qa->has('strategy'));
         self::assertSame('${{ !cancelled() }}', $qa->child('if')->string(), 'The x86_64 leg always reports.');
 
@@ -143,7 +147,6 @@ final class PipelineTemplateRunsOncePerPushTest extends TestCase
     public function theArm64LegIsItsOwnJobSwitchedOffByTheVariableAndByNothingElse(): void
     {
         $jobs = $this->template()->child(self::JOBS);
-        $qa   = $jobs->child(self::QA_JOB);
         $arm  = $jobs->child('qa-arm64');
 
         self::assertSame(self::QA_JOB_NAME . ' on arm64', $arm->child(self::NAME)->string());
@@ -151,18 +154,57 @@ final class PipelineTemplateRunsOncePerPushTest extends TestCase
         self::assertSame('${{ !cancelled() && vars.CI_ARM_LEG != \'off\' }}', $arm->child('if')->string());
         self::assertSame(self::SCOPE_JOB, $arm->child('needs')->string());
 
-        $stepNames = static fn (WorkflowNode $job): array => array_map(static fn (WorkflowNode $step): string => $step->child(self::NAME)->text(), $job->child(self::STEPS)->items());
-        self::assertSame($stepNames($qa), $stepNames($arm), 'Both legs run the same steps.');
-
         $autofix = WorkflowNode::ofFile(self::REPOSITORY . '/templates/github-actions/qa-autofix.yml')->child(self::JOBS);
         self::assertSame('QA gate (read-only qa)', $autofix->child('gate')->child(self::NAME)->string());
         self::assertSame('QA gate (read-only qa) on arm64', $autofix->child('gate-arm64')->child(self::NAME)->string());
         self::assertSame('ubuntu-24.04-arm', $autofix->child('gate-arm64')->child('runs-on')->string());
-        self::assertSame('${{ vars.CI_RUNNER_LABEL || \'ubuntu-24.04\' }}', $autofix->child('gate')->child('runs-on')->string());
+        self::assertSame(self::X86_RUNNER, $autofix->child('gate')->child('runs-on')->string());
         self::assertStringContainsString("vars.CI_ARM_LEG != 'off'", $autofix->child('gate-arm64')->child('if')->text());
         self::assertStringNotContainsString('CI_ARM_LEG', $autofix->child('gate')->child('if')->text());
-        self::assertSame($stepNames($autofix->child('gate')), $stepNames($autofix->child('gate-arm64')), 'Both gate legs run the same steps.');
         self::assertSame(['gate', 'gate-arm64'], $autofix->child('gate-status')->child('needs')->strings(), 'gate-status reads both legs.');
+    }
+
+    /** The two legs of each template cannot drift apart: every step, whole, is the same but for the architecture named in an artifact. */
+    #[Test]
+    public function bothLegsOfATemplateRunTheSameStepsWhole(): void
+    {
+        $pipeline = $this->steps(self::TEMPLATE, 'qa');
+        $arm      = $this->steps(self::TEMPLATE, 'qa-arm64');
+        self::assertNotSame([], $pipeline);
+        self::assertSame($pipeline, str_replace('arm64', 'amd64', $arm), 'qa and qa-arm64 differ in a step.');
+
+        $gate = $this->steps(self::REPOSITORY . '/templates/github-actions/qa-autofix.yml', 'gate');
+        self::assertNotSame([], $gate);
+        self::assertSame($gate, $this->steps(self::REPOSITORY . '/templates/github-actions/qa-autofix.yml', 'gate-arm64'), 'gate and gate-arm64 differ in a step.');
+    }
+
+    /**
+     * A repository variable names the x86_64 runner, so a pull request from a fork must never
+     * reach it: on a self-hosted label it would run the fork's code on the owner's machine.
+     */
+    #[Test]
+    public function theRunnerLabelVariableIsReadOnlyForARunThatIsNotAForkPullRequest(): void
+    {
+        $files = [
+            self::TEMPLATE                                                      => 'qa',
+            self::REPOSITORY . '/templates/github-actions/qa-autofix.yml'       => 'gate',
+            self::REPOSITORY . '/.github/workflows/qa.yml'                      => 'qa',
+        ];
+        foreach ($files as $file => $job) {
+            self::assertSame(self::X86_RUNNER, WorkflowNode::ofFile($file)->child(self::JOBS, $job, 'runs-on')->string(), basename($file) . ' reads CI_RUNNER_LABEL for a fork pull request.');
+        }
+    }
+
+    /** The gate pushes nothing (autofix does), so its checkouts do not keep the token in .git/config, where a self-hosted runner would leave it. */
+    #[Test]
+    public function theGateCheckoutsKeepNoCredentials(): void
+    {
+        $file = self::REPOSITORY . '/templates/github-actions/qa-autofix.yml';
+        foreach (['gate', 'gate-arm64'] as $job) {
+            $checkout = WorkflowNode::ofFile($file)->child(self::JOBS, $job, self::STEPS, 0);
+            self::assertStringStartsWith('actions/checkout@', $checkout->child('uses')->text());
+            self::assertFalse($checkout->child('with', 'persist-credentials')->boolean(), $job . ' keeps the token after checkout.');
+        }
     }
 
     /** A hung lane (an Infection run was seen to sit for 20 minutes without output) must not hold the check open for hours. */
@@ -347,6 +389,19 @@ final class PipelineTemplateRunsOncePerPushTest extends TestCase
         self::assertNotNull($majorMinor);
 
         return 'php' . $majorMinor;
+    }
+
+    /** The whole steps of a job, as JSON, so that two jobs compare by every key of every step. */
+    private function steps(string $file, string $job): string
+    {
+        $workflow = Yaml::parseFile($file);
+        self::assertIsArray($workflow);
+        $jobs = $workflow[self::JOBS] ?? null;
+        self::assertIsArray($jobs);
+        $definition = $jobs[$job] ?? null;
+        self::assertIsArray($definition);
+
+        return \Safe\json_encode($definition[self::STEPS] ?? []);
     }
 
     private function template(): WorkflowNode
