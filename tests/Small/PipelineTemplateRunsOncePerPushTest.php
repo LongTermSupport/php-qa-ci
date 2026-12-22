@@ -37,8 +37,8 @@ final class PipelineTemplateRunsOncePerPushTest extends TestCase
 
     private const string REPOSITORY = __DIR__ . '/../..';
 
-    // The x86_64 runner: the repository variable's label, for a run that is not a fork pull request only.
-    private const string X86_RUNNER = "\${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER_LABEL || 'ubuntu-24.04' }}";
+    // The x86_64 runner: the repository variable's label, for a private repository's run that is not a fork pull request only.
+    private const string X86_RUNNER = "\${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && github.event.repository.private && vars.CI_RUNNER_LABEL || 'ubuntu-24.04' }}";
 
     private const string QA_JOB_NAME = 'QA Pipeline';
 
@@ -159,7 +159,12 @@ final class PipelineTemplateRunsOncePerPushTest extends TestCase
         self::assertSame('QA gate (read-only qa) on arm64', $autofix->child('gate-arm64')->child(self::NAME)->string());
         self::assertSame('ubuntu-24.04-arm', $autofix->child('gate-arm64')->child('runs-on')->string());
         self::assertSame(self::X86_RUNNER, $autofix->child('gate')->child('runs-on')->string());
-        self::assertStringContainsString("vars.CI_ARM_LEG != 'off'", $autofix->child('gate-arm64')->child('if')->text());
+        $normalise = static fn (string $condition): string => trim(\Safe\preg_replace('/\s+/', ' ', $condition));
+        self::assertSame(
+            str_replace(' }}', " && vars.CI_ARM_LEG != 'off' }}", $normalise($autofix->child('gate')->child('if')->text())),
+            $normalise($autofix->child('gate-arm64')->child('if')->text()),
+            "gate-arm64 runs under gate's condition and the CI_ARM_LEG clause, and under nothing else.",
+        );
         self::assertStringNotContainsString('CI_ARM_LEG', $autofix->child('gate')->child('if')->text());
         self::assertSame(['gate', 'gate-arm64'], $autofix->child('gate-status')->child('needs')->strings(), 'gate-status reads both legs.');
     }
@@ -193,6 +198,33 @@ final class PipelineTemplateRunsOncePerPushTest extends TestCase
         foreach ($files as $file => $job) {
             self::assertSame(self::X86_RUNNER, WorkflowNode::ofFile($file)->child(self::JOBS, $job, 'runs-on')->string(), basename($file) . ' reads CI_RUNNER_LABEL for a fork pull request.');
         }
+    }
+
+    /**
+     * The step that unpacks the deploy keys writes private keys into ~/.ssh, and a runner that is
+     * not thrown away after one job would hand them to the next job of any repository. Every job
+     * that runs it ends with a step that removes them, whatever the job's outcome.
+     */
+    #[Test]
+    public function everyJobThatWritesDeployKeysEndsWithAnAlwaysStepThatRemovesThem(): void
+    {
+        $file = self::REPOSITORY . '/templates/github-actions/qa-autofix.yml';
+        foreach (['autofix', 'gate', 'gate-arm64'] as $job) {
+            $steps = WorkflowNode::ofFile($file)->child(self::JOBS, $job, self::STEPS)->items();
+            $names = array_map(static fn (WorkflowNode $step): string => $step->child(self::NAME)->text(), $steps);
+            self::assertCount(1, array_filter($names, static fn (string $name): bool => str_starts_with($name, 'Install SSH deploy keys')), $job . ' unpacks the deploy keys once.');
+
+            $last = $steps[array_key_last($steps)];
+            self::assertStringStartsWith('Remove the deploy keys', $last->child(self::NAME)->text(), $job . ' does not end with the clean-up step.');
+            self::assertSame('${{ always() }}', $last->child('if')->string(), $job . ' removes the keys only when it succeeds.');
+            self::assertStringContainsString('rm -f "${HOME}"/.ssh/github_deploy_*', $last->child('run')->text());
+            self::assertStringContainsString('.ssh/config', $last->child('run')->text(), 'The step does not strip the config entries.');
+            self::assertStringContainsString('^github_deploy_', $last->child('run')->text(), 'The step does not strip the config entries of the deploy hosts.');
+        }
+
+        $docs = \Safe\file_get_contents(self::REPOSITORY . '/docs/github-actions.md');
+        self::assertStringContainsString('ephemeral', $docs, 'The docs must say the CI_RUNNER_LABEL runner is ephemeral.');
+        self::assertStringContainsString('coverage-report', $docs);
     }
 
     /** The gate pushes nothing (autofix does), so its checkouts do not keep the token in .git/config, where a self-hosted runner would leave it. */

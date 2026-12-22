@@ -160,9 +160,16 @@ context (`arm64 leg off (CI_ARM_LEG)`), so an auto-fixed head is not left withou
 `actionsQa` lane stays clean, because the arm64 job is still there.
 
 The repository variable `CI_RUNNER_LABEL`, when set, is the runner label of the x86_64 leg
-(default `ubuntu-24.04`). It is read only for a run that is not a pull request from a fork: a
-fork's pull request gets `ubuntu-24.04`, so a self-hosted label never runs a fork's code. A
-public repository must keep hosted runners.
+(default `ubuntu-24.04`). It is read only for a private repository, and for a run that is not a
+pull request from a fork: a fork's pull request, a public repository and an event with no
+repository field all get `ubuntu-24.04`, so an organisation-wide variable never moves a public
+repository onto a self-hosted label and a self-hosted label never runs a fork's code. The runner
+the label names must be ephemeral (one job per runner, fresh each time): the deploy-key step
+writes private keys into `~/.ssh`, and each job that does so ends with an `always()` step that
+removes them, which is the only protection a reused runner has.
+
+In the pipeline template `coverage-report` needs only `qa`, so a failure of the `qa-arm64` job
+no longer skips the coverage comment.
 
 A repository that has no arm64 runner at all, and so deletes the arm64 job, stops requiring its
 check (`scripts/setup-branch-protection.bash --no-arm64`) and records a

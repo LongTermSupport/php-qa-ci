@@ -1,15 +1,15 @@
 # ============================================================================
 # PHP QA CI — Inline-Barrier Workflow Template (autofix → read-only gate)
 # ============================================================================
-# Five jobs, daisy-chained with `needs:`:
+# Six jobs, daisy-chained with `needs:`:
 #
-#   base-gate (PR only) ──► autofix (PR only, WRITES + commits back) ──► gate (READ-ONLY qa,
-#   scope (the scope gate) ─────────────────────────────────────────────►  x86_64 + arm64)
+#   base-gate (PR only) ──► autofix (PR only, WRITES + commits back) ──┬─► gate (READ-ONLY qa, x86_64)
+#   scope (the scope gate) ────────────────────────────────────────────┴─► gate-arm64 (the same, arm64)
 #                                                                            │
-#                                                  gate-status (PR only, posts a commit status) ◄─┘
+#                                    gate-status (PR only, posts a commit status) ◄─┘ (needs both gates)
 #
 # 0. base-gate fails a pull request whose head is behind its base branch, before
-#    anything is installed; autofix and gate then do not run. scope decides
+#    anything is installed; autofix, gate and gate-arm64 then do not run. scope decides
 #    what the change needs (actions-qa scope): `docs` makes the gate skip its
 #    checks (unless autofix pushed fixes, whose tip it checks), `full` adds the dependency freshness check, `changed` runs it as usual.
 #
@@ -413,6 +413,18 @@ jobs:
           echo "pushed=true" >> "$GITHUB_OUTPUT"
           echo "Auto-fix: pushed; the gate job checks out this fixed tip in the same run."
 
+      - name: Remove the deploy keys this job wrote (no-op if none)
+        # Last, and whatever the outcome: the keys unpacked above must not outlive the
+        # job on a runner that is reused. That step starts no ssh-agent.
+        if: ${{ always() }}
+        run: |
+          set -euo pipefail
+          rm -f "${HOME}"/.ssh/github_deploy_*
+          if [ -f "${HOME}/.ssh/config" ]; then
+            awk '/^Host / { skip = ($2 ~ /^github_deploy_/) } !skip' "${HOME}/.ssh/config" > "${HOME}/.ssh/config.new"
+            mv "${HOME}/.ssh/config.new" "${HOME}/.ssh/config"
+          fi
+
   # --------------------------------------------------------------------------
   # The read-only gate. `needs: autofix` so it validates the committed-back tip.
   # It runs wherever the scope gate ran: a push to a non-default branch skipped
@@ -437,8 +449,10 @@ jobs:
           && needs.scope.result != 'skipped' }}
     # CI_RUNNER_LABEL is read only for a run whose code the repository owns: a
     # pull request from a fork gets the hosted runner, so a self-hosted label
-    # never runs a fork's code. A public repository keeps hosted runners.
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER_LABEL || 'ubuntu-24.04' }}
+    # never runs a fork's code, and a public repository (or an event with no
+    # repository field) keeps the hosted runner. A runner named by the label must
+    # be ephemeral: one job per runner, fresh each time.
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && github.event.repository.private && vars.CI_RUNNER_LABEL || 'ubuntu-24.04' }}
     outputs:
       sha: ${{ steps.tip.outputs.sha }}
     steps:
@@ -618,6 +632,18 @@ jobs:
         env:
           CI: 'true'
         run: '"$(composer config bin-dir)/qa" -t dependencyFreshness'
+
+      - name: Remove the deploy keys this job wrote (no-op if none)
+        # Last, and whatever the outcome: the keys unpacked above must not outlive the
+        # job on a runner that is reused. That step starts no ssh-agent.
+        if: ${{ always() }}
+        run: |
+          set -euo pipefail
+          rm -f "${HOME}"/.ssh/github_deploy_*
+          if [ -f "${HOME}/.ssh/config" ]; then
+            awk '/^Host / { skip = ($2 ~ /^github_deploy_/) } !skip' "${HOME}/.ssh/config" > "${HOME}/.ssh/config.new"
+            mv "${HOME}/.ssh/config.new" "${HOME}/.ssh/config"
+          fi
 
   gate-arm64:
     # The arm64 leg (see ARM64 in the header): the same steps as the job gate.
@@ -809,6 +835,18 @@ jobs:
         env:
           CI: 'true'
         run: '"$(composer config bin-dir)/qa" -t dependencyFreshness'
+
+      - name: Remove the deploy keys this job wrote (no-op if none)
+        # Last, and whatever the outcome: the keys unpacked above must not outlive the
+        # job on a runner that is reused. That step starts no ssh-agent.
+        if: ${{ always() }}
+        run: |
+          set -euo pipefail
+          rm -f "${HOME}"/.ssh/github_deploy_*
+          if [ -f "${HOME}/.ssh/config" ]; then
+            awk '/^Host / { skip = ($2 ~ /^github_deploy_/) } !skip' "${HOME}/.ssh/config" > "${HOME}/.ssh/config.new"
+            mv "${HOME}/.ssh/config.new" "${HOME}/.ssh/config"
+          fi
 
   # --------------------------------------------------------------------------
   # PR-only: put the gate's result on the commit the gate checked out. The commit

@@ -243,8 +243,10 @@ jobs:
     if: ${{ !cancelled() }}
     # CI_RUNNER_LABEL is read only for a run whose code the repository owns: a
     # pull request from a fork gets the hosted runner, so a self-hosted label
-    # never runs a fork's code. A public repository keeps hosted runners.
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER_LABEL || 'ubuntu-24.04' }}
+    # never runs a fork's code, and a public repository (or an event with no
+    # repository field) keeps the hosted runner. A runner named by the label must
+    # be ephemeral: one job per runner, fresh each time.
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && github.event.repository.private && vars.CI_RUNNER_LABEL || 'ubuntu-24.04' }}
     # A lane that hangs would otherwise hold the required check open for hours.
     timeout-minutes: 45
 
