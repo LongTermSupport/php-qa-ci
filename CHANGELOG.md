@@ -36,6 +36,8 @@ the release and its tag. The full rules are in
 
 - The changelog check no longer fails every branch run when the release-version policy cannot be resolved from composer.json (for example a require.php of ^8.4 || ^8.5 under the locked-major policy); a branch run reports the release range as not judged, and the default-branch run still fails on it.
 
+- **The PHP 8.5 Rector config no longer names `SetList::EARLY_RETURN`.** Rector 2.9 removed that constant, so a project on the new Rector failed the Rector lane before processing a file. The set had been empty since its rules moved into `SetList::CODE_QUALITY`, which the config already includes, so dropping it changes no result. A new test fails a shipped config that names any `SetList` constant the bundled Rector marks deprecated, one release before it is removed.
+
 ### Changed
 
 - **A pull request is judged against the default branch's release range too.** The changelog lane now also checks everything since the newest release tag, so a watched change nobody recorded fails on the pull request that follows it, not only on the default branch. A clone with no release tag reports that range as not judged.
