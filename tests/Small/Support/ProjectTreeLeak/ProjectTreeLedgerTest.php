@@ -214,7 +214,7 @@ final class ProjectTreeLedgerTest extends TestCase
         $ledger    = $this->ledger();
         $directory = $this->root . '/tests';
         \Safe\unlink($directory . '/ExistingTest.php');
-        $remover = new Process([\PHP_BINARY, '-d', 'display_errors=stderr', '-r', 'usleep(500000); rmdir($argv[1]);', $directory]);
+        $remover = new Process(['timeout', '--kill-after=2', '120', \PHP_BINARY, '-d', 'display_errors=stderr', '-r', 'usleep(500000); rmdir($argv[1]);', $directory]);
         try {
             $remover->start();
 
@@ -228,7 +228,8 @@ final class ProjectTreeLedgerTest extends TestCase
             $read  = $names($ledger, $directory);
             $remover->wait();
         } finally {
-            $remover->stop(0);
+            // Longer than --kill-after, so stop() never kills the `timeout` that bounds the child.
+            $remover->stop(5);
         }
 
         self::assertTrue($presentBefore, 'the stat came before the removal');

@@ -74,7 +74,8 @@ final class RunLockSignalTest extends TestCase
 
     protected function tearDown(): void
     {
-        $this->qa?->stop(0);
+        // SIGTERM, with time to act on it: a run stops its own children, which a SIGKILL would orphan.
+        $this->qa?->stop(10);
         foreach ([self::GRANDCHILD_PID_FILE, self::CHILD_PID_FILE] as $file) {
             $pid = $this->pidFrom($file);
             if (null !== $pid && $this->isAlive($pid)) {
