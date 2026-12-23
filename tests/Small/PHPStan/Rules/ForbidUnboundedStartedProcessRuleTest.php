@@ -73,6 +73,12 @@ final class ForbidUnboundedStartedProcessRuleTest extends RuleTestCase
                 [$this->message('shellDurationStartingWithAVariable'), 205],
                 [$this->message('shellDurationThatIsQuotedZero'), 211],
                 [$this->message('shellTimeoutAlone'), 217],
+                [$this->message('shellCommandSubstitution'), 223],
+                [$this->message('shellBackticks'), 229],
+                [$this->message('shellProcessSubstitutionIn'), 235],
+                [$this->message('shellProcessSubstitutionOut'), 241],
+                [$this->message('shellArithmeticIsReadAsASubstitution'), 247],
+                [$this->message('shellAmpersandBeforeARedirect'), 253],
             ],
         );
     }

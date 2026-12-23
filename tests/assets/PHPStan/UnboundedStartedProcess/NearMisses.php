@@ -178,8 +178,8 @@ final class NearMisses
     {
         $server = Process::fromShellCommandline('timeout 120 sleep 600 >log 2>&1');
         $server->start();
-        $both = Process::fromShellCommandline('timeout 120 sleep 600 &>log');
-        $both->start();
+        $closed = Process::fromShellCommandline('timeout 120 sleep 600 0<&-');
+        $closed->start();
     }
 
     public function shellLineWithSpaceAroundIt(): void
@@ -215,6 +215,48 @@ final class NearMisses
     public function shellTimeoutAlone(): void
     {
         $server = Process::fromShellCommandline('timeout');
+        $server->start();
+    }
+
+    public function shellCommandSubstitution(): void
+    {
+        $server = Process::fromShellCommandline('timeout 5 true $(sleep 600)');
+        $server->start();
+    }
+
+    public function shellBackticks(): void
+    {
+        $server = Process::fromShellCommandline('timeout 5 true `sleep 600`');
+        $server->start();
+    }
+
+    public function shellProcessSubstitutionIn(): void
+    {
+        $server = Process::fromShellCommandline('timeout 5 cat <(sleep 600)');
+        $server->start();
+    }
+
+    public function shellProcessSubstitutionOut(): void
+    {
+        $server = Process::fromShellCommandline('timeout 5 tee >(sleep 600)');
+        $server->start();
+    }
+
+    public function shellArithmeticIsReadAsASubstitution(): void
+    {
+        $server = Process::fromShellCommandline('timeout 5 true $((1 + 1))');
+        $server->start();
+    }
+
+    public function shellAmpersandBeforeARedirect(): void
+    {
+        $server = Process::fromShellCommandline('timeout 5 true &>log sleep 600');
+        $server->start();
+    }
+
+    public function shellVariablesAsArguments(): void
+    {
+        $server = Process::fromShellCommandline('timeout 120 php -S $ADDRESS ${ROUTER} "${:ROOT}"');
         $server->start();
     }
 }

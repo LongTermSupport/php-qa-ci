@@ -78,8 +78,11 @@ final readonly class ForbidUnboundedStartedProcessRule implements Rule
     /** A duration written out in a shell line, where a variable or a quote could hide no limit. */
     private const string SHELL_DURATION_PATTERN = '/^[0-9.]+[smhd]?$/';
 
-    /** A shell operator that starts a command the leading `timeout` does not cover; `>&` and `&>` redirect. */
-    private const string SHELL_CONTINUES_PATTERN = '/[;|\n]|(?<!>)&(?!>)/';
+    /**
+     * Shell syntax that runs a command the leading `timeout` does not cover: an operator, or a
+     * substitution (backticks, `$(`, `<(`, `>(`). `>&` and `<&` redirect; `&>` does not in every `sh`.
+     */
+    private const string SHELL_CONTINUES_PATTERN = '/[;|\n`]|[$<>]\(|(?<![<>])&/';
 
     /** Stands for a word of the command that is not a literal. */
     private const string UNKNOWN_WORD = '$';
