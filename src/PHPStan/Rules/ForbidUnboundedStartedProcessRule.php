@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace LTS\PHPQA\PHPStan\Rules;
 
 use PhpParser\Node;
-use PhpParser\Node\Arg;
-use PhpParser\Node\ArrayItem;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\Array_;
 use PhpParser\Node\Expr\Assign;
@@ -77,8 +75,14 @@ final readonly class ForbidUnboundedStartedProcessRule implements Rule
     /** A duration that means no limit: zero, with an optional fraction and unit. */
     private const string NO_LIMIT_PATTERN = '/^0+(?:\.0+)?[smhd]?$/';
 
-    /** A shell line that begins with `timeout`, its options and a duration. */
-    private const string SHELL_BOUND_PATTERN = '/^\s*(?:\S*\/)?timeout\s+(?:-\S+\s+)*(?<duration>[0-9.]+[smhd]?)\s/';
+    /** A duration written out in a shell line, where a variable or a quote could hide no limit. */
+    private const string SHELL_DURATION_PATTERN = '/^[0-9.]+[smhd]?$/';
+
+    /** A shell operator that starts a command the leading `timeout` does not cover; `>&` and `&>` redirect. */
+    private const string SHELL_CONTINUES_PATTERN = '/[;|\n]|(?<!>)&(?!>)/';
+
+    /** Stands for a word of the command that is not a literal. */
+    private const string UNKNOWN_WORD = '$';
 
     public function getNodeType(): string
     {
@@ -92,44 +96,66 @@ final readonly class ForbidUnboundedStartedProcessRule implements Rule
      */
     public function processNode(Node $node, Scope $scope): array
     {
-        $constructions = [];
-        $started       = [];
+        /** @var list<array{node: New_|StaticCall, method: string}> $started */
+        $started = [];
+        /** @var list<array{property: string, node: New_|StaticCall, method: string}> $builtOnProperties */
+        $builtOnProperties = [];
+        $startedProperties = [];
 
         foreach ($node->getMethods() as $method) {
             $methodName = $method->name->toString();
+            $statements = $method->stmts ?? [];
+            // A local variable is named within its method; a `$this` property is named across the class.
+            $builtOnLocals = [];
+            $startedLocals = [];
 
-            foreach (new NodeFinder()->findInstanceOf($method->stmts ?? [], Assign::class) as $assignment) {
+            foreach (new NodeFinder()->findInstanceOf($statements, Assign::class) as $assignment) {
                 $construction = $this->asProcessConstruction($assignment->expr);
-                $key          = $this->handleKey($assignment->var, $methodName);
-                if ($construction instanceof Expr && null !== $key) {
-                    $constructions[] = ['key' => $key, 'node' => $construction, 'method' => $methodName];
+                if (null === $construction) {
+                    continue;
+                }
+
+                $local = $this->localName($assignment->var);
+                if (null !== $local) {
+                    $builtOnLocals[] = ['local' => $local, 'node' => $construction, 'method' => $methodName];
+                }
+
+                $property = $this->propertyName($assignment->var);
+                if (null !== $property) {
+                    $builtOnProperties[] = ['property' => $property, 'node' => $construction, 'method' => $methodName];
                 }
             }
 
-            foreach (new NodeFinder()->findInstanceOf($method->stmts ?? [], MethodCall::class) as $call) {
+            foreach (new NodeFinder()->findInstanceOf($statements, MethodCall::class) as $call) {
                 if (!$call->name instanceof Identifier || self::START_METHOD !== $call->name->toString()) {
                     continue;
                 }
 
                 $construction = $this->asProcessConstruction($call->var);
                 if ($construction instanceof Expr) {
-                    $key             = 'direct:' . $construction->getStartFilePos();
-                    $constructions[] = ['key' => $key, 'node' => $construction, 'method' => $methodName];
-                    $started[$key]   = true;
-
-                    continue;
+                    $started[] = ['node' => $construction, 'method' => $methodName];
                 }
 
-                $key = $this->handleKey($call->var, $methodName);
-                if (null !== $key) {
-                    $started[$key] = true;
+                $startedLocals[]     = $this->localName($call->var);
+                $startedProperties[] = $this->propertyName($call->var);
+            }
+
+            foreach ($builtOnLocals as $built) {
+                if (\in_array($built['local'], $startedLocals, true)) {
+                    $started[] = $built;
                 }
             }
         }
 
+        foreach ($builtOnProperties as $built) {
+            if (\in_array($built['property'], $startedProperties, true)) {
+                $started[] = $built;
+            }
+        }
+
         $errors = [];
-        foreach ($constructions as $construction) {
-            if (!\array_key_exists($construction['key'], $started) || $this->isBounded($construction['node'])) {
+        foreach ($started as $construction) {
+            if ($this->isBounded($construction['node'])) {
                 continue;
             }
 
@@ -143,37 +169,45 @@ final readonly class ForbidUnboundedStartedProcessRule implements Rule
         return $errors;
     }
 
-    /**
-     * A local variable is named within its method; a `$this` property is named across the class.
-     */
-    private function handleKey(Node $expression, string $methodName): ?string
+    /** The name of a local variable, or null for any other expression. */
+    private function localName(Expr $expression): ?string
     {
-        if ($expression instanceof Variable && \is_string($expression->name)) {
-            return 'variable:' . $methodName . ':' . $expression->name;
+        return $expression instanceof Variable && \is_string($expression->name) ? $expression->name : null;
+    }
+
+    /** The name of a property of `$this`, or null for any other expression. */
+    private function propertyName(Expr $expression): ?string
+    {
+        if (!$expression instanceof PropertyFetch || !$expression->name instanceof Identifier) {
+            return null;
         }
 
-        if ($expression instanceof PropertyFetch && $expression->var instanceof Variable && 'this' === $expression->var->name && $expression->name instanceof Identifier) {
-            return 'property:' . $expression->name->toString();
+        $object = $expression->var;
+
+        return $object instanceof Variable && 'this' === $object->name ? $expression->name->toString() : null;
+    }
+
+    private function asProcessConstruction(Expr $expression): New_|StaticCall|null
+    {
+        if ($expression instanceof New_) {
+            return $this->isProcessClass($expression->class) ? $expression : null;
+        }
+
+        // `Process::fromShellCommandline(...)` as a callable builds nothing.
+        if ($expression instanceof StaticCall
+            && $expression->name instanceof Identifier
+            && self::SHELL_LINE_CONSTRUCTOR === $expression->name->toString()
+            && $this->isProcessClass($expression->class)
+            && !$expression->isFirstClassCallable()) {
+            return $expression;
         }
 
         return null;
     }
 
-    private function asProcessConstruction(Node $node): New_|StaticCall|null
+    private function isProcessClass(Node $class): bool
     {
-        if ($node instanceof New_ && $node->class instanceof Name && self::PROCESS_CLASS_NAME === $node->class->getLast()) {
-            return $node;
-        }
-
-        if ($node instanceof StaticCall
-            && $node->class instanceof Name
-            && self::PROCESS_CLASS_NAME === $node->class->getLast()
-            && $node->name instanceof Identifier
-            && self::SHELL_LINE_CONSTRUCTOR === $node->name->toString()) {
-            return $node;
-        }
-
-        return null;
+        return $class instanceof Name && self::PROCESS_CLASS_NAME === $class->getLast();
     }
 
     private function isBounded(New_|StaticCall $construction): bool
@@ -189,12 +223,8 @@ final readonly class ForbidUnboundedStartedProcessRule implements Rule
 
     private function commandOf(New_|StaticCall $construction): ?Expr
     {
-        foreach ($construction->args as $argument) {
-            if (!$argument instanceof Arg) {
-                continue;
-            }
-
-            if ($argument->name instanceof Identifier ? self::COMMAND_ARGUMENT === $argument->name->toString() : true) {
+        foreach ($construction->getArgs() as $argument) {
+            if (null === $argument->name || self::COMMAND_ARGUMENT === $argument->name->toString()) {
                 return $argument->value;
             }
         }
@@ -204,41 +234,57 @@ final readonly class ForbidUnboundedStartedProcessRule implements Rule
 
     private function isBoundedArgumentList(Array_ $command): bool
     {
-        $items = array_values($command->items);
-        $first = $items[0] ?? null;
+        $words = [];
+        foreach ($command->items as $item) {
+            $words[] = $item->value instanceof String_ ? $item->value->value : self::UNKNOWN_WORD;
+        }
 
-        if (!$first instanceof ArrayItem || !$first->value instanceof String_ || self::BOUND_COMMAND !== basename($first->value->value)) {
+        $duration = $this->durationGivenToTimeout(...$words);
+
+        return null !== $duration && 1 !== \Safe\preg_match(self::NO_LIMIT_PATTERN, $duration);
+    }
+
+    private function isBoundedShellLine(string $line): bool
+    {
+        $line = trim($line);
+        if (1 === \Safe\preg_match(self::SHELL_CONTINUES_PATTERN, $line)) {
             return false;
+        }
+
+        /** @var list<string> $words */
+        $words    = \Safe\preg_split('/\s+/', $line);
+        $duration = $this->durationGivenToTimeout(...$words);
+
+        return null !== $duration
+            && 1 === \Safe\preg_match(self::SHELL_DURATION_PATTERN, $duration)
+            && 1 !== \Safe\preg_match(self::NO_LIMIT_PATTERN, $duration);
+    }
+
+    /** The first argument of a leading `timeout` that is not one of its options, or null if there is none. */
+    private function durationGivenToTimeout(string ...$words): ?string
+    {
+        if (self::BOUND_COMMAND !== basename($words[0] ?? self::UNKNOWN_WORD)) {
+            return null;
         }
 
         $skipNext = false;
 
-        foreach (\array_slice($items, 1) as $item) {
+        foreach (\array_slice($words, 1) as $word) {
             if ($skipNext) {
                 $skipNext = false;
 
                 continue;
             }
 
-            if ($item->value instanceof String_ && str_starts_with($item->value->value, '-')) {
-                $skipNext = \in_array($item->value->value, self::OPTIONS_WITH_A_VALUE, true);
+            if (str_starts_with($word, '-')) {
+                $skipNext = \in_array($word, self::OPTIONS_WITH_A_VALUE, true);
 
                 continue;
             }
 
-            return !$item->value instanceof String_ || 1 !== \Safe\preg_match(self::NO_LIMIT_PATTERN, $item->value->value);
+            return $word;
         }
 
-        return false;
-    }
-
-    private function isBoundedShellLine(string $line): bool
-    {
-        $matches = [];
-        if (1 !== \Safe\preg_match(self::SHELL_BOUND_PATTERN, $line, $matches) || !\is_array($matches) || !\array_key_exists('duration', $matches)) {
-            return false;
-        }
-
-        return 1 !== \Safe\preg_match(self::NO_LIMIT_PATTERN, $matches['duration']);
+        return null;
     }
 }

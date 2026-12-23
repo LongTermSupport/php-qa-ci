@@ -13,7 +13,10 @@ Reported, in any class, trait or enum:
   or on the construction itself (`new Process(...)->start()`), whose command is not bounded;
 - a command that is not an array literal, or a shell line that does not begin with `timeout`, since
   it cannot be shown to be bounded; this includes `['sh', '-c', 'timeout 120 ...']`, where the bound
-  is inside a string the rule does not parse.
+  is inside a string the rule does not parse;
+- a shell line that goes on with `;`, `|`, `&` or a new line, which starts a command the leading
+  `timeout` does not cover (the redirections `>&` and `&>` are not such operators; a quoted operator
+  is read as one), or whose duration is not written as digits, such as `$LIMIT`.
 
 The command is the first positional argument, or the one named `command`. A leader of
 `/usr/bin/timeout` counts as `timeout`. A duration of `0`, `0s` or `0.0` means no limit and does not
