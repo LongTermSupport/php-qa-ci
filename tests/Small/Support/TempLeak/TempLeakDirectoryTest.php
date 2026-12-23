@@ -470,19 +470,14 @@ final class TempLeakDirectoryTest extends TestCase
         return '0' === trim($process->getOutput());
     }
 
-    /** A pid that was alive a moment ago and is not now: a process started and killed as Infection kills one. */
+    /** A pid that was alive a moment ago and is not now: a shell that reported its own and exited. */
     private function deadPid(): int
     {
-        $process = new Process(['timeout', '--kill-after=2', '120', 'sleep', '30']);
-        try {
-            $process->start();
-            $pid = $process->getPid();
-            self::assertIsInt($pid);
-            $process->signal(9);
-            $process->wait();
-        } finally {
-            $process->stop(0);
-        }
+        $process = new Process(['sh', '-c', 'echo $$']);
+        $process->mustRun();
+
+        $pid = (int)trim($process->getOutput());
+        self::assertGreaterThan(1, $pid);
 
         self::assertDirectoryDoesNotExist('/proc/' . $pid);
 

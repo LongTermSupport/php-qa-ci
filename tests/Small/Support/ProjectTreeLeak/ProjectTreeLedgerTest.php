@@ -228,7 +228,8 @@ final class ProjectTreeLedgerTest extends TestCase
             $read  = $names($ledger, $directory);
             $remover->wait();
         } finally {
-            $remover->stop(0);
+            // Longer than --kill-after, so stop() never kills the `timeout` that bounds the child.
+            $remover->stop(5);
         }
 
         self::assertTrue($presentBefore, 'the stat came before the removal');

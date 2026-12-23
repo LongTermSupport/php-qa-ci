@@ -29,6 +29,9 @@ final class ForbidUnboundedStartedProcessRuleTest extends RuleTestCase
     /** The shapes that sit close to a finding. */
     private const string NEAR_MISSES = __DIR__ . '/../../../assets/PHPStan/UnboundedStartedProcess/NearMisses.php';
 
+    /** The ways a construction does, or does not, reach a start(). */
+    private const string REACHING_STARTS = __DIR__ . '/../../../assets/PHPStan/UnboundedStartedProcess/ReachingStarts.php';
+
     #[Test]
     public function aStartedProcessWithNoTimeoutLeaderIsReportedAndNothingElseIs(): void
     {
@@ -79,6 +82,46 @@ final class ForbidUnboundedStartedProcessRuleTest extends RuleTestCase
                 [$this->message('shellProcessSubstitutionOut'), 241],
                 [$this->message('shellArithmeticIsReadAsASubstitution'), 247],
                 [$this->message('shellAmpersandBeforeARedirect'), 253],
+            ],
+        );
+    }
+
+    #[Test]
+    public function aConstructionIsReportedOnceWhereverItReachesAStart(): void
+    {
+        $this->analyse(
+            [self::REACHING_STARTS],
+            [
+                [$this->message('chainedOnTheConstruction'), 21],
+                [$this->message('chainedOnAVariable'), 26],
+                [$this->message('chainedOnAProperty'), 32],
+                [$this->message('assignedFromAChain'), 38],
+                [$this->message('reassignedToItsOwnChain'), 44],
+                [$this->message('coalescedOntoAProperty'), 52],
+                [$this->message('coalescedOntoAVariable'), 58],
+                [$this->message('coalescedKeepsTheEarlierOne'), 64],
+                [$this->message('coalescedAndStartedAtOnce'), 71],
+                [$this->message('assignedAndStartedAtOnce'), 76],
+                [$this->message('assignedTwiceAtOnce'), 81],
+                [$this->message('startInAnyCase'), 87],
+                [$this->message('startInAnyCase'), 89],
+                [$this->message('capturedByAClosure'), 153],
+                [$this->message('replacedInOneBranchOnly'), 162],
+                [$this->message('builtInEitherBranch'), 172],
+                [$this->message('replacedInTheOtherBranch'), 181],
+                [$this->message('replacedInATernary'), 191],
+                [$this->message('rebuiltLaterInTheSameLoop'), 214],
+                [$this->message('integerZeroDuration'), 252],
+                [$this->message('floatZeroDuration'), 258],
+                [$this->message('fractionOnlyZero'), 270],
+                [$this->message('trailingPointZero'), 276],
+                [$this->message('abbreviatedKillAfter'), 288],
+                [$this->message('abbreviatedSignal'), 294],
+                [$this->message('bundledKillAfter'), 300],
+                [$this->message('endOfOptions'), 306],
+                [$this->message('replacedInOneIfAndStartedInAnother'), 318],
+                [$this->message('aLongOptionThatTakesNoValue'), 336],
+                [$this->message('serve'), 374],
             ],
         );
     }

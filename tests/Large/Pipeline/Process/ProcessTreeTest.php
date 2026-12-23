@@ -11,6 +11,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Large;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Safe\Exceptions\PosixException;
 use Symfony\Component\Process\Process;
 
 /**
@@ -22,6 +23,9 @@ use Symfony\Component\Process\Process;
 #[Large]
 final class ProcessTreeTest extends TestCase
 {
+    /** Longer than the `--kill-after` of a bounded child, so stop() never kills the `timeout` that bounds it. */
+    private const int STOP_GRACE_SECONDS = 5;
+
     private ?Process $parent = null;
 
     private ?TempDir $tempDir = null;
@@ -30,14 +34,9 @@ final class ProcessTreeTest extends TestCase
     {
         $this->tempDir?->remove();
 
-        $pid = $this->parent?->getPid();
-        if (null !== $pid) {
-            foreach (new ProcessTree()->descendantsOf($pid) as $descendant) {
-                \Safe\posix_kill($descendant, \SIGKILL);
-            }
-        }
-
-        $this->parent?->stop(0);
+        $started = $this->parent instanceof Process ? $this->startedBy($this->parent) : [];
+        $this->parent?->stop(self::STOP_GRACE_SECONDS);
+        $this->killLeftovers(...$started);
     }
 
     /**
@@ -102,7 +101,7 @@ final class ProcessTreeTest extends TestCase
             $finishedPid = (int)$finished->getPid();
             $finished->wait();
         } finally {
-            $finished->stop(0);
+            $finished->stop(self::STOP_GRACE_SECONDS);
         }
 
         $this->parent = $this->bounded('sleep', '60');
@@ -164,6 +163,34 @@ final class ProcessTreeTest extends TestCase
         } while (microtime(true) < $deadline);
 
         self::fail('the descendants never reported their pids: ' . $this->parent->getOutput());
+    }
+
+    /** @return list<int> everything the child has started, to be read while it still runs */
+    private function startedBy(Process $process): array
+    {
+        $pid = $process->getPid();
+
+        return null === $pid ? [] : new ProcessTree()->descendantsOf($pid);
+    }
+
+    /** A descendant that has already gone needs no signal. */
+    private function killLeftovers(int ...$pids): void
+    {
+        $tree = new ProcessTree();
+        foreach ($pids as $pid) {
+            if (!$tree->isAlive($pid)) {
+                continue;
+            }
+
+            try {
+                \Safe\posix_kill($pid, \SIGKILL);
+            } catch (PosixException $posixException) {
+                // It exited between the check and the kill; a failure here would hide the test's own.
+                if ($tree->isAlive($pid)) {
+                    throw $posixException;
+                }
+            }
+        }
     }
 
     /** A child that the operating system ends after two minutes, whatever became of the test that started it. */

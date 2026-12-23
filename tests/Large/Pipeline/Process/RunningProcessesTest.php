@@ -41,11 +41,14 @@ final class RunningProcessesTest extends TestCase
 
     private const string DESCENDANT = 'descendant ';
 
+    // Longer than the --kill-after of a bounded child, so stop() never kills the `timeout` that bounds it.
+    private const int STOP_GRACE_SECONDS = 5;
+
     private ?Process $signalledProcess = null;
 
     protected function tearDown(): void
     {
-        $this->signalledProcess?->stop(0);
+        $this->signalledProcess?->stop(self::STOP_GRACE_SECONDS);
     }
 
     #[Test]
@@ -67,8 +70,8 @@ final class RunningProcessesTest extends TestCase
             self::assertFalse($second->isRunning());
             self::assertSame(143, $first->getExitCode(), 'stopped by SIGTERM (128 + 15)');
         } finally {
-            $first->stop(0);
-            $second->stop(0);
+            $first->stop(self::STOP_GRACE_SECONDS);
+            $second->stop(self::STOP_GRACE_SECONDS);
         }
     }
 
@@ -99,8 +102,9 @@ final class RunningProcessesTest extends TestCase
                 self::assertFalse(new ProcessTree()->isAlive($pid), self::DESCENDANT . $pid . ' was left running');
             }
         } finally {
-            $tool->stop(0);
-            $this->killLeftovers(...$descendants);
+            $started = $this->startedBy($tool);
+            $tool->stop(self::STOP_GRACE_SECONDS);
+            $this->killLeftovers(...$descendants, ...$started);
         }
     }
 
@@ -128,8 +132,9 @@ final class RunningProcessesTest extends TestCase
             self::assertLessThan(2.5, $elapsed, 'nothing was left alive, so nothing waited out the grace period');
             self::assertSame(143, $tool->getExitCode(), 'the child was sent SIGTERM itself');
         } finally {
-            $tool->stop(0);
-            $this->killLeftovers(...$descendants);
+            $started = $this->startedBy($tool);
+            $tool->stop(self::STOP_GRACE_SECONDS);
+            $this->killLeftovers(...$descendants, ...$started);
         }
     }
 
@@ -155,9 +160,10 @@ final class RunningProcessesTest extends TestCase
                 self::assertFalse(new ProcessTree()->isAlive($pid), self::DESCENDANT . $pid . ' was left running');
             }
         } finally {
-            $first->stop(0);
-            $second->stop(0);
-            $this->killLeftovers(...$descendants);
+            $started = [...$this->startedBy($first), ...$this->startedBy($second)];
+            $first->stop(self::STOP_GRACE_SECONDS);
+            $second->stop(self::STOP_GRACE_SECONDS);
+            $this->killLeftovers(...$descendants, ...$started);
         }
     }
 
@@ -186,7 +192,7 @@ final class RunningProcessesTest extends TestCase
             self::assertLessThan(0.25, $this->cpuSeconds() - $cpu, 'the wait polls; it does not spin');
             self::assertFalse($child->isRunning(), 'it was killed once the grace period was up');
         } finally {
-            $child->stop(0);
+            $child->stop(self::STOP_GRACE_SECONDS);
         }
     }
 
@@ -210,8 +216,9 @@ final class RunningProcessesTest extends TestCase
                 self::assertFalse(new ProcessTree()->isAlive($pid), self::DESCENDANT . $pid . ' survived SIGKILL');
             }
         } finally {
-            $tool->stop(0);
-            $this->killLeftovers(...$descendants);
+            $started = $this->startedBy($tool);
+            $tool->stop(self::STOP_GRACE_SECONDS);
+            $this->killLeftovers(...$descendants, ...$started);
         }
     }
 
@@ -259,13 +266,9 @@ final class RunningProcessesTest extends TestCase
 
             self::assertTrue($bystander->isRunning(), 'a descendant the tree reports gone was sent SIGKILL');
         } finally {
-            $child->stop(0);
-            $bystanderRoot = $bystander->getPid();
-            if (null !== $bystanderRoot) {
-                $this->killLeftovers(...new ProcessTree()->descendantsOf($bystanderRoot));
-            }
-
-            $bystander->stop(0);
+            $child->stop(self::STOP_GRACE_SECONDS);
+            $this->killLeftovers(...$this->startedBy($bystander));
+            $bystander->stop(self::STOP_GRACE_SECONDS);
             if ('' !== $statFile && is_file($statFile)) {
                 \Safe\unlink($statFile);
             }
@@ -328,7 +331,7 @@ final class RunningProcessesTest extends TestCase
             self::assertSame(0, $running->stopAll(5.0));
             self::assertTrue($removed->isRunning(), "a process nobody registered is not this registry's to stop");
         } finally {
-            $removed->stop(0);
+            $removed->stop(self::STOP_GRACE_SECONDS);
         }
     }
 
@@ -346,7 +349,7 @@ final class RunningProcessesTest extends TestCase
 
             self::assertSame(0, $running->stopAll(5.0));
         } finally {
-            $process->stop(0);
+            $process->stop(self::STOP_GRACE_SECONDS);
         }
     }
 
@@ -435,6 +438,14 @@ final class RunningProcessesTest extends TestCase
     private function bounded(string ...$command): Process
     {
         return new Process(['timeout', '--kill-after=2', '120', ...$command]);
+    }
+
+    /** @return list<int> everything the child has started, to be read while it still runs */
+    private function startedBy(Process $process): array
+    {
+        $pid = $process->getPid();
+
+        return null === $pid ? [] : new ProcessTree()->descendantsOf($pid);
     }
 
     /** A failed assertion must not leave a descendant running past the test. */
