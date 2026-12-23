@@ -95,6 +95,19 @@
 #                                          register its OWN attribute FQCN so its classes
 #                                          need not `use` this dev-only QA package.
 #
+# RESOURCES A TEST CREATES ARE RELEASED ON EVERY EXIT:
+#   RequireTeardownForCreatedResourceRule — in test code, a call to a creator marked
+#                                          #[RequiresTeardown('<teardown>')] (or a project
+#                                          attribute with the same first argument), and a
+#                                          raw CREATE DATABASE/SCHEMA string, must be
+#                                          released on every exit: a finally that ends after
+#                                          it, a registrar called after it, or a setUp
+#                                          creation released by tearDown. The raw SQL half
+#                                          is RequireTeardownForRawResourceCreationRule
+#                                          (phpqaci.rawResourceCreation). Configure via
+#                                          parameters.phpqaciRequiresTeardown. See
+#                                          docs/phpstan-rules/require-teardown-for-created-resource.md
+#
 # DEPRECATED PHPUNIT METHODS:
 #   ForbidDeprecatedPhpunitMethodRule    — flags calls to a method deprecated by the
 #                                          INSTALLED PHPUnit (e.g. expectExceptionMessage()).
@@ -279,10 +292,34 @@ parameters:
     phpqaciFactorySealed:
         attributeClasses:
             - LTS\PHPQA\PHPStan\Attribute\FactorySealedBy
+    phpqaciRequiresTeardown:
+        attributeClasses:
+            - LTS\PHPQA\PHPStan\Attribute\RequiresTeardown
+        setupHooks:
+            - setUp
+            - setUpBeforeClass
+        teardownHooks:
+            - tearDown
+            - tearDownAfterClass
+        registrars:
+            - register_shutdown_function
+        testNamespaceMarkers:
+            - Tests
+        rawTeardownMethods:
+            - dropDatabase
+            - dropSchema
 
 parametersSchema:
     phpqaciFactorySealed: structure([
         attributeClasses: listOf(string())
+    ])
+    phpqaciRequiresTeardown: structure([
+        attributeClasses: listOf(string())
+        setupHooks: listOf(string())
+        teardownHooks: listOf(string())
+        registrars: listOf(string())
+        testNamespaceMarkers: listOf(string())
+        rawTeardownMethods: listOf(string())
     ])
 
 services:
@@ -290,6 +327,27 @@ services:
         class: LTS\PHPQA\PHPStan\Rules\FactorySealedRule
         arguments:
             sealingAttributes: %phpqaciFactorySealed.attributeClasses%
+        tags:
+            - phpstan.rules.rule
+    -
+        class: LTS\PHPQA\PHPStan\Rules\RequireTeardownForCreatedResourceRule
+        arguments:
+            teardownAttributes: %phpqaciRequiresTeardown.attributeClasses%
+            setupHooks: %phpqaciRequiresTeardown.setupHooks%
+            teardownHooks: %phpqaciRequiresTeardown.teardownHooks%
+            registrars: %phpqaciRequiresTeardown.registrars%
+            testNamespaceMarkers: %phpqaciRequiresTeardown.testNamespaceMarkers%
+        tags:
+            - phpstan.rules.rule
+    -
+        class: LTS\PHPQA\PHPStan\Rules\RequireTeardownForRawResourceCreationRule
+        arguments:
+            teardownAttributes: %phpqaciRequiresTeardown.attributeClasses%
+            setupHooks: %phpqaciRequiresTeardown.setupHooks%
+            teardownHooks: %phpqaciRequiresTeardown.teardownHooks%
+            registrars: %phpqaciRequiresTeardown.registrars%
+            testNamespaceMarkers: %phpqaciRequiresTeardown.testNamespaceMarkers%
+            rawTeardownMethods: %phpqaciRequiresTeardown.rawTeardownMethods%
         tags:
             - phpstan.rules.rule
     -
