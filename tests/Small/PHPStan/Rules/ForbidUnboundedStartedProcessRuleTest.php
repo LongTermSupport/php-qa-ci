@@ -122,6 +122,10 @@ final class ForbidUnboundedStartedProcessRuleTest extends RuleTestCase
                 [$this->message('replacedInOneIfAndStartedInAnother'), 318],
                 [$this->message('aLongOptionThatTakesNoValue'), 336],
                 [$this->message('serve'), 374],
+                [$this->message('homebrewNameWithNoLimit'), 382],
+                [$this->message('replacedInBothBranches'), 388],
+                [$this->message('sameNameInAnEarlierClosure'), 401],
+                [$this->message('reassignedInABranchThatReturns'), 411],
             ],
         );
     }

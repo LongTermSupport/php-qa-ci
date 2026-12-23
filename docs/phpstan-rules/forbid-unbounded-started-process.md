@@ -13,9 +13,10 @@ Reported, in any class, trait or enum:
   or on the construction itself (`new Process(...)->start()`), whose command is not bounded. A chain
   of calls, such as `->setTimeout(null)->start()`, is followed, and so are `??=` and `clone`;
 - a local variable counts only while it may still hold that construction: not once it is reassigned
-  on every path to the `start()`, or its name is taken by a closure parameter or a `foreach` value.
-  A reassignment in a branch leaves both values possible, and in a loop an assignment after the
-  `start()` reaches it on the next pass;
+  in the block that holds the `start()` or in one around it, or its name is taken by a closure
+  parameter or a `foreach` value. A reassignment in a branch that does not hold the `start()` leaves
+  both values possible, even when every branch of an `if`/`else` reassigns, and in a loop an
+  assignment after the `start()` reaches it on the next pass;
 - a command that is not an array literal, or a shell line that does not begin with `timeout`, since
   it cannot be shown to be bounded; this includes `['sh', '-c', 'timeout 120 ...']`, where the bound
   is inside a string the rule does not parse;
@@ -26,7 +27,8 @@ Reported, in any class, trait or enum:
   one, and so is the arithmetic `$((`. `$VAR` and `${VAR}` as arguments are accepted.
 
 The command is the first positional argument, or the one named `command`. A leader of
-`/usr/bin/timeout` counts as `timeout`. A duration of zero (`0`, `0s`, `0.0`, `.0`, or the number
+`/usr/bin/timeout` counts as `timeout`, and so does `gtimeout`, the name Homebrew's coreutils gives
+it. A duration of zero (`0`, `0s`, `0.0`, `.0`, or the number
 `0`) means no limit and does not bound. A duration that is not a literal, such as a constant cast to
 a string, is accepted, since it cannot be read. The value of `-k`, `--kill-after`, `-s` and
 `--signal`, bundled (`-vk 5`) or abbreviated (`--kill 5`), is skipped when reading the duration.
@@ -67,8 +69,8 @@ is waited on. A descendant that ignores SIGTERM can outlive a child that obeys i
 by its process ids.
 
 Pick a bound well above the longest the child is needed. `timeout` is part of GNU coreutils and
-BusyBox; stock macOS has none, so install coreutils there and name the command it provides, or run
-such code on a system that has it.
+BusyBox; stock macOS has none, so install coreutils there and use the command it provides
+(`gtimeout` from Homebrew), or run such code on a system that has it.
 
 ## Scope and limits
 
@@ -82,4 +84,8 @@ such code on a system that has it.
   trait or enum. A variable rewritten by destructuring, `catch` or a by-reference argument is read as
   still holding its `Process`. A property is matched by name across the class, whatever it was last
   given.
+- Reported although bounded or never started: a local is matched by name across the method,
+  closures included, so a `Process` built in an earlier closure is read as reaching a later `start()`
+  on the same name outside it; and a branch that reassigns and then returns is still read as reaching
+  a `start()` after it. Use another variable name in either case.
 - Not matched: a child started without Symfony `Process` (`proc_open`, `popen`, a shell `&`).

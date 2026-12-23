@@ -259,4 +259,11 @@ final class NearMisses
         $server = Process::fromShellCommandline('timeout 120 php -S $ADDRESS ${ROUTER} "${:ROOT}"');
         $server->start();
     }
+
+    public function ledByTheHomebrewName(): void
+    {
+        $server = new Process(['gtimeout', '120', 'sleep', '600']);
+        $server->start();
+        Process::fromShellCommandline('/opt/homebrew/bin/gtimeout 120 sleep 600')->start();
+    }
 }

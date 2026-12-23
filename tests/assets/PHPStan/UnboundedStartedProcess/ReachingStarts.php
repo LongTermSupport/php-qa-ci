@@ -376,4 +376,43 @@ final class ReachingStarts
             }
         };
     }
+
+    public function homebrewNameWithNoLimit(): void
+    {
+        $server = new Process(['gtimeout', '0', 'sleep', '600']);
+        $server->start();
+    }
+
+    public function replacedInBothBranches(bool $short): void
+    {
+        $server = new Process(['sleep', '600']);
+        $server->run();
+        if ($short) {
+            $server = new Process(['timeout', '1', 'true']);
+        } else {
+            $server = new Process(['timeout', '2', 'true']);
+        }
+        $server->start();
+    }
+
+    public function sameNameInAnEarlierClosure(Timer $server): void
+    {
+        (static function (): void {
+            $server = new Process(['sleep', '600']);
+            $server->run();
+        })();
+        $server->start();
+    }
+
+    public function reassignedInABranchThatReturns(bool $list): void
+    {
+        $server = new Process(['timeout', '120', 'sleep', '600']);
+        if ($list) {
+            $server = new Process(['ls']);
+            $server->run();
+
+            return;
+        }
+        $server->start();
+    }
 }

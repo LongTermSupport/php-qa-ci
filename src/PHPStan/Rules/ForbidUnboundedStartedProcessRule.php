@@ -45,7 +45,7 @@ use PHPStan\Rules\RuleErrorBuilder;
  * Flags a `Process` that the class builds (`new Process(...)` or `Process::fromShellCommandline(...)`)
  * and starts with `->start()`, on the same local variable while it may still hold it, on the same
  * `$this` property in any method, or on the construction, through any chain of calls, unless its
- * command is led by `timeout` with a duration that is not zero. That bounds the child's lifetime
+ * command is led by `timeout` (or `gtimeout`) with a duration that is not zero. That bounds the child's lifetime
  * independently of its starter. A command that is not a literal, or is wrapped in a shell, cannot be
  * shown to be bounded and is flagged.
  *
@@ -72,8 +72,8 @@ final readonly class ForbidUnboundedStartedProcessRule implements Rule
     /** The Process factory that takes a shell command line, in lower case. */
     private const string SHELL_LINE_CONSTRUCTOR = 'fromshellcommandline';
 
-    /** The program that bounds a child's lifetime. */
-    private const string BOUND_COMMAND = 'timeout';
+    /** The names of the program that bounds a child's lifetime; Homebrew's coreutils prefixes a `g`. */
+    private const array BOUND_COMMANDS = ['timeout', 'gtimeout'];
 
     /** The name of the command argument of Process and fromShellCommandline. */
     private const string COMMAND_ARGUMENT = 'command';
@@ -409,7 +409,7 @@ final readonly class ForbidUnboundedStartedProcessRule implements Rule
     /** The first argument of a leading `timeout` that is not one of its options, or null if there is none. */
     private function durationGivenToTimeout(string ...$words): ?string
     {
-        if (self::BOUND_COMMAND !== basename($words[0] ?? self::UNKNOWN_WORD)) {
+        if (!\in_array(basename($words[0] ?? self::UNKNOWN_WORD), self::BOUND_COMMANDS, true)) {
             return null;
         }
 
