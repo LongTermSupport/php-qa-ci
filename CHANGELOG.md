@@ -27,6 +27,8 @@ the release and its tag. The full rules are in
 
 ### Added
 
+- **A new optional rule requires a test to release what it creates on every exit (`phpqaci.resourceWithoutTeardown`, `phpqaci.rawResourceCreation`).** Mark a method that creates a database, a temp directory, a started process or a booted kernel with the new attribute `LTS\PHPQA\PHPStan\Attribute\RequiresTeardown`, naming its teardown method. In test code, each call to it must then be released by a `finally` that ends after the creation, a `register_shutdown_function` call after it, or, for a creation in `setUp()`, a `tearDown()` that calls the teardown. A raw `CREATE DATABASE` or `CREATE SCHEMA` string in test code is judged the same way, a `DROP` counting as its release. A project that includes `rules-optional.neon` gets the rule: it reports nothing about creators until one carries the attribute, but raw creation SQL in a test that is never dropped now fails the `phpstan` lane. The hooks, registrars and attributes are configured under `parameters.phpqaciRequiresTeardown`; see [the rule's page](docs/phpstan-rules/require-teardown-for-created-resource.md).
+
 - **`phpqaci.plainPrettyPrinter`** flags `new PhpParser\PrettyPrinter\Standard` in a class under a `PHPStan` namespace: take `PHPStan\Node\Printer\Printer` by constructor injection, or a rule aborts the run once bleeding edge is on.
 
 ### Fixed
