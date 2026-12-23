@@ -11,8 +11,9 @@ use LTS\PHPQA\PHPStan\Rules\ResourceReleaseDetector;
 use LTS\PHPQA\PHPStan\Rules\ResourceReleaseScanner;
 use LTS\PHPQA\PHPStan\Rules\TeardownAttributeReader;
 use LTS\PHPQA\PHPStan\Rules\TestCodeDetector;
+use LTS\PHPQA\PHPStan\Rules\UnreleasedResourceFinder;
 use LTS\PHPQA\Tests\Assets\PHPStan\RequiresTeardown\CustomTeardown;
-use PhpParser\Node\Stmt;
+use PhpParser\Node;
 use PhpParser\Node\Stmt\Class_;
 use PhpParser\NodeFinder;
 use PhpParser\NodeTraverser;
@@ -23,6 +24,7 @@ use PHPStan\Analyser\DependencyTracker;
 use PHPStan\Analyser\NodeCallbackInvoker;
 use PHPStan\Analyser\Scope;
 use PHPStan\Rules\IdentifierRuleError;
+use PHPStan\Rules\LineRuleError;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Small;
@@ -39,6 +41,7 @@ use PHPUnit\Framework\TestCase;
  * @internal
  */
 #[CoversClass(RequireTeardownForCreatedResourceRule::class)]
+#[UsesClass(UnreleasedResourceFinder::class)]
 #[UsesClass(ResourceReleaseDetector::class)]
 #[UsesClass(ResourceReleaseScanner::class)]
 #[UsesClass(TeardownAttributeReader::class)]
@@ -56,8 +59,6 @@ final class RequireTeardownForCreatedResourceRuleTest extends TestCase
 
     private const string UNRELEASED = 'phpqaci.resourceWithoutTeardown';
 
-    private const string RAW = 'phpqaci.rawResourceCreation';
-
     private const string NEVER_RELEASED = 'NeverReleased.php';
 
     public function testItIsRegisteredOnClassNodes(): void
@@ -65,10 +66,13 @@ final class RequireTeardownForCreatedResourceRuleTest extends TestCase
         self::assertSame(Class_::class, $this->rule()->getNodeType());
     }
 
-    public function testTheIdentifiersAreTheDocumentedOnes(): void
+    /**
+     * @param list<array{string, int}> $expected
+     */
+    #[DataProvider('provideFixtures')]
+    public function testItReportsExactlyTheUnreleasedCreations(string $fixture, array $expected): void
     {
-        self::assertSame(self::UNRELEASED, RequireTeardownForCreatedResourceRule::IDENTIFIER);
-        self::assertSame(self::RAW, RequireTeardownForCreatedResourceRule::RAW_CREATION_IDENTIFIER);
+        self::assertSame($expected, $this->findings($this->rule(), self::FIXTURES . $fixture));
     }
 
     /**
@@ -95,23 +99,9 @@ final class RequireTeardownForCreatedResourceRuleTest extends TestCase
 
         yield 'created in a test method while the class has a tearDown' => ['LocalCreationWithClassTearDown.php', [[self::UNRELEASED, 24]]];
 
-        yield 'raw creation never dropped, plain and interpolated' => [
-            'RawCreateWithoutTeardown.php',
-            [[self::RAW, 19], [self::RAW, 24]],
-        ];
-
-        yield 'raw creation dropped in a finally, by a teardown method and in tearDown' => ['RawCreateWithFinallyDrop.php', []];
+        yield "raw creation SQL is the other rule's to report" => ['RawCreateWithoutTeardown.php', []];
 
         yield 'an attributed creator in the test class, and its released use' => ['CreatorWrapper.php', []];
-    }
-
-    /**
-     * @param list<array{string, int}> $expected
-     */
-    #[DataProvider('provideFixtures')]
-    public function testItReportsExactlyTheUnreleasedCreations(string $fixture, array $expected): void
-    {
-        self::assertSame($expected, $this->findings($this->rule(), self::FIXTURES . $fixture));
     }
 
     public function testItReadsAProjectDefinedAttributeWhenConfigured(): void
@@ -168,28 +158,6 @@ final class RequireTeardownForCreatedResourceRuleTest extends TestCase
         self::assertSame([], $this->findingsForCode($this->rule(setupHooks: ['before'], teardownHooks: ['after']), $code));
     }
 
-    public function testAConfiguredRawTeardownMethodReleasesARawCreation(): void
-    {
-        $code = <<<'PHP_WRAP'
-            <?php
-            namespace Acme\App\Tests;
-            final class RawWithHelper
-            {
-                public function testIt(\PDO $connection): void
-                {
-                    $connection->query('CREATE DATABASE scratch');
-                    try {
-                    } finally {
-                        $this->wipe($connection);
-                    }
-                }
-            }
-            PHP_WRAP;
-
-        self::assertSame([[self::RAW, 7]], $this->findingsForCode($this->rule(), $code));
-        self::assertSame([], $this->findingsForCode($this->rule(rawTeardownMethods: ['wipe']), $code));
-    }
-
     public function testProductionCodeIsNotJudged(): void
     {
         $file = self::REPO_ROOT . '/tests/assets/PHPStan/RequiresTeardownProduction/ProvisionsADatabase.php';
@@ -197,7 +165,7 @@ final class RequireTeardownForCreatedResourceRuleTest extends TestCase
 
         self::assertSame([], $this->findings($rule, $file));
         self::assertSame(
-            [[self::RAW, 20], [self::UNRELEASED, 22]],
+            [[self::UNRELEASED, 22]],
             $this->findings($this->rule(), $file),
             'The same code under the project tests/ is judged, so the exemption is the code being production code',
         );
@@ -228,14 +196,12 @@ final class RequireTeardownForCreatedResourceRuleTest extends TestCase
      * @param list<string> $setupHooks
      * @param list<string> $teardownHooks
      * @param list<string> $registrars
-     * @param list<string> $rawTeardownMethods
      */
     private function rule(
         array $teardownAttributes = [RequiresTeardown::class],
         array $setupHooks = ['setUp', 'setUpBeforeClass'],
         array $teardownHooks = ['tearDown', 'tearDownAfterClass'],
         array $registrars = ['register_shutdown_function'],
-        array $rawTeardownMethods = ['dropDatabase', 'dropSchema'],
     ): RequireTeardownForCreatedResourceRule {
         return new RequireTeardownForCreatedResourceRule(
             new TestCodeDetector(self::REPO_ROOT),
@@ -244,7 +210,6 @@ final class RequireTeardownForCreatedResourceRuleTest extends TestCase
             $teardownHooks,
             $registrars,
             ['Tests'],
-            $rawTeardownMethods,
         );
     }
 
@@ -253,7 +218,7 @@ final class RequireTeardownForCreatedResourceRuleTest extends TestCase
      */
     private function findings(RequireTeardownForCreatedResourceRule $rule, string $file): array
     {
-        return self::pairs(...$this->errorsFor($rule, $file));
+        return $this->pairs(...$this->errorsFor($rule, $file));
     }
 
     /**
@@ -264,18 +229,21 @@ final class RequireTeardownForCreatedResourceRuleTest extends TestCase
         $class = new NodeFinder()->findFirstInstanceOf($this->parse($code), Class_::class);
         self::assertInstanceOf(Class_::class, $class);
 
-        return self::pairs(...$rule->processNode($class, $this->scopeFor(self::REPO_ROOT . '/tests/Inline.php')));
+        return $this->pairs(...$rule->processNode($class, $this->scopeFor(self::REPO_ROOT . '/tests/Inline.php')));
     }
 
     /**
      * @return list<array{string, int}>
      */
-    private static function pairs(IdentifierRuleError ...$errors): array
+    private function pairs(IdentifierRuleError ...$errors): array
     {
-        return array_values(array_map(
-            static fn (IdentifierRuleError $error): array => [$error->getIdentifier(), $error->getLine() ?? 0],
-            $errors,
-        ));
+        $pairs = [];
+        foreach ($errors as $error) {
+            self::assertInstanceOf(LineRuleError::class, $error);
+            $pairs[] = [$error->getIdentifier(), $error->getLine()];
+        }
+
+        return $pairs;
     }
 
     /**
@@ -290,7 +258,7 @@ final class RequireTeardownForCreatedResourceRuleTest extends TestCase
     }
 
     /**
-     * @return list<Stmt>
+     * @return list<Node>
      */
     private function parse(string $code): array
     {

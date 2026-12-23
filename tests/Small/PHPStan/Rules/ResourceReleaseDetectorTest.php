@@ -26,11 +26,15 @@ final class ResourceReleaseDetectorTest extends TestCase
 {
     private const string TEST_METHOD = 'testUsesADatabase';
 
+    private const string PROJECT = '/project';
+
+    private const string SET_UP = 'setUp';
+
     private ResourceReleaseDetector $detector;
 
     protected function setUp(): void
     {
-        $this->detector = new ResourceReleaseDetector(new TestCodeDetector('/project'));
+        $this->detector = new ResourceReleaseDetector(new TestCodeDetector(self::PROJECT));
     }
 
     public function testACreationWithNoExitIsNotReleased(): void
@@ -55,7 +59,7 @@ final class ResourceReleaseDetectorTest extends TestCase
 
     public function testATeardownHookReleasesACreationInSetUp(): void
     {
-        self::assertTrue($this->detector->isReleased(10, 'setUp', true));
+        self::assertTrue($this->detector->isReleased(10, self::SET_UP, true));
     }
 
     public function testATeardownHookReleasesACreationInSetUpBeforeClass(): void
@@ -70,15 +74,15 @@ final class ResourceReleaseDetectorTest extends TestCase
 
     public function testACreationInSetUpWithNoReleasingTeardownHookIsNotReleased(): void
     {
-        self::assertFalse($this->detector->isReleased(10, 'setUp', false));
+        self::assertFalse($this->detector->isReleased(10, self::SET_UP, false));
     }
 
     public function testTheSetupHooksAreConfigurable(): void
     {
-        $detector = new ResourceReleaseDetector(new TestCodeDetector('/project'), ['prepareFixture']);
+        $detector = new ResourceReleaseDetector(new TestCodeDetector(self::PROJECT), ['prepareFixture']);
 
         self::assertTrue($detector->isReleased(10, 'prepareFixture', true));
-        self::assertFalse($detector->isReleased(10, 'setUp', true));
+        self::assertFalse($detector->isReleased(10, self::SET_UP, true));
     }
 
     public function testAFileUnderTheProjectsTestsIsJudged(): void
@@ -98,7 +102,7 @@ final class ResourceReleaseDetectorTest extends TestCase
 
     public function testTheTestNamespaceMarkersAreConfigurable(): void
     {
-        $detector = new ResourceReleaseDetector(new TestCodeDetector('/project'), testNamespaceMarkers: ['Spec']);
+        $detector = new ResourceReleaseDetector(new TestCodeDetector(self::PROJECT), testNamespaceMarkers: ['Spec']);
 
         self::assertTrue($detector->isJudged('/project/spec/DatabaseSpec.php', 'Acme\App\Spec\DatabaseSpec'));
         self::assertFalse($detector->isJudged('/project/packages/foo/tests/DatabaseTest.php', 'Vendor\Pkg\Tests\DatabaseTest'));
@@ -106,7 +110,7 @@ final class ResourceReleaseDetectorTest extends TestCase
 
     public function testTheProjectsTestsDirectoryIsJudgedWhateverTheMarkers(): void
     {
-        $detector = new ResourceReleaseDetector(new TestCodeDetector('/project'), testNamespaceMarkers: ['Spec']);
+        $detector = new ResourceReleaseDetector(new TestCodeDetector(self::PROJECT), testNamespaceMarkers: ['Spec']);
 
         self::assertTrue($detector->isJudged('/project/tests/DatabaseTest.php', 'Acme\App\DatabaseCheck'));
     }

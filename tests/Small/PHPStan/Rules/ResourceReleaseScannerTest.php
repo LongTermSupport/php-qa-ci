@@ -6,6 +6,7 @@ namespace LTS\PHPQA\Tests\Small\PHPStan\Rules;
 
 use LTS\PHPQA\PHPStan\Dto\CreatorCallDto;
 use LTS\PHPQA\PHPStan\Rules\ResourceReleaseScanner;
+use PhpParser\Node;
 use PhpParser\Node\Stmt\Class_;
 use PhpParser\Node\Stmt\ClassMethod;
 use PhpParser\NodeFinder;
@@ -99,6 +100,10 @@ final class ResourceReleaseScannerTest extends TestCase
         }
         PHP_WRAP;
 
+    private const string MAKE = 'make';
+
+    private const string DROP = 'drop';
+
     private ResourceReleaseScanner $scanner;
 
     private Class_ $class;
@@ -107,9 +112,12 @@ final class ResourceReleaseScannerTest extends TestCase
     {
         $this->scanner = new ResourceReleaseScanner();
         $nodes         = new ParserFactory()->createForHostVersion()->parse(self::CODE) ?? [];
-        $classes       = new NodeFinder()->findInstanceOf(new NodeTraverser(new NameResolver())->traverse($nodes), Class_::class);
-        self::assertCount(2, $classes);
-        $this->class = $classes[1];
+        $class         = new NodeFinder()->findFirst(
+            new NodeTraverser(new NameResolver())->traverse($nodes),
+            static fn (Node $node): bool => $node instanceof Class_ && 'SampleTest' === $node->name?->toString(),
+        );
+        self::assertInstanceOf(Class_::class, $class);
+        $this->class = $class;
     }
 
     public function testItListsStaticAndConstructorCreatorCallsWithTheirResolvedClass(): void
@@ -117,9 +125,9 @@ final class ResourceReleaseScannerTest extends TestCase
         self::assertEquals(
             [
                 new CreatorCallDto('Acme\App\Support\Database', 'create', 10, 10),
-                new CreatorCallDto('Acme\App\Tests\SampleTest', 'make', 11, 11),
-                new CreatorCallDto('Acme\App\Tests\SampleTest', 'make', 12, 12),
-                new CreatorCallDto('Acme\App\Tests\BaseTest', 'make', 13, 13),
+                new CreatorCallDto('Acme\App\Tests\SampleTest', self::MAKE, 11, 11),
+                new CreatorCallDto('Acme\App\Tests\SampleTest', self::MAKE, 12, 12),
+                new CreatorCallDto('Acme\App\Tests\BaseTest', self::MAKE, 13, 13),
                 new CreatorCallDto('Acme\App\Tests\Process', '__construct', 14, 14),
             ],
             $this->scanner->creatorCalls($this->method('testCreates'), $this->class),
@@ -144,7 +152,7 @@ final class ResourceReleaseScannerTest extends TestCase
     {
         $method = $this->method('testExits');
 
-        self::assertSame([27], $this->scanner->releasingFinallyEndLines($method, $this->class, false, 'drop'));
+        self::assertSame([27], $this->scanner->releasingFinallyEndLines($method, $this->class, false, self::DROP));
         self::assertSame([27], $this->scanner->releasingFinallyEndLines($method, $this->class, false, 'release'));
         self::assertSame([34], $this->scanner->releasingFinallyEndLines($method, $this->class, true, 'missing'));
         self::assertSame([], $this->scanner->releasingFinallyEndLines($method, $this->class, false, 'missing'));
@@ -152,17 +160,17 @@ final class ResourceReleaseScannerTest extends TestCase
 
     public function testItDecidesWhetherATeardownHookReleases(): void
     {
-        self::assertTrue($this->scanner->hooksRelease($this->class, ['tearDown'], false, 'drop'));
+        self::assertTrue($this->scanner->hooksRelease($this->class, ['tearDown'], false, self::DROP));
         self::assertTrue($this->scanner->hooksRelease($this->class, ['TEARDOWN'], false, 'Drop'));
-        self::assertFalse($this->scanner->hooksRelease($this->class, ['tearDownAfterClass'], false, 'drop'));
+        self::assertFalse($this->scanner->hooksRelease($this->class, ['tearDownAfterClass'], false, self::DROP));
         self::assertFalse($this->scanner->hooksRelease($this->class, ['tearDown'], false, 'stop'));
     }
 
     public function testItReadsWhetherAMethodCarriesAnAttribute(): void
     {
-        self::assertTrue($this->scanner->carriesAttribute($this->method('make'), 'Acme\App\Tests\Marker'));
-        self::assertTrue($this->scanner->carriesAttribute($this->method('make'), '\Acme\App\Tests\Marker'));
-        self::assertFalse($this->scanner->carriesAttribute($this->method('make'), 'Acme\App\Other'));
+        self::assertTrue($this->scanner->carriesAttribute($this->method(self::MAKE), 'Acme\App\Tests\Marker'));
+        self::assertTrue($this->scanner->carriesAttribute($this->method(self::MAKE), '\Acme\App\Tests\Marker'));
+        self::assertFalse($this->scanner->carriesAttribute($this->method(self::MAKE), 'Acme\App\Other'));
         self::assertFalse($this->scanner->carriesAttribute($this->method('release'), 'Acme\App\Tests\Marker'));
     }
 
