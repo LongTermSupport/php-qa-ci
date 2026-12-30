@@ -38,6 +38,17 @@ final readonly class ChangelogGit
         return $this->lines($this->required('tag', '--list')->stdout, "\n");
     }
 
+    /**
+     * The tags on HEAD's own history: a release made on another line is not one
+     * this history has shipped.
+     *
+     * @return list<string>
+     */
+    public function mergedTags(): array
+    {
+        return $this->lines($this->required('tag', '--list', '--merged', 'HEAD')->stdout, "\n");
+    }
+
     public function isShallow(): bool
     {
         $result = $this->git('rev-parse', '--is-shallow-repository');
@@ -61,21 +72,22 @@ final readonly class ChangelogGit
     /**
      * Every path that differs between $base and the working tree, committed or
      * not, plus untracked files: what a run here would ship if it were committed.
+     * Both are named from the project root, which may be below the repository's.
      *
      * @return list<string>
      */
     public function changedFiles(string $base): array
     {
-        $changed   = $this->lines($this->required('diff', '--name-only', '-z', '--no-renames', $base, '--')->stdout, "\0");
+        $changed   = $this->lines($this->required('diff', '--relative', '--name-only', '-z', '--no-renames', $base, '--')->stdout, "\0");
         $untracked = $this->lines($this->required('ls-files', '-z', '--others', '--exclude-standard')->stdout, "\0");
 
         return array_values(array_unique([...$changed, ...$untracked]));
     }
 
-    /** A file's contents at a revision, or null when the file does not exist there. */
+    /** A project file's contents at a revision, or null when the file does not exist there. */
     public function fileAt(string $revision, string $path): ?string
     {
-        $object = $revision . ':' . $path;
+        $object = $revision . ':./' . $path;
         if (!$this->git('cat-file', '-e', $object)->succeeded()) {
             return null;
         }

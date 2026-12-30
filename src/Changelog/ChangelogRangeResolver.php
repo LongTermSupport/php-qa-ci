@@ -61,8 +61,8 @@ final readonly class ChangelogRangeResolver
     /** The range the default branch judges: everything since the newest release tag, whichever branch is checked out. */
     public function sinceLastRelease(ChangelogGit $git, ReleaseLine $line): ChangelogRangeDto
     {
-        $tag = $line->latestTag(...$git->tags()) ?? throw new ChangelogHistoryException(\sprintf(
-            'no %s release tag is in this clone, so the changes since the last release cannot be found; fetch the tags (`git fetch --tags`, or %s), or tag the first release %s',
+        $tag = $line->latestTag(...$git->mergedTags()) ?? throw new ChangelogHistoryException(\sprintf(
+            'no %s release tag is on the history of HEAD in this clone, so the changes since the last release cannot be found; fetch the tags (`git fetch --tags`, or %s), or tag the first release %s',
             $line->describe(),
             self::FETCH_ALL,
             $line->tagOf($line->firstVersion()),
