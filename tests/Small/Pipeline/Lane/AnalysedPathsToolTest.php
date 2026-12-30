@@ -387,18 +387,56 @@ final class AnalysedPathsToolTest extends TestCase
     {
         $this->factory->project->write('.git/HEAD', "ref: refs/heads/main\n");
         $this->factory->processes->willFail(128, "fatal: detected dubious ownership in repository\n");
+        $this->factory->processes->willFail(128, "fatal: detected dubious ownership in repository\n");
 
         $result = new AnalysedPathsTool()->run($this->factory->context());
 
         self::assertSame(ToolOutcomeEnum::Failed, $result->outcome);
-        self::assertStringContainsString('detected dubious ownership', $this->factory->output->fetch());
+        self::assertSame('git could not list the project files', $result->summary);
+        self::assertSame(
+            "git cannot list the files of this repository, so no PHP in it is accounted for:\n"
+            . "fatal: detected dubious ownership in repository\n"
+            . self::IDENTIFIER_FOOTER,
+            $this->factory->output->fetch(),
+        );
+        $asked = $this->factory->processes->lastSpec();
+        self::assertSame(['git', 'rev-parse', '--is-inside-work-tree'], $asked->command);
+        self::assertSame($this->factory->project->path, $asked->cwd);
+        self::assertFalse($asked->streamOutput);
+    }
+
+    /** The repository may start above the project, and `.git` there is a file in a linked work tree. */
+    #[Test]
+    public function aRefusedRepositoryAboveTheProjectFailsToo(): void
+    {
+        $root = $this->factory->project->path;
+        $this->factory->project->write('app/.gitkeep', '');
+        $this->factory->project->write('.git', "gitdir: ../elsewhere\n");
+        $this->factory->processes->willFail(128);
+        $this->factory->processes->willFail(128);
+
+        $paths  = $this->factory->paths();
+        $config = $this->factory->builder(paths: new \LTS\PHPQA\Pipeline\Config\Dto\ProjectPathsDto(
+            projectRoot: $root . '/app',
+            libraryRoot: $paths->libraryRoot,
+            binDir: $paths->binDir,
+            srcDir: $paths->srcDir,
+            testsDir: $paths->testsDir,
+            projectConfigDir: $paths->projectConfigDir,
+            varDir: $paths->varDir,
+            cacheDir: $paths->cacheDir,
+            pharDir: $paths->pharDir,
+            configDefaultsDir: $paths->configDefaultsDir,
+        ))->build();
+
+        self::assertSame(ToolOutcomeEnum::Failed, new AnalysedPathsTool()->run($this->factory->context($config))->outcome);
     }
 
     /** git lists a submodule as one entry, so its PHP has to be read from the disk. */
     #[Test]
     public function phpInASubmoduleIsAccountedFor(): void
     {
-        $this->factory->project->write('.gitmodules', "[submodule \"pay\"]\n\tpath = modules/pay\n\turl = ../pay\n");
+        $this->factory->project->write('.gitmodules', "[submodule \"gone\"]\n\tpath = modules/gone\n[submodule \"pay\"]\n\tpath = modules/pay\n\turl = ../pay\n");
         $this->factory->project->write('modules/pay/src/Pay.php', self::PHP);
         $this->factory->project->write('modules/pay/vendor/autoload.php', self::PHP);
         $this->tracked(self::SRC_FILE, '.gitmodules', 'modules/pay');

@@ -201,12 +201,11 @@ final readonly class AnalysedPathsTool implements ToolInterface
             return [];
         }
 
-        \Safe\preg_match_all('~^[ \t]*path[ \t]*=[ \t]*(.+?)[ \t]*$~m', \Safe\file_get_contents($manifest), $matches);
-
         $files = [];
-        foreach ($matches[1] ?? [] as $submodule) {
-            $directory = $projectRoot . self::SEPARATOR . $submodule;
-            if (!is_dir($directory)) {
+        foreach (explode("\n", \Safe\file_get_contents($manifest)) as $line) {
+            [$key, $value] = [...explode('=', $line, 2), ''];
+            $directory     = $projectRoot . self::SEPARATOR . trim($value);
+            if ('path' !== trim($key) || !is_dir($directory)) {
                 continue;
             }
 
