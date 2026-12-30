@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace LTS\PHPQA\Pipeline\Lane;
 
-use LTS\PHPQA\ManagedSource\ManagedSourceGenerator;
 use LTS\PHPQA\PackageType\ProjectComposerTypeReader;
 use LTS\PHPQA\PHPStan\Rules\RuleIdentifierInterface;
 use LTS\PHPQA\Pipeline\Config\IgnoredPaths;
@@ -161,9 +160,7 @@ final readonly class DeadCodeTool implements ToolInterface
         }
 
         $neon .= new TmpDirNeon($this->tmpDirProbe)->forLaneFrom($context, self::LABEL, self::CACHE_DIR, $parameters);
-        // Managed source is generated and drift-checked, so the project cannot edit a finding away,
-        // and an attribute class is read by reflection, never constructed: the detector cannot see its use.
-        $neon .= new ExcludePathsNeon()->parameters(new IgnoredPaths($paths->projectRoot, ...$config->pathsToIgnore, ...new ManagedSourceGenerator()->managedPaths($paths->projectRoot)));
+        $neon .= new ExcludePathsNeon()->parameters(IgnoredPaths::of($config));
         $neon .= "    shipmonkDeadCode:\n        usageExcluders:\n            tests:\n                enabled: true\n";
 
         \Safe\file_put_contents($wrapper, $neon);

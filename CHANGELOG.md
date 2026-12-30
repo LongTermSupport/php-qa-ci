@@ -36,7 +36,8 @@ the release and its tag. The full rules are in
 - **The PHP 8.5 Rector config no longer rewrites string class names to `::class`.** Rector 2.9 also rewrites a name inside a longer string, naming classes PHPStan then cannot find, so `StringClassNameToClassConstantRector` is skipped.
 
 - **The PHPStan lane no longer aborts with bleedingEdge on.** Three shipped collectors and a helper printed expressions with a plain php-parser printer, which cannot print the node types PHPStan adds once its bleeding-edge toggles are on; they now use PHPStan's own printer.
-- The dead-code lane no longer reports the generated, uneditable FactorySealedBy attribute as dead code; managed source files are left out of its analysis.
+
+- The dead-code lane no longer reports the generated, uneditable `FactorySealedBy` attribute: its constructor and property are tagged `@api`, and the file is still analysed. Run `composer update` to regenerate it, and commit the change.
 
 - The changelog check no longer fails every branch run when the release-version policy cannot be resolved from composer.json (for example a require.php of ^8.4 || ^8.5 under the locked-major policy); a branch run reports the release range as not judged, and the default-branch run still fails on it.
 
