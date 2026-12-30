@@ -27,6 +27,7 @@ the release and its tag. The full rules are in
 
 ### Changed — breaking
 
+- **The `shellCheck`, `actionsQa` and `branchNamePolicy` lanes fail, rather than skip, when git will not read the repository, and can newly fail a run that passed.** A checkout owned by another user was reported as "not a git work tree" and nothing was checked. The lane now prints git's answer. The same applies where git is not installed or the `.git` is broken; a project in no repository still skips.
 - **`phpqaci.emptyCatchBlock` reports a catch block that holds only a comment, and can newly fail a project that passed.** The rule page always said such a block fires, but it passed. Log, rethrow or return in the block.
 - **PHPArkitect now analyses files that only have `Generated` in their name or a directory's, and can newly fail a project that passed.** The shipped class set left out any path containing the word, such as `InvoiceGeneratedEvent.php`; it now leaves out only directories named exactly `Generated`.
 - **`phpqaci.rawSql` reports interpolated and formatted SQL, and can newly fail a project that passed.** `"... {$id}"`, `sprintf()` and `vsprintf()` in the SQL argument now fire as concatenation does; pass values as bound parameters. SQL built in a variable beforehand is still not traced. The message now begins "SQL built from strings", which matters only to an `ignoreErrors` entry matching the old text.

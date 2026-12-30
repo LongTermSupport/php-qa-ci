@@ -142,8 +142,8 @@ version="$(php -d display_errors=stderr "$phar" --version | awk 'NR==1')"
 - Exit `0` passes, exit `1` is findings and fails, anything else is a **crash** — ShellCheck
   returns `2` when it cannot read a file, and reporting that as a finding would hide a broken
   checkout behind a fixable-looking failure.
-- A project that is not a git work tree skips with a reason: there is no tracked file set to
-  check against.
+- A project in no git repository skips with a reason: there is no tracked file set to check
+  against. A repository git will not read (another user's checkout, say) fails with git's answer.
 
 ## How to fix a failure
 

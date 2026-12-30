@@ -42,6 +42,7 @@ use PHPUnit\Framework\TestCase;
 #[UsesClass(ProcessSpecDto::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Tool\Dto\ToolResultDto::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Tool\ToolContext::class)]
+#[UsesClass(\LTS\PHPQA\Pipeline\Lane\Git\GitRepository::class)]
 #[UsesClass(ToolOutcomeEnum::class)]
 #[UsesClass(\LTS\PHPQA\Changelog\ReleaseVersionPolicy::class)]
 #[Small]
@@ -281,6 +282,24 @@ final class ShellCheckToolTest extends TestCase
 
         self::assertSame(ToolOutcomeEnum::Skipped, $result->outcome);
         self::assertStringContainsString('not a git work tree', $result->summary);
+    }
+
+    /** A repository git will not read is no reason to say nothing was wrong. */
+    #[Test]
+    public function aRepositoryGitRefusesToReadFailsWithItsAnswer(): void
+    {
+        $this->factory->project->write('.git/HEAD', "ref: refs/heads/main\n");
+        $this->factory->processes->willFail(128, "fatal: detected dubious ownership in repository\n");
+
+        $result = $this->tool()->run($this->factory->context());
+
+        self::assertSame(ToolOutcomeEnum::Failed, $result->outcome);
+        self::assertSame('git could not list the project files', $result->summary);
+        self::assertStringStartsWith(
+            'git cannot read the repository at ' . $this->factory->project->path . ", so no shell script was checked:\n"
+            . "fatal: detected dubious ownership in repository\n",
+            $this->factory->output->fetch(),
+        );
     }
 
     #[Test]

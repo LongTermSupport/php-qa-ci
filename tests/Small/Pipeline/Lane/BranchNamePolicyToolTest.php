@@ -43,6 +43,7 @@ use PHPUnit\Framework\TestCase;
 #[UsesClass(\LTS\PHPQA\Pipeline\Process\PhpInvoker::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Tool\Dto\ToolResultDto::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Tool\ToolContext::class)]
+#[UsesClass(\LTS\PHPQA\Pipeline\Lane\Git\GitRepository::class)]
 #[UsesClass(ToolOutcomeEnum::class)]
 #[UsesClass(\LTS\PHPQA\Changelog\ReleaseVersionPolicy::class)]
 #[Small]
@@ -101,6 +102,8 @@ final class BranchNamePolicyToolTest extends TestCase
         TXT;
 
     private const string IDENTIFIER_LINE = "\n🪪  phpqaci.branchNamePolicy  (vendor/bin/rule-doc phpqaci.branchNamePolicy)\n";
+
+    private const string REFUSAL = "fatal: detected dubious ownership in repository\n";
 
     private ContextFactory $factory;
 
@@ -227,14 +230,32 @@ final class BranchNamePolicyToolTest extends TestCase
     public function outsideAWorkTreeAndOnADetachedHeadTheLaneSkips(): void
     {
         $factory = ContextFactory::create();
-        $factory->processes->willFail(128, 'not a git repository');
+        $factory->processes->willFail(128, 'not a git repository')->willFail(128, 'not a git repository');
         self::assertSame(ToolOutcomeEnum::Skipped, new BranchNamePolicyTool()->run($factory->context())->outcome);
         self::assertStringContainsString('No git repository detected', $factory->output->fetch());
         $factory->project->remove();
 
-        $this->factory->processes->willSucceed("HEAD\n");
+        $this->factory->processes->willSucceed("HEAD\n")->willSucceed("true\n");
         self::assertSame(ToolOutcomeEnum::Skipped, new BranchNamePolicyTool()->run($this->factory->context())->outcome);
         self::assertStringContainsString('Detached HEAD', $this->factory->output->fetch());
+    }
+
+    /** A repository git will not read is not a detached HEAD, and its branch is unjudged. */
+    #[Test]
+    public function aRepositoryGitRefusesToReadFailsWithItsAnswer(): void
+    {
+        $this->factory->project->write('.git/HEAD', "ref: refs/heads/main\n");
+        $this->factory->processes->willFail(128, self::REFUSAL)->willFail(128, self::REFUSAL);
+
+        $result = new BranchNamePolicyTool()->run($this->factory->context());
+
+        self::assertSame(ToolOutcomeEnum::Failed, $result->outcome);
+        self::assertSame('git could not read the repository', $result->summary);
+        self::assertStringStartsWith(
+            'git cannot read the repository at ' . $this->factory->project->path . ", so no branch name was judged:\n"
+            . self::REFUSAL,
+            $this->factory->output->fetch(),
+        );
     }
 
     /**

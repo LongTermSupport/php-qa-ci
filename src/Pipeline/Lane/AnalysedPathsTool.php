@@ -8,6 +8,7 @@ use LTS\PHPQA\PHPStan\Rules\RuleIdentifierInterface;
 use LTS\PHPQA\Pipeline\Config\Dto\QaConfigDto;
 use LTS\PHPQA\Pipeline\Lane\AnalysedPaths\AnalysedPathsAudit;
 use LTS\PHPQA\Pipeline\Lane\AnalysedPaths\Dto\AnalysedPathsVerdictDto;
+use LTS\PHPQA\Pipeline\Lane\Git\GitRepository;
 use LTS\PHPQA\Pipeline\Process\Dto\ProcessResultDto;
 use LTS\PHPQA\Pipeline\Process\Dto\ProcessSpecDto;
 use LTS\PHPQA\Pipeline\Tool\Dto\ToolResultDto;
@@ -61,7 +62,7 @@ final readonly class AnalysedPathsTool implements ToolInterface
         }
 
         $root       = rtrim($config->paths->projectRoot, self::SEPARATOR);
-        $repository = $this->repository($root);
+        $repository = new GitRepository()->enclosing($root);
         $files      = $this->files->files($context);
         if (null === $files) {
             return $this->unlisted($context, $repository, $root);
@@ -162,21 +163,6 @@ final readonly class AnalysedPathsTool implements ToolInterface
         $context->writeIdentifier(self::IDENTIFIER);
 
         return ToolResultDto::failed('git could not list the project files');
-    }
-
-    /** The nearest of the directory and those above it holding a `.git`, or null. */
-    private function repository(string $directory): ?string
-    {
-        do {
-            if (file_exists($directory . self::SEPARATOR . '.git')) {
-                return $directory;
-            }
-
-            $child     = $directory;
-            $directory = \dirname($directory);
-        } while ($child !== $directory);
-
-        return null;
     }
 
     private function listing(ToolContext $context, string $directory): ProcessResultDto

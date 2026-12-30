@@ -30,7 +30,13 @@ final readonly class GitBranches
             return true;
         }
 
-        return $this->git('rev-parse', '--is-inside-work-tree')->succeeded();
+        return $this->workTreeProbe()->succeeded();
+    }
+
+    /** git's answer to whether this is a work tree; it fails outside one and where git will not read one. */
+    public function workTreeProbe(): ProcessResultDto
+    {
+        return $this->git('rev-parse', '--is-inside-work-tree');
     }
 
     /** The current branch, or null when detached. */
