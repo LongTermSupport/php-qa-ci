@@ -25,6 +25,10 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+### Changed — breaking
+
+- **This line requires PHP 8.6** (`"php": "^8.6"`). The shipped workflow templates select 8.6 and fall back to it. A project on PHP 8.5 stays on the `php8.5` branch.
+
 ### Added
 
 - **`phpqaci.plainPrettyPrinter`** flags `new PhpParser\PrettyPrinter\Standard` in a class under a `PHPStan` namespace: take `PHPStan\Node\Printer\Printer` by constructor injection, or a rule aborts the run once bleeding edge is on.

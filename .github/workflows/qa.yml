@@ -120,6 +120,7 @@ on:
       - main
       - master
       - php8.5
+      - php8.6
     # A push that changes only documentation starts no run. Markdown that changes how agents and
     # tools behave, the workflows, and CHANGELOG.md stay in: the release workflow runs after a
     # green push run, and merging a release pull request changes CHANGELOG.md and nothing else.
@@ -284,14 +285,14 @@ jobs:
 
       # The newest version listed that appears in composer.json's php
       # constraint; add a newer version to the front of the list when you move
-      # to it. Falls back to 8.5 for a project that states no php constraint.
+      # to it. Falls back to 8.6 for a project that states no php constraint.
       - name: Detect PHP version from composer.json
         if: ${{ needs.scope.outputs.scope != 'docs' }}
         id: php
         run: |
-          CONSTRAINT=$(jq -r '.require.php // "^8.5"' composer.json)
-          PHP_VERSION=8.5
-          for V in 8.5 8.4 8.3 8.2 8.1 8.0; do
+          CONSTRAINT=$(jq -r '.require.php // "^8.6"' composer.json)
+          PHP_VERSION=8.6
+          for V in 8.6 8.58.4 8.3 8.2 8.1 8.0; do
             if [[ "$CONSTRAINT" == *"$V"* ]]; then PHP_VERSION="$V"; break; fi
           done
           echo "Found PHP constraint $CONSTRAINT, using PHP $PHP_VERSION"

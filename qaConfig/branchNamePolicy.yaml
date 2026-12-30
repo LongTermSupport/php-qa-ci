@@ -9,3 +9,4 @@ extra_exempt_branches:
   - php8.3
   - php8.4
   - php8.5
+  - php8.6
