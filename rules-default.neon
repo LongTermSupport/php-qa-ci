@@ -66,6 +66,10 @@ rules:
     # throws on the case it was written for. Rector's Safe set makes the rewrite.
     # docs/phpstan-rules/forbid-safe-call-compared-to-false.md
     - LTS\PHPQA\PHPStan\Rules\ForbidSafeCallComparedToFalseRule
+    # ForbidRawSqlRule — no concatenation into the SQL argument of a PDO, mysqli
+    # or DBAL connection; the receiver's type decides.
+    # docs/phpstan-rules/forbid-raw-sql.md
+    - LTS\PHPQA\PHPStan\Rules\ForbidRawSqlRule
 
 # ─────────────────────────────────────────────────────────────────────────────
 # RequireSensitiveParameterAttributeRule — keep passwords/secrets out of traces.

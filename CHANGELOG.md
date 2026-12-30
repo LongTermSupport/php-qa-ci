@@ -25,6 +25,10 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+### Changed — breaking
+
+- **`phpqaci.rawSql` runs in every project, and can newly fail one that passed.** It moved from `rules-optional-symfony.neon` to `rules-default.neon`: no string concatenation in the SQL argument of a `PDO`, `mysqli` or Doctrine DBAL connection, `query()`, `exec()` and DBAL's `fetch*()` and `iterate*()` now included, and even where only constants are joined. Pass values as bound parameters. The receiver's type now decides, so another class's `prepare()`, or a receiver PHPStan cannot type, is no longer reported; nor is concatenation in the other arguments.
+
 ## 85.22.0 — 2026-12-30
 
 ### Changed — breaking
