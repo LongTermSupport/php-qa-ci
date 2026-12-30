@@ -29,6 +29,7 @@ the release and its tag. The full rules are in
 
 - **A malformed setting refuses the run, and can newly fail one that passed.** `mutationScoreIndicator=85%` enforced the default, and `QA_READONLY=yes` left the run writable. A switch takes `1`, `true`, `0` or `false`, and a number takes digits; `CI` and `GITHUB_ACTIONS` are excepted.
 - **Agent mode says when the lane was skipped** instead of printing nothing.
+- **`qa -p` refuses a path that does not exist, and can newly fail a run that passed.** A typo, or a path given relative to a subdirectory, was accepted and the lane passed having read no file. Name the path from the project root.
 
 ## 85.24.0 — 2026-12-30
 
