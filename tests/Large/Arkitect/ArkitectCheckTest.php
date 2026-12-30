@@ -277,6 +277,43 @@ final class ArkitectCheckTest extends TestCase
     }
 
     /**
+     * Generated code is a directory named Generated. A class or a directory
+     * that only has the word in its name is the project's own code.
+     */
+    public function testOnlyADirectoryNamedGeneratedIsLeftOut(): void
+    {
+        $project = TempDir::create('phpqaci-ark-generated');
+
+        try {
+            $project->write('autoload.php', "<?php\n\ndeclare(strict_types=1);\n");
+            foreach (['Generated/Client', 'Event/InvoiceGeneratedEvent', 'PreGenerated/Draft'] as $path) {
+                $project->write('src/' . $path . '.php', \sprintf(
+                    "<?php\n\ndeclare(strict_types=1);\n\nnamespace ArkitectFixture\\%s;\n\ninterface %s\n{\n}\n",
+                    str_replace('/', '\\', \dirname($path)),
+                    basename($path),
+                ));
+            }
+
+            [$exitCode, $output] = $this->runCheckConfig(
+                self::ENTRY_CONFIG,
+                $project->path . self::AUTOLOAD,
+                [
+                    'PHPQACI_ARKITECT_SRC_DIR'       => $project->path . '/src',
+                    'PHPQACI_ARKITECT_RULES_DEFAULT' => self::DEFAULT_RULES,
+                    'PHPQACI_ARKITECT_CLASS_SET'     => self::CLASS_SET,
+                ],
+            );
+        } finally {
+            $project->remove();
+        }
+
+        self::assertSame(1, $exitCode, "Expected the two interfaces to be reported, got:\n" . $output);
+        self::assertStringContainsString('ArkitectFixture\Event\InvoiceGeneratedEvent has 1 violations', $output);
+        self::assertStringContainsString('ArkitectFixture\PreGenerated\Draft has 1 violations', $output);
+        self::assertStringNotContainsString('ArkitectFixture\Generated\Client has', $output);
+    }
+
+    /**
      * The shipped consumer API-boundary factory: a consumer that reaches the
      * library only through its public @api namespace passes. Proves the
      * PHPQACI_ARKITECT_CONSUMER_API_BOUNDARY factory wiring works end-to-end and
