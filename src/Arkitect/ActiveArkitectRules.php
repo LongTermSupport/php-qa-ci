@@ -49,7 +49,8 @@ final readonly class ActiveArkitectRules
     /** @throws RuntimeException when the configuration cannot be loaded */
     public function list(string $projectRoot): ActiveArkitectRulesDto
     {
-        $projectRoot = rtrim($projectRoot, '/');
+        // Absolute, because the child runs in the root and would resolve a relative one twice.
+        $projectRoot = \Safe\realpath($projectRoot);
         $qaConfig    = new ProjectQaConfigReader()->read($projectRoot, $this->qaCiRoot);
         $env         = new EnvironmentReader(EnvironmentReader::fromProcess());
         if (!($qaConfig->useArkitect ?? $env->bool('useArkitect', true))) {
