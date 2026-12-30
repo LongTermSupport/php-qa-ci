@@ -22,17 +22,18 @@ final readonly class TurboFreshness
     /** What fixes a stale or missing binary. */
     private const string REFRESH_COMMAND = 'php bin/turbo-install';
 
-    /** null asks the running PHP, the one the binary is fetched for. */
+    /** null asks the PHP problem() is told of, or else the running one. */
     public function __construct(private ?TurboPlatform $platform = null)
     {
     }
 
     /**
-     * @param string $pharDir the directory holding turbo-ext.json and the turbo-ext/ directory
+     * @param string      $pharDir   the directory holding turbo-ext.json and the turbo-ext/ directory
+     * @param string|null $phpBinary the PHP that runs PHPStan; the running one when null
      *
      * @return string|null one plain line saying what is wrong and how to fix it, null when nothing is
      */
-    public function problem(string $pharDir): ?string
+    public function problem(string $pharDir, ?string $phpBinary = null): ?string
     {
         $manifestPath = $pharDir . '/' . basename(TurboManifest::PATH);
         if (!is_file($manifestPath)) {
@@ -40,7 +41,7 @@ final readonly class TurboFreshness
         }
 
         $manifest = TurboManifest::fromJson(\Safe\file_get_contents($manifestPath));
-        $platform = $this->platform ?? TurboPlatform::fromRuntime();
+        $platform = $this->platform ?? (null === $phpBinary ? TurboPlatform::fromRuntime() : TurboPlatform::ofPhp($phpBinary));
 
         /** @var array<array-key, string> $pins path under turbo-ext/ => pinned SHA-256 */
         $pins = [];

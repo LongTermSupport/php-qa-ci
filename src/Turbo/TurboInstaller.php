@@ -8,6 +8,7 @@ use LTS\PHPQA\Filesystem\TemporaryDirectory;
 use LTS\PHPQA\Installer\InstallerOutput;
 use LTS\PHPQA\Installer\InstallerOutputsInterface;
 use LTS\PHPQA\PhpstanDocs\PhpstanDocsCatalogue;
+use LTS\PHPQA\Pipeline\Config\EnvironmentReader;
 use RuntimeException;
 use Symfony\Component\Console\Output\ConsoleOutputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -93,7 +94,8 @@ final readonly class TurboInstaller implements InstallerOutputsInterface
     {
         return new self(
             GitHubTurboReleaseSource::overHttp($output->getErrorOutput()),
-            TurboPlatform::fromRuntime(),
+            // The PHP bin/qa runs PHPStan under, chosen as bin/qa chooses it.
+            TurboPlatform::ofPhp(new EnvironmentReader(EnvironmentReader::fromProcess())->string('PHP_QA_CI_PHP_EXECUTABLE') ?? 'php'),
             null !== new ExecutableFinder()->find('phive'),
             $output,
             $output->getErrorOutput(),

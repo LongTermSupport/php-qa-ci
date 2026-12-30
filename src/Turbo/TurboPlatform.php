@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace LTS\PHPQA\Turbo;
 
+use RuntimeException;
 use Safe\Exceptions\FilesystemException;
+use Symfony\Component\Process\Exception\ProcessSignaledException;
+use Symfony\Component\Process\Exception\ProcessTimedOutException;
+use Symfony\Component\Process\Process;
 
 /**
  * The axes that pick PHPStan's Turbo binary for a host: operating system, CPU, C library, PHP
@@ -46,6 +50,15 @@ final readonly class TurboPlatform
     /** Present on Alpine, whose PHP packages are built against musl. */
     private const string ALPINE_RELEASE = '/etc/alpine-release';
 
+    /** What a PHP asked about itself runs: the values fromRuntime() reads, as JSON. */
+    private const string PROBE = '$maps=is_readable("/proc/self/maps")?file_get_contents("/proc/self/maps"):false;'
+        . 'echo json_encode(["os"=>PHP_OS_FAMILY,"machine"=>php_uname("m"),'
+        . '"musl"=>$maps===false?null:str_contains($maps,"/ld-musl-"),"alpine"=>is_file("/etc/alpine-release"),'
+        . '"minor"=>PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION,"zts"=>(bool)PHP_ZTS,"debug"=>(bool)PHP_DEBUG]);';
+
+    /** Seconds a PHP may take to describe itself. */
+    private const float PROBE_TIMEOUT = 30.0;
+
     /**
      * @param string $os       PHP_OS_FAMILY
      * @param string $machine  php_uname('m')
@@ -78,6 +91,46 @@ final readonly class TurboPlatform
         }
 
         return self::fromProcess(\PHP_OS_FAMILY, php_uname('m'), $maps, is_file($alpineRelease));
+    }
+
+    /**
+     * The platform of the PHP at $phpBinary, asked of that PHP: it is the one that loads the
+     * extension when it runs PHPStan, and it need not be this one. Where it fails or says
+     * something else, PHPStan does not run under it either, and the running PHP's platform stands.
+     *
+     * @throws RuntimeException when a signal kills it or it hangs, which is not an answer to pass over
+     */
+    public static function ofPhp(string $phpBinary): self
+    {
+        $process = new Process([$phpBinary, '-d', 'display_errors=stderr', '-r', self::PROBE], timeout: self::PROBE_TIMEOUT);
+        try {
+            $process->run();
+        } catch (ProcessSignaledException $signaled) {
+            throw new RuntimeException(\sprintf(
+                '%s was killed by signal %d while being asked for its platform',
+                $phpBinary,
+                $signaled->getSignal(),
+            ), 0, $signaled);
+        } catch (ProcessTimedOutException $timedOut) {
+            throw new RuntimeException($phpBinary . ' did not answer when asked for its platform', 0, $timedOut);
+        }
+
+        $said = $process->getOutput();
+        if (!$process->isSuccessful() || !json_validate($said)) {
+            return self::fromRuntime();
+        }
+
+        $php = \Safe\json_decode($said, true);
+        if (!\is_array($php) || !\is_string($php['os'] ?? null) || !\is_string($php['machine'] ?? null) || !\is_string($php['minor'] ?? null)) {
+            return self::fromRuntime();
+        }
+
+        $libc = '';
+        if (self::LINUX === $php['os']) {
+            $libc = true === ($php['musl'] ?? $php['alpine'] ?? null) ? 'musl' : 'gnu';
+        }
+
+        return new self($php['os'], $php['machine'], $libc, $php['minor'], true === ($php['zts'] ?? null), true === ($php['debug'] ?? null));
     }
 
     /**
