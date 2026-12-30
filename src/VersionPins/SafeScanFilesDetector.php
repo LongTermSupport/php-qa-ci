@@ -30,8 +30,9 @@ final readonly class SafeScanFilesDetector
      *
      * @return list<string> one message per safe entry that is not the file
      *                      safe loads on that PHP version; empty when every
-     *                      safe entry is the loaded one (non-safe entries and
-     *                      entries whose dispatcher is absent are not judged)
+     *                      safe entry is the loaded one (non-safe entries,
+     *                      `8.*` version globs and entries whose dispatcher is
+     *                      absent are not judged)
      */
     public function check(string $projectRoot, string $phpMajorMinor, string ...$scanFiles): array
     {
