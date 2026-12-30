@@ -442,6 +442,7 @@ rules:
 | `ForbidDebugOutputFunctionsRule`          | `rules-optional.neon`           | `var_dump`, `print_r` and `var_export` left printing; the return-string forms are allowed            |
 | `ForbidProcessStreamRule`                 | `rules-optional.neon`           | `STDIN`, `STDOUT`, `STDERR` and the like inside a class or function — take the stream as a parameter |
 | `ForbidUnisolatedGitProcessRule`          | `rules-optional.neon`           | A test that runs git without `GIT_CONFIG_GLOBAL` and `GIT_CONFIG_NOSYSTEM` set                       |
+| `ForbidUnboundedStartedProcessRule`       | `rules-optional.neon`           | A `Process` started with `start()` whose command is not led by `timeout` with a non-zero duration    |
 | `ForbidUnhandledProcessSignalRule`        | `rules-optional.neon`           | `Process::run()`, `mustRun()` or `wait()` with no catch of `ProcessSignaledException`                |
 | `ForbidBuildConstantTypeDependentUseRule` | `rules-optional.neon`           | `PHP_ZTS` or `PHP_DEBUG` compared strictly or made a string — a bool or an int by PHP version        |
 | `ForbidHandFormattedExitCodeRule`         | `rules-optional.neon`           | A child's exit code put into text by hand — use `describeExit()`                                     |

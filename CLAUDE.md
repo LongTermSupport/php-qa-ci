@@ -101,6 +101,7 @@ dir) prints its page offline.
 - `phpqaci.processStream` — No `STDIN`/`STDOUT`/`STDERR` inside a class or function; take the stream as a parameter (`docs/phpstan-rules/forbid-process-stream.md`)
 - `phpqaci.unvalidatedRegexPattern` — A regex pattern the code does not own is compiled where a bad one is reported by name (`docs/phpstan-rules/forbid-unvalidated-regex-pattern.md`)
 - `phpqaci.unisolatedGitProcess` — git in a test runs isolated from the host's git configuration (`docs/phpstan-rules/forbid-unisolated-git-process.md`)
+- `phpqaci.unboundedStartedProcess` — A Process started in the background has a lifetime bound of its own (`docs/phpstan-rules/forbid-unbounded-started-process.md`)
 - `phpqaci.unhandledProcessSignal` — A Process whose child a signal kills is reported by name (`docs/phpstan-rules/forbid-unhandled-process-signal.md`)
 - `phpqaci.phpWarningsInCapturedOutput` — PHP run with its output captured sends its warnings to stderr (`docs/phpstan-rules/forbid-php-warnings-in-captured-output.md`)
 - `phpqaci.numericStringArrayKey` — An array keyed by a string that may be all digits is not string-keyed (`docs/phpstan-rules/forbid-numeric-string-array-key.md`)

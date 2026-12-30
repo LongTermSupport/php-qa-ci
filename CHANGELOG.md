@@ -27,6 +27,7 @@ the release and its tag. The full rules are in
 
 ### Added
 
+- **An optional PHPStan rule, `phpqaci.unboundedStartedProcess`, reports a Symfony `Process` started in the background with no lifetime bound of its own.** A `Process` built with `new Process(...)` or `Process::fromShellCommandline(...)` and started with `->start()`, directly or through a chain of calls, must have a command led by `timeout` with a non-zero duration (`-k`, `--kill-after`, `-s` and `--signal` values are not read as the duration). Without it, a child that is idle, such as a test web server started with `php -S`, outlives a starter that is killed, because the stop in a `finally` never runs. It complements `phpqaci.processStopOnThrow`, which covers a starter that throws, and applies to all code. Stop such a child with a grace longer than `--kill-after`: SIGKILL on `timeout` removes the bound. It is in `rules-optional.neon`; see `vendor/bin/rule-doc phpqaci.unboundedStartedProcess`.
 - **`phpqaci.plainPrettyPrinter`** flags `new PhpParser\PrettyPrinter\Standard` in a class under a `PHPStan` namespace: take `PHPStan\Node\Printer\Printer` by constructor injection, or a rule aborts the run once bleeding edge is on.
 
 ### Fixed
