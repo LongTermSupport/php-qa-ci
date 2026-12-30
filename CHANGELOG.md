@@ -25,6 +25,8 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+## 85.24.0 — 2026-12-30
+
 ### Changed — breaking
 
 - **`qa -p` refuses a path that does not exist, and can newly fail a run that passed.** A typo, or a path given relative to a subdirectory, was accepted and the lane passed having read no file. Name the path from the project root.
