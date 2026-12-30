@@ -11,6 +11,8 @@ namespace Doctrine\DBAL {
         public function executeStatement(string $sql): void {}
 
         public function prepare(string $sql): void {}
+
+        public function fetchOne(string $query): void {}
     }
 }
 
@@ -29,7 +31,7 @@ namespace LTS\PHPQA\Tests\Assets\PHPStan\RawSql {
         public function executeQuery(string $what): void {}
     }
 
-    function run(\PDO $pdo, ?\PDO $maybe, \mysqli $mysqli, Connection $dbal, AppConnection $app, Unrelated $other, mixed $unknown, string $id, string $method): void
+    function run(\PDO $pdo, ?\PDO $maybe, \mysqli $mysqli, Connection $dbal, AppConnection $app, Unrelated $other, mixed $unknown, string $id, string $method, \mysqli|false $connected, \PDO|Connection $either, \PDO|Unrelated $perhaps, \PDO&\Countable $doubled): void
     {
         $pdo->prepare('SELECT ' . $id);
         $pdo->query('SELECT ' . $id);
@@ -43,8 +45,17 @@ namespace LTS\PHPQA\Tests\Assets\PHPStan\RawSql {
         $dbal->executeQuery('SELECT ' . $id);
         $dbal->ExecuteStatement('DELETE ' . $id);
         $app->prepare(trim('SELECT ' . $id));
+        $connected->query('SELECT ' . $id);
+        $either->prepare('SELECT ' . $id);
+        $doubled->query('SELECT ' . $id);
+        $dbal->executeQuery(params: [$id], sql: 'SELECT ' . $id);
+        $dbal->fetchOne('SELECT ' . $id);
 
         // None of these fires.
+        $dbal->executeQuery($id, ['q' => '%' . $id . '%']);
+        $mysqli->execute_query($id, ['%' . $id]);
+        $dbal->executeQuery(params: ['%' . $id], sql: $id);
+        $perhaps->prepare('a' . $id);
         $pdo->prepare('SELECT ?');
         $dbal->executeQuery($id);
         $pdo->quote('a' . $id);
