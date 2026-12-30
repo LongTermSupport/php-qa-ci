@@ -31,7 +31,9 @@ final class WorkflowBaseGateDetectorFalsePassTest extends TestCase
 
     private const string RUN = "        run: git merge-base --is-ancestor \"origin/\${BASE_REF}\" HEAD\n";
 
-    private const string STEP = "      - name: Gate\n" . self::ENV . self::RUN;
+    private const string NAMED = "      - name: Gate\n";
+
+    private const string STEP = self::NAMED . self::ENV . self::RUN;
 
     private const string GATE_JOB = "  gate:\n    steps:\n" . self::STEP;
 
@@ -61,7 +63,7 @@ final class WorkflowBaseGateDetectorFalsePassTest extends TestCase
 
         yield 'the gate may fail' => $inOneJob(self::STEP . "        continue-on-error: true\n");
 
-        yield 'the gate swallows its failure' => $inOneJob("      - name: Gate\n" . self::ENV . "        run: git merge-base --is-ancestor \"origin/\${BASE_REF}\" HEAD || true\n");
+        yield 'the gate swallows its failure' => $inOneJob(self::NAMED . self::ENV . "        run: git merge-base --is-ancestor \"origin/\${BASE_REF}\" HEAD || true\n");
 
         yield 'the gate runs on push only' => $inOneJob("      - if: github.event_name == 'push'\n" . self::ENV . self::RUN);
 
@@ -79,7 +81,7 @@ final class WorkflowBaseGateDetectorFalsePassTest extends TestCase
 
         yield 'the gate runs on push only, folded' => $inOneJob("      - if: >-\n          github.event_name == 'push'\n" . self::ENV . self::RUN);
 
-        yield 'the gate failure is only echoed' => $inOneJob("      - name: Gate\n" . self::ENV . "        run: git merge-base --is-ancestor \"origin/\${BASE_REF}\" HEAD || echo behind\n");
+        yield 'the gate failure is only echoed' => $inOneJob(self::NAMED . self::ENV . "        run: git merge-base --is-ancestor \"origin/\${BASE_REF}\" HEAD || echo behind\n");
 
         yield 'setup-php in capitals' => [self::GATE_JOB . self::UNGATED . "      - uses: Shivammathur/setup-php@v2\n"];
 
@@ -110,6 +112,6 @@ final class WorkflowBaseGateDetectorFalsePassTest extends TestCase
 
         yield 'another step may fail' => [self::UNGATED . self::STEP . "      - run: echo\n        continue-on-error: true\n" . self::INSTALL];
 
-        yield 'a gate that exits when behind' => [self::UNGATED . "      - name: Gate\n" . self::ENV . "        run: |\n          if ! git merge-base --is-ancestor \"origin/\${BASE_REF}\" HEAD; then\n            echo behind\n            exit 1\n          fi\n" . self::INSTALL];
+        yield 'a gate that exits when behind' => [self::UNGATED . self::NAMED . self::ENV . "        run: |\n          if ! git merge-base --is-ancestor \"origin/\${BASE_REF}\" HEAD; then\n            echo behind\n            exit 1\n          fi\n" . self::INSTALL];
     }
 }
