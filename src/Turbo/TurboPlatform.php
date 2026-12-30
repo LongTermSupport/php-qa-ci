@@ -10,7 +10,7 @@ use Safe\Exceptions\FilesystemException;
  * The axes that pick PHPStan's Turbo binary for a host: operating system, CPU, C library, PHP
  * minor version and thread safety. It names the paths under `turbo-ext/` where phpstan.phar looks
  * for the host's binary and its core, as upstream spells them. A host upstream builds nothing for (Windows, an Intel Mac, an unknown CPU or libc) is
- * unsupported: PHPStan runs there without Turbo.
+ * unsupported: PHPStan runs there without Turbo. So is a debug PHP, on which the phar loads no extension.
  *
  * @internal
  */
@@ -58,6 +58,7 @@ final readonly class TurboPlatform
         private string $libc,
         private string $phpMinor,
         private bool $zts,
+        private bool $debug = false,
     ) {
     }
 
@@ -84,16 +85,17 @@ final readonly class TurboPlatform
      * decides it: musl when musl's loader is mapped into the process, not when one merely exists
      * on disk (a glibc host with musl-tools has one). Where the maps cannot be read, Alpine is musl.
      *
-     * Thread safety is read through (bool), as the phar reads it: PHP_ZTS is 0 or 1 up to PHP 8.3
-     * and false or true from PHP 8.4.
+     * Thread safety and debug are read through (bool), as the phar reads them: PHP_ZTS is 0 or 1
+     * up to PHP 8.3 and false or true from PHP 8.4.
      *
      * @param string        $os               PHP_OS_FAMILY
      * @param string        $machine          php_uname('m')
      * @param string|null   $selfMaps         /proc/self/maps, or null when it cannot be read
      * @param bool          $hasAlpineRelease whether /etc/alpine-release exists
      * @param bool|int|null $zts              PHP_ZTS of the PHP in question; this PHP's when null
+     * @param bool|int|null $debug            PHP_DEBUG of the PHP in question; this PHP's when null
      */
-    public static function fromProcess(string $os, string $machine, ?string $selfMaps, bool $hasAlpineRelease, bool|int|null $zts = null): self
+    public static function fromProcess(string $os, string $machine, ?string $selfMaps, bool $hasAlpineRelease, bool|int|null $zts = null, bool|int|null $debug = null): self
     {
         $libc = '';
         if (self::LINUX === $os) {
@@ -101,7 +103,7 @@ final readonly class TurboPlatform
             $libc = $musl ? 'musl' : 'gnu';
         }
 
-        return new self($os, $machine, $libc, \PHP_MAJOR_VERSION . '.' . \PHP_MINOR_VERSION, (bool)($zts ?? \PHP_ZTS));
+        return new self($os, $machine, $libc, \PHP_MAJOR_VERSION . '.' . \PHP_MINOR_VERSION, (bool)($zts ?? \PHP_ZTS), (bool)($debug ?? \PHP_DEBUG));
     }
 
     /** Where phpstan.phar looks for the platform's shared core, relative to `turbo-ext/`; it loads no binary without it. */
@@ -130,13 +132,15 @@ final readonly class TurboPlatform
     {
         $libc = '' === $this->libc ? '' : ', libc ' . $this->libc;
 
-        return \sprintf('%s %s%s, PHP %s%s', $this->os, $this->machine, $libc, $this->phpMinor, $this->zts ? ' ZTS' : '');
+        $build = ($this->zts ? ' ZTS' : '') . ($this->debug ? ' debug' : '');
+
+        return \sprintf('%s %s%s, PHP %s%s', $this->os, $this->machine, $libc, $this->phpMinor, $build);
     }
 
     private function directory(): ?string
     {
         $arch = $this->arch();
-        if (null === $arch) {
+        if (null === $arch || $this->debug) {
             return null;
         }
 
