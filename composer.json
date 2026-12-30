@@ -104,6 +104,9 @@
       "LTS\\PHPQA\\Tests\\Assets\\PHPStan\\RepeatedStringLiteral\\": [
         "tests/assets/PHPStan/RepeatedStringLiteral/"
       ],
+      "LTS\\PHPQA\\Tests\\Assets\\PHPStan\\RequiresTeardown\\": [
+        "tests/assets/PHPStan/RequiresTeardown/"
+      ],
       "LTS\\PHPQA\\Tests\\Assets\\PHPStan\\SafeCallComparedToFalse\\": [
         "tests/assets/PHPStan/SafeCallComparedToFalse/"
       ],

@@ -108,6 +108,8 @@ dir) prints its page offline.
 - `phpqaci.handFormattedExitCode` — An exit code is said the way the child ended (`docs/phpstan-rules/forbid-hand-formatted-exit-code.md`)
 - `phpqaci.regexReadsNamespace` — A file's namespace is read by the parser, not by a regular expression (`docs/phpstan-rules/forbid-regex-reading-namespace.md`)
 - `phpqaci.factorySealed` — A factory-sealed class is constructed only by its factory (`docs/phpstan-rules/factory-sealed.md`)
+- `phpqaci.resourceWithoutTeardown` — What a test creates through a creator, it releases on every exit (`docs/phpstan-rules/require-teardown-for-created-resource.md`)
+- `phpqaci.rawResourceCreation` — A database or schema a test creates with raw SQL is dropped on every exit (`docs/phpstan-rules/require-teardown-for-created-resource.md`)
 - `phpqaci.deprecatedPhpunitMethod` — No PHPUnit method deprecated by the installed version (`docs/phpstan-rules/forbid-deprecated-phpunit-method.md`)
 - `phpqaci.unautoloadableClassReference` — A class another file uses is declared where its autoloader looks for it (`docs/phpstan-rules/forbid-unautoloadable-class-reference.md`)
 - `typeCoverage.paramTypeCoverage` — a rule from `tomasvotruba/type-coverage`
