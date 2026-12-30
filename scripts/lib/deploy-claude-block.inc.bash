@@ -17,16 +17,9 @@ PHPQACI_BLOCK_TARGET="$PROJECT_ROOT/CLAUDE.md"
 PHPQACI_BLOCK_WRITER="$QACI_PATH/scripts/write-claude-block.bash"
 
 if [[ -f "$PHPQACI_BLOCK_TEMPLATE" && -f "$PHPQACI_BLOCK_WRITER" ]]; then
-    # Conditional content: the hooks-daemon lint-integration section is only
-    # worth its tokens while the daemon config actually lacks the override —
-    # filter the template accordingly (see daemon-lint-override-check.inc.bash).
-    # shellcheck source=scripts/lib/daemon-lint-override-check.inc.bash
-    source "$QACI_PATH/scripts/lib/daemon-lint-override-check.inc.bash"
+    # A copy of the template, for bin/rules to write the active defences into.
     PHPQACI_BLOCK_FILTERED="$(mktemp)"
-    phpQaCiFilterClaudeBlockTemplate \
-        "$PHPQACI_BLOCK_TEMPLATE" \
-        "${DAEMON_CONFIG:-$PROJECT_ROOT/.claude/hooks-daemon.yaml}" \
-        "$PHPQACI_BLOCK_FILTERED"
+    cp "$PHPQACI_BLOCK_TEMPLATE" "$PHPQACI_BLOCK_FILTERED"
     PHPQACI_BLOCK_TEMPLATE="$PHPQACI_BLOCK_FILTERED"
 
     # The active defences, one line each, generated from the project's own

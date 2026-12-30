@@ -67,12 +67,12 @@ final class BinStubConsolidationTest extends TestCase
         yield 'phpstan' => ['phpstan', 'PHPStan', 'bin/qa -t phpstan'];
     }
 
-    public function testSharedRedirectFragmentDefinesTheFunctionAndExitsOne(): void
+    public function testSharedRedirectFragmentDefinesTheFunctionAndExitsAsNotRun(): void
     {
         $fragmentPath = self::BIN_DIR . '/lib-redirect-stub.inc.bash';
         $contents     = \Safe\file_get_contents($fragmentPath);
         self::assertStringContainsString('function phpQaCiRedirectStub()', $contents);
-        self::assertStringContainsString('exit 1', $contents);
+        self::assertStringContainsString('exit 126', $contents);
     }
 
     #[\PHPUnit\Framework\Attributes\DataProvider('providePhpEntrypoints')]
