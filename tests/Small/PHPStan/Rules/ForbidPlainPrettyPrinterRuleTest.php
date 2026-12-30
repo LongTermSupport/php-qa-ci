@@ -13,6 +13,7 @@ use PHPStan\Analyser\CollectedDataEmitter;
 use PHPStan\Analyser\DependencyTracker;
 use PHPStan\Analyser\NodeCallbackInvoker;
 use PHPStan\Analyser\Scope;
+use PHPStan\Type\Constant\ConstantStringType;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Small;
 use PHPUnit\Framework\Attributes\Test;
@@ -95,6 +96,31 @@ final class ForbidPlainPrettyPrinterRuleTest extends TestCase
     public function aDynamicClassNameIsNotFlagged(): void
     {
         self::assertSame([], $this->rule->processNode(new New_(new Variable('class')), self::scopeStub()));
+    }
+
+    #[Test]
+    public function aPrinterNamedByAnExpressionIsFlagged(): void
+    {
+        $scope = $this->scope(self::PHPSTAN_RULES, self::PLAIN, self::SOURCE_FILE);
+        $scope->method('getType')->willReturn(new ConstantStringType(self::PLAIN));
+
+        self::assertCount(1, $this->rule->processNode(new New_(new Variable('class')), $scope));
+    }
+
+    #[Test]
+    public function aPrinterWrittenInAnotherLetterCaseIsFlagged(): void
+    {
+        $scope = $this->scope(self::PHPSTAN_RULES, strtolower(self::PLAIN), self::SOURCE_FILE);
+
+        self::assertCount(1, $this->rule->processNode(new New_(new Name('standard')), $scope));
+    }
+
+    #[Test]
+    public function thePhpstanNamespaceSegmentIsReadInAnyLetterCase(): void
+    {
+        $scope = $this->scope('App\PhpStan\Rules', self::PLAIN, self::SOURCE_FILE);
+
+        self::assertCount(1, $this->rule->processNode(new New_(new Name(self::SHORT_NAME)), $scope));
     }
 
     private function scope(string $namespace, string $resolvedName, string $file): CollectedDataEmitter&DependencyTracker&NodeCallbackInvoker&Scope&Stub
