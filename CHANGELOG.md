@@ -25,6 +25,8 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+## 85.23.0 — 2026-12-30
+
 ### Fixed
 
 - **`bin/rules` lists each PHPArkitect rule, not only the lane.** The text, `--json` (new `arkitect` key) and `--agent-summary` / `--write-agent-summary` forms name every rule the resolved `phparkitect.php` registers, project rules included, without analysing code. A config that cannot be loaded now makes `bin/rules` exit 1; with the lane disabled it lists no rule and says so. For the same reason a Composer install or update then warns, and the deployed `CLAUDE.md` block points to `vendor/bin/rules` instead of listing the defences. Regenerate a committed active-defences region with `rules --write-agent-summary=<file>` to add them.
