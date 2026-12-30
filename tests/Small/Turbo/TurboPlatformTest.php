@@ -134,6 +134,55 @@ final class TurboPlatformTest extends TestCase
         yield 'PHP_DEBUG as a boolean' => [true];
     }
 
+    /** The PHP that runs PHPStan is not always this one, and it is that PHP which loads the extension. */
+    #[Test]
+    public function thePlatformOfANamedPhpIsTheOneItReports(): void
+    {
+        $tmp = TempDir::create('turbo-platform-of-php');
+        try {
+            $php = $tmp->write('php', "#!/bin/bash\necho '"
+                . '{"os":"Linux","machine":"aarch64","musl":true,"alpine":false,"minor":"8.4","zts":true,"debug":false}'
+                . "'\n");
+            \Safe\chmod($php, 0o755);
+
+            self::assertSame('linux-musl-arm64/phpstan_turbo-8.4-zts.so', TurboPlatform::ofPhp($php)->binaryPath());
+        } finally {
+            $tmp->remove();
+        }
+    }
+
+    #[Test]
+    public function aPhpThatCanBeAskedDescribesItselfAsTheRuntimeDoes(): void
+    {
+        self::assertSame(TurboPlatform::fromRuntime()->describe(), TurboPlatform::ofPhp(\PHP_BINARY)->describe());
+    }
+
+    /** PHPStan does not run under a PHP that does not answer, so this one stands in for the report. */
+    #[Test]
+    #[DataProvider('unanswering')]
+    public function aPhpThatDoesNotAnswerLeavesTheRunningPlatform(string $script): void
+    {
+        $tmp = TempDir::create('turbo-platform-no-answer');
+        try {
+            $php = $tmp->write('php', $script);
+            \Safe\chmod($php, 0o755);
+
+            self::assertSame(TurboPlatform::fromRuntime()->describe(), TurboPlatform::ofPhp($php)->describe());
+        } finally {
+            $tmp->remove();
+        }
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function unanswering(): iterable
+    {
+        yield 'it fails' => ["#!/bin/bash\nexit 1\n"];
+
+        yield 'it prints something else' => ["#!/bin/bash\necho hello\n"];
+
+        yield 'it is killed' => ["#!/bin/bash\nkill -KILL $$\n"];
+    }
+
     #[Test]
     public function theDescriptionNamesEveryAxisThatPicksTheBinary(): void
     {
