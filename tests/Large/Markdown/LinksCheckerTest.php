@@ -29,6 +29,12 @@ final class LinksCheckerTest extends TestCase
 
     private const string README_FILE = 'README.md';
 
+    private const string NOTES = 'notes';
+
+    private const string FINE = "fine\n";
+
+    private const string BROKEN_LINK = "[gone](nothere.md)\n";
+
     /** @var list<TempDir> */
     private array $tempDirs = [];
 
@@ -237,7 +243,7 @@ result: HTTP status: 302, redirected to /200; update the link to the address it 
         $dir->write('notes/JOURNAL/day.md', "[old](missing-from-journal.md)\n");
 
         \Safe\ob_start();
-        $exit   = LinksChecker::main($dir->path, 'AGENTS.md', 'notes');
+        $exit   = LinksChecker::main($dir->path, 'AGENTS.md', self::NOTES);
         $output = \Safe\ob_get_clean();
 
         self::assertSame(1, $exit);
@@ -358,8 +364,8 @@ reason: GitHub URLs cannot be verified anonymously'
     {
         $dir              = TempDir::create('linksCheckerDangling');
         $this->tempDirs[] = $dir;
-        $dir->write('README.md', "[guide](docs/guide.md)\n");
-        $dir->write('docs/guide.md', "[gone](nothere.md)\n");
+        $dir->write(self::README_FILE, "[guide](docs/guide.md)\n");
+        $dir->write('docs/guide.md', self::BROKEN_LINK);
         \Safe\symlink('missing-target.md', $dir->path . '/docs/Gone.md');
 
         $this->assertResult($dir->path, 1, 'Markdown links skipped docs/Gone.md: its real path cannot be resolved (a symlink whose target does not exist), so it was not checked
@@ -369,6 +375,52 @@ reason: GitHub URLs cannot be verified anonymously'
 
 Bad link for "gone" to "nothere.md"
 ');
+    }
+
+    /**
+     * @throws Exception
+     */
+    public function testALinkedDirectoryInsideAnExtraPathIsCheckedAndALoopEnds(): void
+    {
+        $dir              = TempDir::create('linksCheckerLinked');
+        $this->tempDirs[] = $dir;
+        $dir->write(self::README_FILE, self::FINE);
+        $dir->write('elsewhere/page.md', self::BROKEN_LINK);
+        $dir->write('notes/index.md', self::FINE);
+        \Safe\symlink('../elsewhere', $dir->path . '/notes/linked');
+        \Safe\symlink('.', $dir->path . '/notes/self');
+
+        \Safe\ob_start();
+        $exitCode = LinksChecker::main($dir->path, self::NOTES);
+        $output   = \Safe\ob_get_clean();
+
+        self::assertSame(1, $exitCode);
+        self::assertStringContainsString('Bad link for "gone" to "nothere.md"', $output);
+    }
+
+    /**
+     * A link into a journal is not followed, whichever side of it is read first, and it does not
+     * hide the directory it shares with one.
+     *
+     * @throws Exception
+     */
+    public function testLinksAroundAJournalNeitherHideNorExposeFiles(): void
+    {
+        $dir              = TempDir::create('linksCheckerJournal');
+        $this->tempDirs[] = $dir;
+        $dir->write(self::README_FILE, self::FINE);
+        $dir->write('notes/JOURNAL/day.md', "[gone](journal-only.md)\n");
+        $dir->write('notes/guides/page.md', self::BROKEN_LINK);
+        \Safe\symlink('JOURNAL', $dir->path . '/notes/A-archive');
+        \Safe\symlink('../guides', $dir->path . '/notes/JOURNAL/ref');
+
+        \Safe\ob_start();
+        $exitCode = LinksChecker::main($dir->path, self::NOTES);
+        $output   = \Safe\ob_get_clean();
+
+        self::assertSame(1, $exitCode);
+        self::assertStringContainsString('to "nothere.md"', $output);
+        self::assertStringNotContainsString('journal-only.md', $output);
     }
 
     /**

@@ -74,15 +74,68 @@ final readonly class LinksChecker
                 );
             }
 
-            // A plan journal is an append-only record, so a link in one cannot be repaired.
-            foreach (self::getDocsFiles($path) as $file) {
-                if (!str_contains(substr($file, \strlen($path)), '/JOURNAL/')) {
-                    $files[] = $file;
-                }
-            }
+            $read = [];
+            array_push($files, ...self::getFilesFollowingLinks($path, \Safe\realpath($projectRootDirectory), $read));
         }
 
         return array_values(array_unique($files));
+    }
+
+    /**
+     * The markdown under a directory, entering linked directories too; each real directory is
+     * read once, and a link back to a directory it sits in is not followed. A plan journal is an
+     * append-only record whose links cannot be repaired, so a JOURNAL directory is not entered,
+     * by its name or through a link.
+     *
+     * @param list<string> $read real paths already read, by reference
+     *
+     * @return list<string>
+     */
+    private static function getFilesFollowingLinks(string $dir, string $projectRoot, array &$read): array
+    {
+        $real = \Safe\realpath($dir);
+        if (\in_array($real, $read, true)) {
+            return [];
+        }
+
+        $read[] = $real;
+        $files  = [];
+        foreach (\Safe\scandir($dir) as $entry) {
+            \assert(\is_string($entry));
+            if ('.' === $entry) {
+                continue;
+            }
+
+            if ('..' === $entry) {
+                continue;
+            }
+
+            $path = $dir . '/' . $entry;
+            if (is_link($path) && file_exists($path) && self::leadsBackOrIntoAJournal(\Safe\realpath($path), $real, $projectRoot)) {
+                continue;
+            }
+
+            if (is_dir($path)) {
+                if ('JOURNAL' !== $entry) {
+                    array_push($files, ...self::getFilesFollowingLinks($path, $projectRoot, $read));
+                }
+            } elseif (1 === \Safe\preg_match('/^.+\.md$/i', $path)) {
+                $files[] = $path;
+            }
+        }
+
+        return $files;
+    }
+
+    private static function leadsBackOrIntoAJournal(string $target, string $linkDirectory, string $projectRoot): bool
+    {
+        if (str_starts_with($linkDirectory . '/', $target . '/')) {
+            return true;
+        }
+
+        $within = str_starts_with($target, $projectRoot . '/') ? substr($target, \strlen($projectRoot)) : $target;
+
+        return str_contains($within . '/', '/JOURNAL/');
     }
 
     /**

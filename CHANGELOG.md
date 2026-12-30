@@ -31,6 +31,10 @@ the release and its tag. The full rules are in
 
 - **The base-gate check no longer passes these workflows,** so a green `versionPins` lane can now fail: a job that runs after a failed gate through `always()`, `cancelled()` or `failure()`; a gate step that sets `continue-on-error`, ends `|| true` or never runs for a pull request; a gate that is only echoed; `composer -n install`, `composer i`, `composer run qa`, `bin/qa;`, `Shivammathur/setup-php`, and steps or commands taken through a YAML alias, in a job that does not need the gate.
 
+- **`phpqaci.plainPrettyPrinter` also reports a printer named by a constant expression or written in another letter case,** and reads the `PHPStan` namespace segment in any case.
+
+- **The markdown links lane enters linked directories inside a path named by `withMarkdownLinksPaths()`,** so a broken link there now fails.
+
 ## 85.21.0 — 2026-12-30
 
 ### Changed — breaking
