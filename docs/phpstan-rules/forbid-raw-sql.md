@@ -1,13 +1,23 @@
-# `phpqaci.rawSql` — no concatenation in a DBAL SQL argument
+# `phpqaci.rawSql` — no concatenation in a database SQL argument
 
 **Rule**: `ForbidRawSqlRule`
-**Bundle**: [`rules-optional-symfony.neon`](../../rules-optional-symfony.neon) (opt in)
+**Bundle**: [`rules-default.neon`](../../rules-default.neon) (always on)
 
 ## What fires
 
-String concatenation anywhere inside an argument to `executeQuery()`, `executeStatement()` or
-`prepare()`. The rule walks the whole argument expression, so concatenation nested inside a ternary,
-a function call or a further concatenation is found too.
+String concatenation anywhere inside an argument to a method that takes SQL:
+
+| Receiver type                     | Methods                                                          |
+| --------------------------------- | ---------------------------------------------------------------- |
+| `PDO`                             | `exec`, `prepare`, `query`                                       |
+| `mysqli`                          | `execute_query`, `multi_query`, `prepare`, `query`, `real_query` |
+| `Doctrine\DBAL\Connection`        | `executeQuery`, `executeStatement`, `prepare`                    |
+| `Doctrine\DBAL\Driver\Connection` | `exec`, `prepare`, `query`                                       |
+
+Subclasses count, and so does a nullable receiver. The receiver's type decides: another class's
+`prepare()` is not judged, nor is a receiver PHPStan cannot type. The rule walks the whole argument
+expression, so concatenation nested inside a ternary, a function call or a further concatenation is
+found too.
 
 ```php
 $conn->executeQuery('SELECT * FROM orders WHERE customer_id = ' . $customerId);

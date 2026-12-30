@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 /*
- * php-qa-ci's own architecture check: every rule tier it ships, on its own
- * source. tests/Small/SelfCheckRunsBundledRulesTest.php guards the list.
+ * php-qa-ci's own architecture check: every rule tier it ships but the Symfony
+ * one, on its own source. tests/Small/SelfCheckRunsBundledRulesTest.php guards the list.
  */
 
 use Arkitect\CLI\Config;
@@ -31,6 +31,5 @@ return static function (Config $config): void {
         (require $read('PHPQACI_ARKITECT_CLASS_SET'))(__DIR__ . '/../src'),
         ...require $read('PHPQACI_ARKITECT_RULES_DEFAULT'),
         ...require $read('PHPQACI_ARKITECT_RULES_OPTIONAL'),
-        ...require $read('PHPQACI_ARKITECT_RULES_OPTIONAL_SYMFONY'),
     );
 };

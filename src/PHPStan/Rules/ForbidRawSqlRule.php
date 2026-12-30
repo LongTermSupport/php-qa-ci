@@ -13,12 +13,14 @@ use PhpParser\NodeFinder;
 use PHPStan\Analyser\Scope;
 use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleErrorBuilder;
+use PHPStan\Type\ObjectType;
+use PHPStan\Type\TypeCombinator;
 
 /**
- * Bans string concatenation in DBAL method arguments that accept SQL.
+ * Bans string concatenation in the arguments of a database object's SQL methods.
  *
- * String concatenation in executeQuery(), executeStatement(), or prepare() calls
- * enables SQL injection (OWASP A03 Injection). Use parameterised queries instead.
+ * Concatenated SQL enables injection (OWASP A03 Injection). Use parameterised queries
+ * instead. The receiver's type decides, so another class's prepare() is not judged.
  *
  * See: docs/phpstan-rules/forbid-raw-sql.md for fix documentation.
  *
@@ -29,12 +31,16 @@ final readonly class ForbidRawSqlRule implements Rule
     public const string IDENTIFIER = RuleIdentifierInterface::PREFIX . '.rawSql';
 
     /**
-     * @var list<string>
+     * The methods that take SQL, lower case, by the type that declares them. The DBAL
+     * names are strings because this package does not require DBAL.
+     *
+     * @var array<string, list<string>>
      */
-    private const array BANNED_METHODS = [
-        'executequery',
-        'executestatement',
-        'prepare',
+    private const array SQL_METHODS = [
+        \PDO::class                         => ['exec', 'prepare', 'query'],
+        \mysqli::class                      => ['execute_query', 'multi_query', 'prepare', 'query', 'real_query'],
+        'Doctrine\DBAL\Connection'          => ['executequery', 'executestatement', 'prepare'],
+        'Doctrine\DBAL\Driver\Connection'   => ['exec', 'prepare', 'query'],
     ];
 
     public function getNodeType(): string
@@ -51,9 +57,7 @@ final readonly class ForbidRawSqlRule implements Rule
             return [];
         }
 
-        $methodName = strtolower($node->name->toString());
-
-        if (!\in_array($methodName, self::BANNED_METHODS, true)) {
+        if (!$this->takesSql($node, strtolower($node->name->toString()), $scope)) {
             return [];
         }
 
@@ -81,6 +85,23 @@ final readonly class ForbidRawSqlRule implements Rule
         }
 
         return [];
+    }
+
+    private function takesSql(MethodCall $call, string $method, Scope $scope): bool
+    {
+        $receiver = null;
+        foreach (self::SQL_METHODS as $type => $methods) {
+            if (!\in_array($method, $methods, true)) {
+                continue;
+            }
+
+            $receiver ??= TypeCombinator::removeNull($scope->getType($call->var));
+            if (new ObjectType($type)->isSuperTypeOf($receiver)->yes()) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function containsConcat(Node $node): bool

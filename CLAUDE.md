@@ -81,6 +81,7 @@ dir) prints its page offline.
 - `phpqaci.inlinePhpstanIgnore` — No inline `@phpstan-ignore`; use `ignoreErrors` in the config (`docs/phpstan-rules/forbid-inline-phpstan-ignore.md`)
 - `phpqaci.processStopOnThrow` — A Process whose child runs alongside your code is stopped in a finally (`docs/phpstan-rules/require-process-stop-on-throw.md`)
 - `phpqaci.safeCallComparedToFalse` — A `Safe\` function throws; never test its result for `false` (`docs/phpstan-rules/forbid-safe-call-compared-to-false.md`)
+- `phpqaci.rawSql` — No concatenation in a database SQL argument (`docs/phpstan-rules/forbid-raw-sql.md`)
 - `phpqaci.mockFinalClass` — Mock an interface, never a final class (`docs/phpstan-rules/forbid-mocking-final-class.md`)
 - `phpqaci.httpPrefixedEnvVars` — No Symfony env var named `HTTP_*` (`docs/phpstan-rules/forbid-http-prefixed-env-vars.md`)
 - `phpqaci.devNamespaceInProductionSource` — Dev-only code belongs under `autoload-dev` (`docs/phpstan-rules/forbid-dev-namespace-in-production-source.md`)
@@ -110,9 +111,6 @@ dir) prints its page offline.
 - `phpqaci.factorySealed` — A factory-sealed class is constructed only by its factory (`docs/phpstan-rules/factory-sealed.md`)
 - `phpqaci.deprecatedPhpunitMethod` — No PHPUnit method deprecated by the installed version (`docs/phpstan-rules/forbid-deprecated-phpunit-method.md`)
 - `phpqaci.unautoloadableClassReference` — A class another file uses is declared where its autoloader looks for it (`docs/phpstan-rules/forbid-unautoloadable-class-reference.md`)
-- `phpqaci.headerInjection` — No raw `header()` / `setcookie()` (`docs/phpstan-rules/forbid-header-injection.md`)
-- `phpqaci.rawSql` — No concatenation in a DBAL SQL argument (`docs/phpstan-rules/forbid-raw-sql.md`)
-- `phpqaci.cronMissingInterval` — A cron command must state its interval in its description (`docs/phpstan-rules/require-cron-interval-in-description.md`)
 - `typeCoverage.paramTypeCoverage` — a rule from `tomasvotruba/type-coverage`
 - `typeCoverage.returnTypeCoverage` — a rule from `tomasvotruba/type-coverage`
 - `typeCoverage.propertyTypeCoverage` — a rule from `tomasvotruba/type-coverage`

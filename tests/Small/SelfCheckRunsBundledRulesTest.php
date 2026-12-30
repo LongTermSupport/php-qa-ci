@@ -6,7 +6,6 @@ namespace LTS\PHPQA\Tests\Small;
 
 use LTS\PHPQA\PHPStan\ProjectRecord\Dto\NeonRecordFileDto;
 use LTS\PHPQA\PHPStan\ProjectRecord\NeonIncludeChain;
-use LTS\PHPQA\PHPStan\Rules\RequireExplicitDIAttributeRule;
 use Nette\Neon\Neon;
 use PHPUnit\Framework\TestCase;
 
@@ -24,8 +23,11 @@ use PHPUnit\Framework\TestCase;
  * unanchored vendor/ check lived in a rule file undetected.
  *
  * The self-check configuration must therefore include the bundled rule sets
- * explicitly. This guard reads the configuration rather than running PHPStan so
- * it stays a small test; the pipeline's own phpstan lane proves the rules fire.
+ * explicitly. What the Symfony set and tier add is for Symfony applications, which
+ * this package is not, so those are not run here.
+ *
+ * This guard reads the configuration rather than running PHPStan so it stays a
+ * small test; the pipeline's own phpstan lane proves the rules fire.
  *
  * @internal
  */
@@ -35,24 +37,22 @@ final class SelfCheckRunsBundledRulesTest extends TestCase
 {
     private const string SELF_CHECK_CONFIG = __DIR__ . '/../../qaConfig/phpstan.neon';
 
-    /** @var array<class-string, string> each rule the self-check leaves out, by the name its gap gives it */
-    private const array DECLARED_GAPS = [
-        RequireExplicitDIAttributeRule::class => 'requireExplicitDIAttribute',
-    ];
+    /** The one rule set for a kind of application this package is not. */
+    private const string SYMFONY_SET = 'rules-optional-symfony.neon';
 
-    public function testTheSelfCheckRegistersEveryBundledRule(): void
+    public function testTheSelfCheckRegistersEveryFrameworkNeutralRule(): void
     {
         $root  = \Safe\realpath(__DIR__ . '/../..');
         $chain = new NeonIncludeChain()->resolve(self::SELF_CHECK_CONFIG, $root);
         self::assertSame([], $chain->problems);
 
-        // Every rule a consumer can receive, taken from the files shipped, so
-        // that a new one cannot be left out of the self-check unnoticed.
+        // Every rule set shipped but the Symfony one, so that a new set cannot be
+        // left out of the self-check unnoticed.
         $ruleSets = \Safe\glob($root . '/rules-*.neon');
-        self::assertNotSame([], $ruleSets);
+        self::assertContains($root . '/' . self::SYMFONY_SET, $ruleSets);
 
         $shipped = [];
-        foreach ($ruleSets as $ruleSet) {
+        foreach (array_diff($ruleSets, [$root . '/' . self::SYMFONY_SET]) as $ruleSet) {
             self::assertIsString($ruleSet);
             // What a set includes is part of it, wherever the included file lives.
             foreach (new NeonIncludeChain()->resolve($ruleSet, $root)->files as $file) {
@@ -60,30 +60,25 @@ final class SelfCheckRunsBundledRulesTest extends TestCase
             }
         }
 
+        self::assertNotSame([], $shipped);
+
         $active = array_merge(...array_map(
             fn (NeonRecordFileDto $file): array => $this->registeredRules($file->neon),
             $chain->files,
         ));
 
+        self::assertSame([], array_values(array_diff($shipped, $active)), 'Rules this package ships and does not run.');
         self::assertSame(
-            array_keys(self::DECLARED_GAPS),
-            array_values(array_unique(array_diff($shipped, $active))),
-            'qaConfig/phpstan.neon must register every bundled rule, otherwise php-qa-ci is the one project in '
-            . 'which that rule never runs. Only a gap declared in composer.json may be missing.',
+            [],
+            array_values(array_intersect(
+                $this->registeredRules(\Safe\file_get_contents($root . '/' . self::SYMFONY_SET)),
+                $active,
+            )),
+            'Rules for Symfony applications, which this package is not.',
         );
     }
 
-    /** A rule left out is a claim the package makes about itself, so it is in the declaration. */
-    public function testEveryRuleLeftOutIsADeclaredGap(): void
-    {
-        $manifest = \Safe\file_get_contents(__DIR__ . '/../../composer.json');
-
-        foreach (self::DECLARED_GAPS as $name) {
-            self::assertStringContainsString('"toolchain 8.2: open — ' . $name . ' ', $manifest);
-        }
-    }
-
-    public function testTheSelfCheckAppliesEveryBundledArchitectureTier(): void
+    public function testTheSelfCheckAppliesEveryFrameworkNeutralArchitectureTier(): void
     {
         // Read without its comments, so that a tier commented out counts as missing.
         $config = php_strip_whitespace(__DIR__ . '/../../qaConfig/phparkitect.php');
@@ -91,17 +86,23 @@ final class SelfCheckRunsBundledRulesTest extends TestCase
         $tiers = \Safe\glob(__DIR__ . '/../../configDefaults/generic/phparkitect-rules-*.php');
         self::assertNotSame([], $tiers);
 
-        $missing = [];
+        $applied = [];
+        $neutral = [];
         foreach ($tiers as $tier) {
+            self::assertIsString($tier);
             // phparkitect-rules-optional-symfony.php -> ..._RULES_OPTIONAL_SYMFONY
             $name     = strtoupper(str_replace('-', '_', substr(basename($tier, '.php'), \strlen('phparkitect-'))));
             $variable = 'PHPQACI_ARKITECT_' . $name;
-            if (!str_contains($config, \sprintf("...require \$read('%s')", $variable))) {
-                $missing[] = basename($tier);
+            if (!str_ends_with($name, '_SYMFONY')) {
+                $neutral[] = $variable;
+            }
+
+            if (str_contains($config, \sprintf("...require \$read('%s')", $variable))) {
+                $applied[] = $variable;
             }
         }
 
-        self::assertSame([], $missing, 'qaConfig/phparkitect.php must apply every bundled rule tier.');
+        self::assertSame($neutral, $applied, 'qaConfig/phparkitect.php must apply each tier but the Symfony one.');
     }
 
     /**

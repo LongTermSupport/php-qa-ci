@@ -6,13 +6,6 @@ includes:
     - ../rules-default.neon
     - ../rules-optional.neon
 
-# The rules rules-optional-symfony.neon adds, all but RequireExplicitDIAttributeRule:
-# that one is a declared gap (composer.json, extra.defence-before-fix, Plan 00028).
-rules:
-    - LTS\PHPQA\PHPStan\Rules\ForbidHeaderInjectionRule
-    - LTS\PHPQA\PHPStan\Rules\ForbidRawSqlRule
-    - LTS\PHPQA\PHPStan\Rules\RequireCronIntervalInDescriptionRule
-
 parameters:
     # tests/assets is not listed: it is in qa.php's withIgnoredPaths(), which the
     # phpstan lane writes into its wrapper neon as an excludePaths entry.
