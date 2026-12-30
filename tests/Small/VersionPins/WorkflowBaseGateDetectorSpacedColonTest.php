@@ -145,6 +145,12 @@ final class WorkflowBaseGateDetectorSpacedColonTest extends TestCase
         yield self::SEVERAL_SPACES => ["    needs   : base-gate\n"];
 
         yield self::A_TAB => ["    needs\t: base-gate\n"];
+
+        yield 'a quoted scalar' => ["    \"needs\": base-gate\n"];
+
+        yield 'a single-quoted flow list' => ["    'needs': [base-gate]\n"];
+
+        yield 'a quoted block list' => ["    \"needs\" :\n      - base-gate\n"];
     }
 
     #[Test]
@@ -178,6 +184,10 @@ final class WorkflowBaseGateDetectorSpacedColonTest extends TestCase
         yield self::SEVERAL_SPACES => ["    uses   : ./.github/workflows/qa.yml\n"];
 
         yield self::A_TAB => ["    uses\t: ./.github/workflows/qa.yml\n"];
+
+        yield 'a quoted key' => ["    \"uses\": ./.github/workflows/qa.yml\n"];
+
+        yield 'a single-quoted key' => ["    'uses' : ./.github/workflows/qa.yml\n"];
     }
 
     #[Test]

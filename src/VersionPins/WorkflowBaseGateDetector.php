@@ -30,7 +30,7 @@ namespace LTS\PHPQA\VersionPins;
  * cannot be reduced to event names is reported, never passed, and so is a
  * workflow on either event whose jobs cannot be found: a `jobs` key that is
  * missing, empty, a flow mapping, an alias or anchored. A key written with spaces or a tab before
- * its colon (`jobs :`, `qa :`, `needs :`) is the same key and is read. An `on` key, a `jobs` key or a
+ * its colon (`jobs :`, `qa :`, `needs :`) is the same key and is read, and so is a quoted `needs` or `uses`. An `on` key, a `jobs` key or a
  * job id written twice is reported by name: GitHub rejects it and YAML parsers disagree on which
  * copy applies, so judging the first would pass the second unread.
  *
@@ -68,9 +68,9 @@ final readonly class WorkflowBaseGateDetector
 
     private const string JOB_HEADER = '/^(?:"[A-Za-z0-9_-]+"|\'[A-Za-z0-9_-]+\'|[A-Za-z0-9_-]+)[ \t]*:$/';
 
-    private const string NEEDS_LINE = '/^needs[ \t]*:(.*)$/';
+    private const string NEEDS_LINE = '/^(?:needs|"needs"|\'needs\')[ \t]*:(.*)$/';
 
-    private const string USES_LINE = '/^uses[ \t]*:/';
+    private const string USES_LINE = '/^(?:uses|"uses"|\'uses\')[ \t]*:/';
 
     private const string QA_AT_END_OF_LINE = '/qa';
 
