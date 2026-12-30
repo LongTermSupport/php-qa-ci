@@ -57,7 +57,11 @@ final class ForbidRawSqlRuleTest extends RuleTestCase
             ];
         }
 
-        $this->analyse([__DIR__ . '/../../../assets/PHPStan/RawSql/RawSql.php'], $expected);
+        // Loaded first so the reflection provider knows its classes, as a project's autoloaded ones are.
+        $fixture = __DIR__ . '/../../../assets/PHPStan/RawSql/RawSql.php';
+        require_once $fixture;
+
+        $this->analyse([$fixture], $expected);
     }
 
     /** The set every consumer gets, so no opting in stands between them and the rule. */

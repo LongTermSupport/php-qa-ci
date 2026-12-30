@@ -13,7 +13,6 @@ use PhpParser\NodeFinder;
 use PHPStan\Analyser\Scope;
 use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleErrorBuilder;
-use PHPStan\Type\Constant\ConstantBooleanType;
 use PHPStan\Type\ObjectType;
 use PHPStan\Type\TypeCombinator;
 
@@ -29,17 +28,18 @@ use PHPStan\Type\TypeCombinator;
  */
 final readonly class ForbidRawSqlRule implements Rule
 {
+    /** The identifier a finding carries and rule-doc resolves. */
     public const string IDENTIFIER = RuleIdentifierInterface::PREFIX . '.rawSql';
 
     /**
-     * The methods that take SQL, lower case, by the type that declares them. The DBAL
-     * names are strings because this package does not require DBAL.
+     * The methods that take SQL, lower case, by the type that declares them. The types
+     * are strings because this package requires neither DBAL nor the database extensions.
      *
      * @var array<string, list<string>>
      */
     private const array SQL_METHODS = [
-        \PDO::class                         => ['exec', 'prepare', 'query'],
-        \mysqli::class                      => ['execute_query', 'multi_query', 'prepare', 'query', 'real_query'],
+        'PDO'                               => ['exec', 'prepare', 'query'],
+        'mysqli'                            => ['execute_query', 'multi_query', 'prepare', 'query', 'real_query'],
         'Doctrine\DBAL\Connection'          => [
             'executequery', 'executestatement', 'prepare',
             'fetchallassociative', 'fetchallassociativeindexed', 'fetchallkeyvalue', 'fetchallnumeric',
@@ -49,7 +49,11 @@ final readonly class ForbidRawSqlRule implements Rule
         'Doctrine\DBAL\Driver\Connection'   => ['exec', 'prepare', 'query'],
     ];
 
-    /** @var list<string> what those methods call the parameter that is the statement */
+    /**
+     * What those methods call the parameter that is the statement.
+     *
+     * @var list<string>
+     */
     private const array SQL_PARAMETERS = ['query', 'sql', 'statement'];
 
     public function getNodeType(): string
@@ -125,10 +129,7 @@ final readonly class ForbidRawSqlRule implements Rule
         }
 
         // Without null and false, which a failed connection leaves in the type.
-        $receiver = TypeCombinator::remove(
-            TypeCombinator::removeNull($scope->getType($call->var)),
-            new ConstantBooleanType(false),
-        );
+        $receiver = TypeCombinator::removeFalsey($scope->getType($call->var));
 
         return TypeCombinator::union(...$types)->isSuperTypeOf($receiver)->yes();
     }

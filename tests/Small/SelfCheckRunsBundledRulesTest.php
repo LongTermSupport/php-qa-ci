@@ -35,6 +35,7 @@ use PHPUnit\Framework\TestCase;
 #[\PHPUnit\Framework\Attributes\Small]
 final class SelfCheckRunsBundledRulesTest extends TestCase
 {
+    /** The configuration php-qa-ci analyses its own source with. */
     private const string SELF_CHECK_CONFIG = __DIR__ . '/../../qaConfig/phpstan.neon';
 
     /** The one rule set for a kind of application this package is not. */
@@ -48,12 +49,11 @@ final class SelfCheckRunsBundledRulesTest extends TestCase
 
         // Every rule set shipped but the Symfony one, so that a new set cannot be
         // left out of the self-check unnoticed.
-        $ruleSets = \Safe\glob($root . '/rules-*.neon');
+        $ruleSets = array_values(array_filter(\Safe\glob($root . '/rules-*.neon'), is_string(...)));
         self::assertContains($root . '/' . self::SYMFONY_SET, $ruleSets);
 
         $shipped = [];
         foreach (array_diff($ruleSets, [$root . '/' . self::SYMFONY_SET]) as $ruleSet) {
-            self::assertIsString($ruleSet);
             // What a set includes is part of it, wherever the included file lives.
             foreach (new NeonIncludeChain()->resolve($ruleSet, $root)->files as $file) {
                 $shipped = [...$shipped, ...$this->registeredRules($file->neon)];
