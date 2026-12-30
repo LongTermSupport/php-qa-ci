@@ -51,7 +51,7 @@ final class CommitMessageTrailerCheckTest extends TestCase
     #[Test]
     public function aChangelogLineAboveTheTrailerBlockStopsTheCommit(): void
     {
-        self::assertSame(1, $this->check(self::MISPLACED, self::CO_AUTHOR));
+        self::assertSame(CommitMessageTrailerCheck::BLOCKED, $this->check(self::MISPLACED, self::CO_AUTHOR));
 
         self::assertSame(
             "COMMIT BLOCKED: git reads trailers only from a message's final paragraph, so this is not one:\n"
@@ -59,6 +59,13 @@ final class CommitMessageTrailerCheckTest extends TestCase
             . "Move it into the last paragraph, with Co-Authored-By: and the other trailers, with no blank line between them.\n",
             $this->errors->fetch(),
         );
+    }
+
+    /** Only a declaration is judged: a project not running the lane may write about its changelog. */
+    #[Test]
+    public function proseThatStartsWithTheKeyIsNotADeclaration(): void
+    {
+        self::assertSame(0, $this->check("Subject\n\nChangelog: updated the wording\n\nMore.\n", ''));
     }
 
     #[Test]

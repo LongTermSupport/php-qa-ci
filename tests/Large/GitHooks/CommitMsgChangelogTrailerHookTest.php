@@ -27,6 +27,8 @@ final class CommitMsgChangelogTrailerHookTest extends TestCase
 
     private TempDir $project;
 
+    private string $pathPrefix = '';
+
     protected function setUp(): void
     {
         $this->project = TempDir::create('phpqa-commit-msg-hook');
@@ -62,9 +64,50 @@ final class CommitMsgChangelogTrailerHookTest extends TestCase
         self::assertSame(0, $commit->getExitCode(), $commit->getErrorOutput());
     }
 
+    /** A host without PHP, or with one too old for php-qa-ci, must still be able to commit. */
+    #[Test]
+    public function aPhpThatCannotRunTheCheckDoesNotStopTheCommit(): void
+    {
+        $commit = $this->git(...$this->misplaced());
+        self::assertSame(1, $commit->getExitCode(), 'the control: a working php stops this message');
+
+        $this->brokenPhp();
+        $commit = $this->git(...$this->misplaced());
+
+        self::assertSame(0, $commit->getExitCode(), $commit->getErrorOutput());
+        self::assertStringContainsString('NOTE: the Changelog trailer was not checked', $commit->getErrorOutput());
+    }
+
+    #[Test]
+    public function aProjectWithNoChangelogRunsNoPhp(): void
+    {
+        \Safe\unlink($this->project->path . '/CHANGELOG.md');
+        $this->brokenPhp();
+
+        $commit = $this->git(...$this->misplaced());
+
+        self::assertSame(0, $commit->getExitCode(), $commit->getErrorOutput());
+        self::assertStringNotContainsString('NOTE', $commit->getErrorOutput());
+    }
+
+    /** @return list<string> */
+    private function misplaced(): array
+    {
+        return ['commit', '--allow-empty', '-m', 'Subject', '-m', self::TRAILER, '-m', self::CO_AUTHOR];
+    }
+
+    private function brokenPhp(): void
+    {
+        $shim = $this->project->write('shim/php', "#!/bin/sh\nexit 255\n");
+        \Safe\chmod($shim, 0o755);
+        $this->pathPrefix = \dirname($shim) . ':';
+    }
+
     private function git(string ...$args): Process
     {
-        $git = new Process(['git', ...array_values($args)], $this->project->path, GitSandbox::environment());
+        $path = getenv('PATH');
+        self::assertIsString($path, 'PATH is not set');
+        $git = new Process(['git', ...array_values($args)], $this->project->path, [...GitSandbox::environment(), 'PATH' => $this->pathPrefix . $path]);
         $git->run();
 
         return $git;
