@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace LTS\PHPQA\PHPStan\Rules;
 
 use PhpParser\Node;
+use PhpParser\Node\Expr\CallLike;
 use PhpParser\Node\Expr\MethodCall;
+use PhpParser\Node\Expr\StaticCall;
 use PHPStan\Analyser\Scope;
 use PHPStan\Reflection\ReflectionProvider;
 use PHPStan\Rules\Rule;
@@ -31,7 +33,7 @@ use PHPStan\Rules\RuleErrorBuilder;
  * The concrete (final) class implements the interface. Services type-hint the interface.
  * Tests stub/mock the interface. This is proper dependency inversion (SOLID D).
  *
- * @implements Rule<MethodCall>
+ * @implements Rule<CallLike>
  */
 final readonly class ForbidMockingFinalClassRule implements Rule
 {
@@ -48,14 +50,18 @@ final readonly class ForbidMockingFinalClassRule implements Rule
 
     public function getNodeType(): string
     {
-        return MethodCall::class;
+        return CallLike::class;
     }
 
     /**
-     * @param MethodCall $node
+     * @param CallLike $node
      */
     public function processNode(Node $node, Scope $scope): array
     {
+        if (!$node instanceof MethodCall && !$node instanceof StaticCall) {
+            return [];
+        }
+
         if (!$node->name instanceof Node\Identifier) {
             return [];
         }
@@ -65,11 +71,12 @@ final readonly class ForbidMockingFinalClassRule implements Rule
             return [];
         }
 
-        if ([] === $node->args) {
+        $args = $node->args;
+        if ([] === $args) {
             return [];
         }
 
-        $firstArg = $node->args[0];
+        $firstArg = $args[0];
         if (!$firstArg instanceof Node\Arg) {
             return [];
         }

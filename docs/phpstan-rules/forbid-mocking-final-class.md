@@ -5,7 +5,8 @@
 
 ## What fires
 
-`createMock()` or `createStub()` on a **final class the analysed project owns**.
+`createMock()` or `createStub()` on a **final class the analysed project owns**, called on an
+object (`$this->`) or statically (`self::`, `static::`).
 
 ```php
 $gateway = $this->createMock(StripeGateway::class);   // final, and ours
