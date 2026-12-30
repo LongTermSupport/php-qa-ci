@@ -103,6 +103,8 @@ final class BranchNamePolicyToolTest extends TestCase
 
     private const string IDENTIFIER_LINE = "\n🪪  phpqaci.branchNamePolicy  (vendor/bin/rule-doc phpqaci.branchNamePolicy)\n";
 
+    private const string REFUSAL = "fatal: detected dubious ownership in repository\n";
+
     private ContextFactory $factory;
 
     protected function setUp(): void
@@ -243,10 +245,7 @@ final class BranchNamePolicyToolTest extends TestCase
     public function aRepositoryGitRefusesToReadFailsWithItsAnswer(): void
     {
         $this->factory->project->write('.git/HEAD', "ref: refs/heads/main\n");
-        $this->factory->processes
-            ->willFail(128, "fatal: detected dubious ownership in repository\n")
-            ->willFail(128, "fatal: detected dubious ownership in repository\n")
-        ;
+        $this->factory->processes->willFail(128, self::REFUSAL)->willFail(128, self::REFUSAL);
 
         $result = new BranchNamePolicyTool()->run($this->factory->context());
 
@@ -254,7 +253,7 @@ final class BranchNamePolicyToolTest extends TestCase
         self::assertSame('git could not read the repository', $result->summary);
         self::assertStringStartsWith(
             'git cannot read the repository at ' . $this->factory->project->path . ", so no branch name was judged:\n"
-            . "fatal: detected dubious ownership in repository\n",
+            . self::REFUSAL,
             $this->factory->output->fetch(),
         );
     }
