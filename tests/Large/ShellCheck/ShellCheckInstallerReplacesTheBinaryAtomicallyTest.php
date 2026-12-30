@@ -61,6 +61,8 @@ final class ShellCheckInstallerReplacesTheBinaryAtomicallyTest extends TestCase
 
     private const string NEWEST_ASSET = 'https://github.com/koalaman/shellcheck/releases/download/v0.11.0/shellcheck-v0.11.0.linux.x86_64.tar.gz';
 
+    private const string NEWEST_AARCH64_ASSET = 'https://github.com/koalaman/shellcheck/releases/download/v0.11.0/shellcheck-v0.11.0.linux.aarch64.tar.gz';
+
     private TempDir $library;
 
     protected function setUp(): void
@@ -87,8 +89,9 @@ final class ShellCheckInstallerReplacesTheBinaryAtomicallyTest extends TestCase
 
         $errors    = new BufferedOutput();
         $responses = [
-            self::RELEASE_API  => \Safe\json_encode(['tag_name' => self::NEWEST]),
-            self::NEWEST_ASSET => $this->releaseArchive(self::NEWEST, self::NEW_BYTES),
+            self::RELEASE_API          => \Safe\json_encode(['tag_name' => self::NEWEST]),
+            self::NEWEST_ASSET         => $this->releaseArchive(self::NEWEST, self::NEW_BYTES),
+            self::NEWEST_AARCH64_ASSET => $this->releaseArchive(self::NEWEST, self::NEW_BYTES),
         ];
         $installer = new ShellCheckInstaller(
             new BufferedOutput(),

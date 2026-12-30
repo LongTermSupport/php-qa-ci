@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace LTS\PHPQA\Pipeline\Lane;
 
+use LTS\PHPQA\ManagedSource\ManagedSourceGenerator;
 use LTS\PHPQA\PackageType\ProjectComposerTypeReader;
 use LTS\PHPQA\PHPStan\Rules\RuleIdentifierInterface;
 use LTS\PHPQA\Pipeline\Config\IgnoredPaths;
@@ -176,14 +177,26 @@ final readonly class DeadCodeTool implements ToolInterface
         return new ProjectComposerTypeReader(\is_array($decoded) ? $decoded : [])->enforcesApiSurface();
     }
 
+    /** The managed source says `@api` in every project, so it declares nothing about this one. */
     private function hasApiTag(string $srcDir): bool
     {
         if (!is_dir($srcDir)) {
             return false;
         }
 
+        // Only the names are wanted, so the namespace is immaterial.
+        $managed = array_keys(new ManagedSourceGenerator()->managedFiles(''));
         foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($srcDir, RecursiveDirectoryIterator::SKIP_DOTS)) as $file) {
-            if ($file instanceof SplFileInfo && 'php' === $file->getExtension() && str_contains(\Safe\file_get_contents($file->getPathname()), self::API_TAG)) {
+            if (!$file instanceof SplFileInfo || 'php' !== $file->getExtension()) {
+                continue;
+            }
+
+            $path = $file->getPathname();
+            if (array_any($managed, static fn (string $relative): bool => str_ends_with($path, '/' . $relative))) {
+                continue;
+            }
+
+            if (str_contains(\Safe\file_get_contents($path), self::API_TAG)) {
                 return true;
             }
         }

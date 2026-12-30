@@ -44,8 +44,8 @@ final readonly class ReleasedSections
     }
 
     /**
-     * Every version section $markdown has and $baseMarkdown does not, parsed;
-     * every section when there is no base. An invalid one is an
+     * Every version section $markdown has that is newer than all of
+     * $baseMarkdown's, parsed; every section when the base has none. An invalid one is an
      * InvalidChangelogException.
      *
      * @return list<ReleasedSectionDto>
@@ -53,7 +53,10 @@ final readonly class ReleasedSections
     public function since(string $markdown, ?string $baseMarkdown): array
     {
         $before = null === $baseMarkdown ? [] : $this->versions($baseMarkdown);
-        $new    = array_values(array_diff($this->versions($markdown), $before));
+        $new    = array_values(array_filter(
+            array_diff($this->versions($markdown), $before),
+            static fn (string $version): bool => array_all($before, static fn (string $old): bool => version_compare($version, $old, '>')),
+        ));
 
         return array_map(fn (string $version): ReleasedSectionDto => $this->parser->release($markdown, $version), $new);
     }

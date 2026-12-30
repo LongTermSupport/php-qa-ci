@@ -7,6 +7,7 @@ namespace LTS\PHPQA\Tests\Small\PHPStan\Rules;
 use LTS\PHPQA\PHPStan\Rules\AbsolutePathExpression;
 use LTS\PHPQA\PHPStan\Rules\ForbidPathWordSubstringCheckRule;
 use LTS\PHPQA\PHPStan\Rules\PathWordSubstringCheckCollector;
+use PHPStan\Node\Printer\Printer;
 use PHPStan\Rules\Rule;
 use PHPStan\Testing\RuleTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -85,7 +86,7 @@ final class ForbidPathWordSubstringCheckRuleTest extends RuleTestCase
 
     protected function getCollectors(): array
     {
-        return [new PathWordSubstringCheckCollector()];
+        return [new PathWordSubstringCheckCollector(self::getContainer()->getByType(Printer::class))];
     }
 
     private function message(string $function, string $haystack, string $word): string

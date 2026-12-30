@@ -26,12 +26,21 @@ final class ShellCheckBinaryTest extends TestCase
         website: https://www.shellcheck.net
         BANNER;
 
+    private const string LIB = '/lib';
+
+    private const string LINUX = 'Linux';
+
+    private const string X86_64 = 'x86_64';
+
     #[Test]
-    public function theShippedBinaryAndItsVersionPinAreBothCommitted(): void
+    public function everyShippedBuildAndTheVersionPinAreCommitted(): void
     {
         $libraryRoot = $this->libraryRoot();
 
-        self::assertFileExists(ShellCheckBinary::path($libraryRoot));
+        foreach (ShellCheckBinary::ARCHITECTURES as $architecture) {
+            self::assertFileExists(ShellCheckBinary::pathFor($libraryRoot, $architecture));
+        }
+
         self::assertFileExists($libraryRoot . '/' . ShellCheckBinary::VERSION_FILE);
     }
 
@@ -100,6 +109,70 @@ final class ShellCheckBinaryTest extends TestCase
         // redirect cannot create it: without the mkdir the command fails with a
         // "No such file or directory" that says nothing about the cause.
         self::assertStringContainsString('mkdir -p /somewhere/php-qa-ci/vendor-bin', $command);
+    }
+
+    /** The command that restores the aarch64 build names upstream's aarch64 asset and the aarch64 build's own path. */
+    #[Test]
+    public function theAarch64FetchCommandNamesTheAarch64ReleaseAndItsOwnPath(): void
+    {
+        $command = ShellCheckBinary::fetchCommand('/somewhere/php-qa-ci', 'v9.9.9', ShellCheckBinary::ARCHITECTURE_AARCH64);
+
+        self::assertSame(
+            'mkdir -p /somewhere/php-qa-ci/vendor-bin'
+            . ' && curl -fsSL --retry 5 https://github.com/koalaman/shellcheck/releases/download/v9.9.9/shellcheck-v9.9.9.linux.aarch64.tar.xz'
+            . ' | tar -xJO shellcheck-v9.9.9/shellcheck > /somewhere/php-qa-ci/vendor-bin/shellcheck.linux.aarch64'
+            . ' && chmod 0755 /somewhere/php-qa-ci/vendor-bin/shellcheck.linux.aarch64',
+            $command,
+        );
+    }
+
+    #[Test]
+    public function theCommittedBuildKeepsTheCommittedPath(): void
+    {
+        self::assertSame(self::LIB . '/vendor-bin/shellcheck', ShellCheckBinary::pathFor(self::LIB, ShellCheckBinary::ARCHITECTURE));
+        self::assertSame(self::LIB . '/vendor-bin/shellcheck', ShellCheckBinary::path(self::LIB));
+        self::assertSame(self::LIB . '/vendor-bin/shellcheck.linux.aarch64', ShellCheckBinary::pathFor(self::LIB, ShellCheckBinary::ARCHITECTURE_AARCH64));
+        self::assertSame(ShellCheckBinary::fetchCommand(self::LIB, 'v1.0.0'), ShellCheckBinary::fetchCommand(self::LIB, 'v1.0.0', ShellCheckBinary::ARCHITECTURE));
+    }
+
+    #[Test]
+    #[DataProvider('hostsWithABuild')]
+    public function aLinuxHostMapsToUpstreamsBuildName(string $machine, string $architecture): void
+    {
+        self::assertSame($architecture, ShellCheckBinary::architectureFor(self::LINUX, $machine));
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function hostsWithABuild(): iterable
+    {
+        yield 'x86_64' => [self::X86_64, ShellCheckBinary::ARCHITECTURE];
+
+        yield 'amd64, as the BSDs and some containers report it' => ['amd64', ShellCheckBinary::ARCHITECTURE];
+
+        yield 'aarch64' => ['aarch64', ShellCheckBinary::ARCHITECTURE_AARCH64];
+
+        yield 'arm64, as some kernels report it' => ['arm64', ShellCheckBinary::ARCHITECTURE_AARCH64];
+
+        yield 'upper case' => ['AARCH64', ShellCheckBinary::ARCHITECTURE_AARCH64];
+    }
+
+    #[Test]
+    #[DataProvider('hostsWithNoBuild')]
+    public function aHostUpstreamBuildsNothingForHasNoArchitecture(string $os, string $machine): void
+    {
+        self::assertNull(ShellCheckBinary::architectureFor($os, $machine));
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function hostsWithNoBuild(): iterable
+    {
+        yield 'macOS on Apple silicon' => ['Darwin', 'arm64'];
+
+        yield 'Windows' => ['Windows', self::X86_64];
+
+        yield 'Linux on riscv64' => [self::LINUX, 'riscv64'];
+
+        yield 'Linux on 32-bit ARM' => [self::LINUX, 'armv7l'];
     }
 
     /**

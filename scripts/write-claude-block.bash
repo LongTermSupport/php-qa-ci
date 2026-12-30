@@ -51,9 +51,6 @@ if [[ "$TEMPLATE_OPEN_COUNT" != "1" || "$TEMPLATE_CLOSE_COUNT" != "1" ]]; then
     exit 66
 fi
 
-# Read template into memory.
-TEMPLATE_BODY="$(cat "$TEMPLATE_PATH")"
-
 # Case 1: target file missing → create with a header + block.
 if [[ ! -f "$TARGET_FILE" ]]; then
     mkdir -p "$(dirname "$TARGET_FILE")"
@@ -62,13 +59,12 @@ if [[ ! -f "$TARGET_FILE" ]]; then
         echo ""
         echo "Project instructions managed in this file."
         echo ""
-        printf '%s\n' "$TEMPLATE_BODY"
     } > "$TARGET_FILE"
-    echo "  Created $TARGET_FILE with $OPEN_TAG block"
-    exit 0
+    echo "  Created $TARGET_FILE"
 fi
 
-# Cases 2/3/4: target file exists — use python for safe block surgery.
+# Use python for safe block surgery. A file just created holds no block yet, so
+# it is written through the same normalisation as an existing one.
 python3 - "$TARGET_FILE" "$TEMPLATE_PATH" "$OPEN_TAG" "$CLOSE_TAG" <<'PYTHON_BLOCK'
 import sys
 from pathlib import Path

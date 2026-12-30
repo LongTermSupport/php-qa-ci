@@ -44,8 +44,11 @@ structural false positive in eleven reports, the rest genuine (Plan 00005, journ
   does. Code under an ignored path is not analysed, so a member reached only from there is
   reported as unused: ignore generated production code only if nothing hand-written depends on
   it being called from there.
+- Does not report php-qa-ci's own [managed source](../../CLAUDE/managed-source.md). The generated
+  `<RootNs>\PhpQaCi\FactorySealedBy` attribute is built by reflection, a use the detector cannot
+  see, so its constructor and property are tagged `@api`. The file is still analysed.
 - The tests usage excluder is always on: a member only tests reach is reported.
-- A library (composer `type: library`, or no type) with no `@api` tag anywhere in `src/` fails
+- A library (composer `type: library`, or no type) with no `@api` tag anywhere in `src/` (the generated managed source aside) fails
   before anything runs: the detector treats `@api` classes as entry points, and a library without
   them has its whole public surface reported as dead. `RequireApiOrInternalTagRule` already
   requires the classification.

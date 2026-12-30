@@ -6,6 +6,7 @@ namespace LTS\PHPQA\Tests\Large\Pipeline\Lane;
 
 use LTS\PHPQA\HooksDaemon\HooksDaemonCliLocator;
 use LTS\PHPQA\Pipeline\Config\ConfigPathResolver;
+use LTS\PHPQA\Pipeline\Config\CoverageDriverEnum;
 use LTS\PHPQA\Pipeline\Config\Dto\ProjectPathsDto;
 use LTS\PHPQA\Pipeline\Config\EnvironmentReader;
 use LTS\PHPQA\Pipeline\Config\PlatformEnum;
@@ -57,7 +58,7 @@ final class MarkdownFormatToolGitTest extends TestCase
             $printed = $output->fetch();
 
             self::assertSame(ToolOutcomeEnum::Passed, $result->outcome, $printed);
-            self::assertSame([self::README], $this->daemonCalls($sandbox->work));
+            self::assertSame([$sandbox->work . '/' . self::README], $this->daemonCalls($sandbox->work));
             self::assertStringContainsString('Gitignored, skipped: ' . self::IGNORED, $printed);
         } finally {
             $sandbox->remove();
@@ -80,7 +81,7 @@ final class MarkdownFormatToolGitTest extends TestCase
             $result = new MarkdownFormatTool()->run($this->context($project->path, $output));
 
             self::assertSame(ToolOutcomeEnum::Passed, $result->outcome, $output->fetch());
-            self::assertSame([self::README, self::IGNORED], $this->daemonCalls($project->path));
+            self::assertSame([$project->path . '/' . self::README, $project->path . '/' . self::IGNORED], $this->daemonCalls($project->path));
         } finally {
             $project->remove();
         }
@@ -111,7 +112,7 @@ final class MarkdownFormatToolGitTest extends TestCase
             platform: PlatformEnum::Generic,
             env: new EnvironmentReader([]),
             phpBinPath: \PHP_BINARY,
-            xdebugEnabled: false,
+            coverageDriver: CoverageDriverEnum::None,
             halfCpuThreads: 1,
             ci: true,
             readOnly: true,

@@ -18,7 +18,6 @@
 #
 # SYMFONY / DOCTRINE (framework-specific):
 #   ForbidHeaderInjectionRule            — blocks user input in HTTP headers
-#   ForbidRawSqlRule                     — requires Doctrine DQL/ORM over raw SQL
 #
 # SYMFONY CONSOLE (convention enforcement):
 #   RequireCronIntervalInDescriptionRule — cron interval must appear in command description
@@ -32,6 +31,5 @@ includes:
 
 rules:
     - LTS\PHPQA\PHPStan\Rules\ForbidHeaderInjectionRule
-    - LTS\PHPQA\PHPStan\Rules\ForbidRawSqlRule
     - LTS\PHPQA\PHPStan\Rules\RequireCronIntervalInDescriptionRule
     - LTS\PHPQA\PHPStan\Rules\RequireExplicitDIAttributeRule

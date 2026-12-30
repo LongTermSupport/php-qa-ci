@@ -131,8 +131,11 @@ expects; `php vendor-phar/phpstan.phar diagnose` reports one that is not as `ina
 - **Kept in step with the phar.** The maintainer update that moves `phpstan.phar` regenerates the
   manifest. A run refuses to start when the manifest is missing or names another PHPStan version
   (see [PHAR verification](../pipeline.md#2-preparation)).
-- **Hosts without a build** (Windows, an Intel Mac, a ZTS PHP on macOS) run PHPStan without
+- **Hosts without a build** (Windows, an Intel Mac, a ZTS PHP on macOS, a debug PHP) run PHPStan without
   Turbo, as before. The install says so.
+- **Chosen for the PHP that runs PHPStan.** The install and the lanes ask that PHP for its platform:
+  `PHP_QA_CI_PHP_EXECUTABLE`, or else `php` on the `PATH`. Set the variable for `composer install`
+  too when it names another PHP.
 
 **Effect, measured on this repository** (PHPStan 2.3.0, PHP 8.5, Linux x86_64, cold result
 cache, three interleaved runs each way): wall time about 20 s without Turbo and about 9 s with
@@ -347,7 +350,8 @@ Two commands ship for working with a single rule:
   green full run.
 
 To list every defence active in the project — without running PHPStan — use
-`vendor/bin/rules [project-root] [--json]`. See the [identifier index](../phpstan-rules/README.md)
+`vendor/bin/rules [project-root] [--json]`. It also lists each
+[PHPArkitect rule](phpArkitect.md#which-rules-are-active). See the [identifier index](../phpstan-rules/README.md)
 for the full description.
 
 See the README "Configuring RequireSensitiveParameterAttributeRule" section for the full config keys and defaults.
@@ -380,7 +384,7 @@ includes:
     - ../vendor/lts/php-qa-ci/rules-optional-symfony.neon
 ```
 
-This includes all generic rules plus `ForbidHeaderInjectionRule`, `ForbidRawSqlRule`, `RequireCronIntervalInDescriptionRule`, and `RequireExplicitDIAttributeRule`. When new rules are added you get them automatically on upgrade.
+This includes all generic rules plus `ForbidHeaderInjectionRule`, `RequireCronIntervalInDescriptionRule`, and `RequireExplicitDIAttributeRule`. When new rules are added you get them automatically on upgrade.
 
 ### Generic PHP projects: include the generic set
 
@@ -414,8 +418,6 @@ rules:
     - LTS\PHPQA\PHPStan\Rules\RequireEnumOverLiteralUnionRule
     # Symfony: blocks user input passed directly into HTTP response headers
     - LTS\PHPQA\PHPStan\Rules\ForbidHeaderInjectionRule
-    # Symfony/Doctrine: requires Doctrine DQL/ORM — bans raw SQL strings
-    - LTS\PHPQA\PHPStan\Rules\ForbidRawSqlRule
     # Symfony Console: cron commands must include interval in description
     - LTS\PHPQA\PHPStan\Rules\RequireCronIntervalInDescriptionRule
     # Symfony DI: services must declare DI attributes explicitly (#[Autowire] etc.)
@@ -450,7 +452,6 @@ rules:
 | `ForbidDeprecatedPhpunitMethodRule`       | `rules-optional.neon` (service) | Calls to a method deprecated by the installed PHPUnit                                                |
 | `ForbidUnautoloadableClassReferenceRule`  | `rules-optional.neon` (service) | A reference from another file to a class not declared where its autoloader looks for it              |
 | `ForbidHeaderInjectionRule`               | `rules-optional-symfony.neon`   | User input passed directly to HTTP headers                                                           |
-| `ForbidRawSqlRule`                        | `rules-optional-symfony.neon`   | Raw SQL strings instead of Doctrine DQL/ORM                                                          |
 | `RequireCronIntervalInDescriptionRule`    | `rules-optional-symfony.neon`   | Symfony cron commands missing interval in description                                                |
 | `RequireExplicitDIAttributeRule`          | `rules-optional-symfony.neon`   | Symfony services without explicit DI attributes                                                      |
 

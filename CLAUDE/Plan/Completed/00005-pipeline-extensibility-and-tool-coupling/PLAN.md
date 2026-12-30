@@ -26,7 +26,7 @@ queue.
 
 Development is moving into a consuming client project so real client-level issues can be fixed
 against the vendored checkout — see "Working on php-qa-ci from a consuming project's vendor/"
-in [CLAUDE.md](../../../CLAUDE.md).
+in [CLAUDE.md](../../../../CLAUDE.md).
 
 ## Current state (read this first when resuming)
 
@@ -86,7 +86,7 @@ platform lane left), reduced the `qa` skill to a shim over `CLAUDE/qa-orchestrat
   as a sibling file, `qaConfig/pipeline.php`, rather than a second return from `qa.php` (see the
   journal for why).
 - [x] ✅ **Task 2.4**: Document the extension process as the archetype, with a worked example:
-  [docs/extending-the-pipeline.md](../../../docs/extending-the-pipeline.md) and
+  [docs/extending-the-pipeline.md](../../../../docs/extending-the-pipeline.md) and
   `templates/qaConfig-pipeline.php`.
 
 ### Phase 3: tool evaluation by dogfooding
@@ -140,7 +140,7 @@ platform lane left), reduced the `qa` skill to a shim over `CLAUDE/qa-orchestrat
 - [x] ✅ **Task 4.3**: A PHPStan rule for the other half of the `array<T>` finding: `T[]` and
   `array<T>` state nothing about keys, so a docblock meaning a list should say `list<T>`.
   This is why the variadic rule deliberately does not match `T[]`; see
-  [its docs page](../../../docs/phpstan-rules/require-variadic-over-array-parameter.md).
+  [its docs page](../../../../docs/phpstan-rules/require-variadic-over-array-parameter.md).
   Only 5 `T[]` parameters exist repo-wide, so the sweep is small.
 
 ## Success Criteria

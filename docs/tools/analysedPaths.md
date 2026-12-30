@@ -21,7 +21,10 @@ the project's PHP and accounts for every file.
 ## What counts
 
 The lane lists the project's files through git (`git ls-files --cached --others --exclude-standard`): everything tracked, plus new files not yet committed, minus what
-`.gitignore` excludes. Of those, every `.php` file still on disk must be under one of:
+`.gitignore` excludes. git lists a submodule as a single entry, so for each checked-out submodule inside the project
+that `.gitmodules` names, the lane lists it the same way inside the submodule, whose own ignore
+rules then apply, and leaves out its `vendor/`. Of all
+those, every `.php` file still on disk must be under one of:
 
 - a **checked path**: analysed;
 - an **ignored path** (`withIgnoredPaths()`): already a deliberate, written exclusion;
@@ -57,6 +60,7 @@ is generated. A missing path git does not ignore still fails as stale.
 - A run narrowed with `-p` skips it: `-p` replaces the checked paths for that run, so everything
   else would read as unanalysed.
 - A project that is not a git work tree skips with a reason: there is no file list to account for.
+  A repository git will not read, such as a checkout owned by another user, fails with git's answer.
 - A passing run prints every declaration with its reason, so the exclusions stay visible in every
   log rather than only in `qaConfig/qa.php`.
 
@@ -75,9 +79,12 @@ return static fn (QaConfigBuilder $qa): QaConfigBuilder => $qa
 ```
 
 **Declare it unanalysed** when analysing it would be wrong rather than inconvenient: generated
-code, fixtures that are deliberately broken, templates whose symbols only exist once copied into
-another project. The reason is a required argument of at least two words, not a comment, so it
-cannot be left out; it is printed beside the path on every run:
+code, templates whose symbols only exist once copied into another project. The declaration
+excludes the path from style and static analysis, and it must still parse: the
+[PHP Lint](phpLint.md) lane checks the syntax of a declared path as it does a checked one. A
+fixture that is deliberately broken does not parse, so it belongs in `withIgnoredPaths()`, which
+every scanning lane skips. The reason is a required argument of at least two words, not a
+comment, so it cannot be left out; it is printed beside the path on every run:
 
 ```php
 return static fn (QaConfigBuilder $qa): QaConfigBuilder => $qa
@@ -85,8 +92,8 @@ return static fn (QaConfigBuilder $qa): QaConfigBuilder => $qa
 ```
 
 Declare the narrowest path that is true: a single file rather than its directory where only the
-file is the exception. A declaration is an exclusion from every rule the project runs, so it is an
-owner's decision, reviewed like any other suppression.
+file is the exception. A declaration is an exclusion from the style and static-analysis rules the
+project runs, so it is an owner's decision, reviewed like any other suppression.
 
 For a **stale** declaration or ignored path, delete it. For a **contradicted** one, delete it as well; to stop a
 tool reading part of a checked path, use `withIgnoredPaths()` or the tool's own exclude setting.

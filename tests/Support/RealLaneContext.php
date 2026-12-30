@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace LTS\PHPQA\Tests\Support;
 
 use LTS\PHPQA\Pipeline\Config\ConfigPathResolver;
+use LTS\PHPQA\Pipeline\Config\CoverageDriverEnum;
 use LTS\PHPQA\Pipeline\Config\Dto\ProjectPathsDto;
 use LTS\PHPQA\Pipeline\Config\EnvironmentReader;
 use LTS\PHPQA\Pipeline\Config\PlatformEnum;
@@ -23,7 +24,7 @@ use Symfony\Component\Console\Output\BufferedOutput;
 final readonly class RealLaneContext
 {
     /** @param list<string> $ignoredPaths the project's withIgnoredPaths() entries */
-    public static function over(string $root, bool $readOnly, BufferedOutput $output, ?string $specifiedPath = null, array $ignoredPaths = []): ToolContext
+    public static function over(string $root, bool $readOnly, BufferedOutput $output, ?string $specifiedPath = null, array $ignoredPaths = [], bool $deadCode = false): ToolContext
     {
         $library = \dirname(__DIR__, 2);
         $paths   = new ProjectPathsDto(
@@ -38,12 +39,12 @@ final readonly class RealLaneContext
             pharDir: $library . '/vendor-phar',
             configDefaultsDir: $library . '/configDefaults',
         );
-        $config = QaConfigBuilder::defaults(
+        $builder = QaConfigBuilder::defaults(
             paths: $paths,
             platform: PlatformEnum::Generic,
             env: new EnvironmentReader([]),
             phpBinPath: \PHP_BINARY,
-            xdebugEnabled: false,
+            coverageDriver: CoverageDriverEnum::None,
             halfCpuThreads: 1,
             ci: false,
             readOnly: $readOnly,
@@ -52,7 +53,12 @@ final readonly class RealLaneContext
             agentMode: false,
             singleTool: null,
             specifiedPath: $specifiedPath,
-        )->withIgnoredPaths(...$ignoredPaths)->build();
+        )->withIgnoredPaths(...$ignoredPaths);
+        if ($deadCode) {
+            $builder = $builder->withDeadCodeDetection(true)->withoutDeadCodeEntryPoints();
+        }
+
+        $config    = $builder->build();
         $processes = new SymfonyProcessRunner($output);
 
         return new ToolContext(

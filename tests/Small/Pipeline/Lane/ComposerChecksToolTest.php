@@ -8,6 +8,7 @@ use LTS\PHPQA\Pipeline\Lane\ComposerChecksTool;
 use LTS\PHPQA\Pipeline\Process\Dto\ProcessSpecDto;
 use LTS\PHPQA\Pipeline\Tool\ToolOutcomeEnum;
 use LTS\PHPQA\Tests\Support\ContextFactory;
+use LTS\PHPQA\Tests\Support\FixedProjectFiles;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Small;
 use PHPUnit\Framework\Attributes\Test;
@@ -18,6 +19,9 @@ use PHPUnit\Framework\TestCase;
  * @internal
  */
 #[CoversClass(ComposerChecksTool::class)]
+#[UsesClass(\LTS\PHPQA\Pipeline\Lane\ComposerChecks\NestedManifestSelector::class)]
+#[UsesClass(\LTS\PHPQA\Pipeline\Lane\GitProjectFiles::class)]
+#[UsesClass(\LTS\PHPQA\Pipeline\Config\IgnoredPaths::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Config\ConfigPathResolver::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Config\Dto\DeadCodeOptionsDto::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Config\Dto\InfectionOptionsDto::class)]
@@ -27,6 +31,7 @@ use PHPUnit\Framework\TestCase;
 #[UsesClass(\LTS\PHPQA\Pipeline\Config\Dto\TypeCoverageOptionsDto::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Config\EnvironmentReader::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Config\QaConfigBuilder::class)]
+#[UsesClass(\LTS\PHPQA\Pipeline\Config\CoverageDriverEnum::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Process\Dto\ProcessResultDto::class)]
 #[UsesClass(ProcessSpecDto::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Process\LogArchiver::class)]
@@ -35,6 +40,9 @@ use PHPUnit\Framework\TestCase;
 #[UsesClass(\LTS\PHPQA\Pipeline\Tool\ToolContext::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Lane\ReadOnlyGuidance::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Lane\ComposerChecks\RedundantSuggestDetector::class)]
+#[UsesClass(\LTS\PHPQA\Pipeline\Lane\ComposerChecks\CooldownPolicyChecker::class)]
+#[UsesClass(\LTS\PHPQA\Pipeline\Lane\ComposerChecks\CooldownReport::class)]
+#[UsesClass(\LTS\PHPQA\Pipeline\Lock\SystemClock::class)]
 #[UsesClass(\LTS\PHPQA\Helper::class)]
 #[UsesClass(\LTS\PHPQA\Changelog\ReleaseVersionPolicy::class)]
 #[Small]
@@ -47,9 +55,25 @@ final class ComposerChecksToolTest extends TestCase
 
     private const string COMPOSER = '/opt/fixture/bin/composer';
 
+    private const string MODERN = 'Composer version 2.11.1 2026-10-30 14:52:10';
+
+    private const string VERSION_FLAG = '--version';
+
+    private const string COMPLIANT_COMPOSER_JSON = <<<'JSON'
+        {
+          "name": "fixture/ctx",
+          "type": "project",
+          "config": { "policy": { "cooldown": { "period": "7 days", "ignore": { "fixture/*": "our own packages are released by us" } } } }
+        }
+        JSON;
+
+    private const string COOLDOWN_HEADING = "\n\nChecking Composer Cooldown Policy\n---------------------\n\n\nComposer cooldown policy is in place for the root composer.json.\n";
+
     private const string NORMALIZE_PHAR = 'composer-normalize.phar';
 
-    private const string COMPOSER_JSON = '/composer.json';
+    private const string COMPOSER_FILE = 'composer.json';
+
+    private const string COMPOSER_JSON = '/' . self::COMPOSER_FILE;
 
     private const string DIAGNOSE_HEADING = "\n\nChecking Composer Issues - Fix Any Red Stuff (wont fail the process)\n---------------------\n\n";
 
@@ -64,6 +88,7 @@ final class ComposerChecksToolTest extends TestCase
     protected function setUp(): void
     {
         $this->factory = ContextFactory::create();
+        $this->factory->project->write(self::COMPOSER_FILE, self::COMPLIANT_COMPOSER_JSON);
     }
 
     protected function tearDown(): void
@@ -76,17 +101,19 @@ final class ComposerChecksToolTest extends TestCase
     {
         $this->factory->processes
             ->willSucceed('diagnose ok')
+            ->willSucceed(self::MODERN)
             ->willSucceed('No security vulnerability advisories found.')
             ->willSucceed('composer.json is already normalized.')
             ->willSucceed('Generated autoload files')
         ;
 
-        $result = new ComposerChecksTool(self::COMPOSER)->run($this->factory->context($this->factory->builder(readOnly: true)->build()));
+        $result = $this->tool()->run($this->factory->context($this->factory->builder(readOnly: true)->build()));
 
         self::assertSame(ToolOutcomeEnum::Passed, $result->outcome);
         self::assertSame(
             [
                 [self::DIAGNOSE],
+                [self::VERSION_FLAG, '--no-ansi'],
                 ['audit', '--locked', '--abandoned=report', '--no-interaction'],
                 ['dump-autoload'],
             ],
@@ -105,12 +132,13 @@ final class ComposerChecksToolTest extends TestCase
     {
         $this->factory->processes
             ->willSucceed()
+            ->willSucceed(self::MODERN)
             ->willSucceed()
             ->willSucceed('Successfully normalized')
             ->willSucceed()
         ;
 
-        $result = new ComposerChecksTool(self::COMPOSER)->run($this->factory->context($this->factory->builder(readOnly: false)->build()));
+        $result = $this->tool()->run($this->factory->context($this->factory->builder(readOnly: false)->build()));
 
         self::assertSame(ToolOutcomeEnum::Passed, $result->outcome);
         self::assertSame([$this->factory->project->path . self::COMPOSER_JSON], $this->normalizeArguments());
@@ -126,14 +154,15 @@ final class ComposerChecksToolTest extends TestCase
     {
         $this->factory->processes
             ->willSucceed()
+            ->willSucceed(self::MODERN)
             ->willSucceed()
             ->willSucceed()
             ->willSucceed()
         ;
 
-        new ComposerChecksTool(self::COMPOSER)->run($this->factory->context());
+        $this->tool()->run($this->factory->context());
 
-        $normalize = $this->factory->processes->specs[2];
+        $normalize = $this->factory->processes->specs[3];
         self::assertSame($this->factory->paths()->pharDir . '/' . self::NORMALIZE_PHAR, $normalize->command[6]);
         self::assertSame($this->factory->project->path, $normalize->cwd);
         self::assertTrue($normalize->streamOutput);
@@ -147,13 +176,14 @@ final class ComposerChecksToolTest extends TestCase
     {
         $this->factory->processes
             ->willSucceed()
+            ->willSucceed(self::MODERN)
             ->willSucceed()
             ->willSucceed()
             ->willSucceed()
         ;
         $root = $this->factory->project->path;
 
-        new ComposerChecksTool(self::COMPOSER)->run($this->factory->context());
+        $this->tool()->run($this->factory->context());
 
         $first = $this->factory->processes->specs[0];
         self::assertSame(
@@ -168,12 +198,13 @@ final class ComposerChecksToolTest extends TestCase
     {
         $this->factory->processes
             ->willFail(1, 'Checking platform settings: FAIL')
+            ->willSucceed(self::MODERN)
             ->willSucceed()
             ->willSucceed()
             ->willSucceed()
         ;
 
-        $result = new ComposerChecksTool(self::COMPOSER)->run($this->factory->context());
+        $result = $this->tool()->run($this->factory->context());
 
         self::assertSame(ToolOutcomeEnum::Passed, $result->outcome);
         self::assertStringContainsString('composer diagnose reported issues (shown above) — informational only, not failing the pipeline.', $this->factory->output->fetch());
@@ -184,15 +215,16 @@ final class ComposerChecksToolTest extends TestCase
     {
         $this->factory->processes
             ->willSucceed()
+            ->willSucceed(self::MODERN)
             ->willFail(1, 'Found 1 security vulnerability advisory affecting 1 package')
         ;
 
-        $result  = new ComposerChecksTool(self::COMPOSER)->run($this->factory->context());
+        $result  = $this->tool()->run($this->factory->context());
         $printed = $this->factory->output->fetch();
 
         self::assertSame(ToolOutcomeEnum::Failed, $result->outcome);
         self::assertSame('composer audit found advisories or could not run (exit 1)', $result->summary);
-        self::assertCount(2, $this->factory->processes->specs, 'nothing after the audit runs');
+        self::assertCount(3, $this->factory->processes->specs, 'nothing after the audit runs');
         self::assertStringContainsString('composer update <vendor/package> --with-all-dependencies', $printed);
         self::assertStringContainsString('config.audit.ignore', $printed);
         self::assertStringContainsString('withComposerAudit(false)', $printed);
@@ -204,15 +236,16 @@ final class ComposerChecksToolTest extends TestCase
     {
         $this->factory->processes
             ->willSucceed()
+            ->willSucceed(self::MODERN)
             ->willSucceed()
             ->willSucceed()
         ;
 
         $config = $this->factory->builder()->withComposerAudit(false)->build();
-        $result = new ComposerChecksTool(self::COMPOSER)->run($this->factory->context($config));
+        $result = $this->tool()->run($this->factory->context($config));
 
         self::assertSame(ToolOutcomeEnum::Passed, $result->outcome);
-        self::assertSame([[self::DIAGNOSE], ['dump-autoload']], $this->composerInvocations());
+        self::assertSame([[self::DIAGNOSE], [self::VERSION_FLAG, '--no-ansi'], ['dump-autoload']], $this->composerInvocations());
         self::assertSame([self::DRY_RUN, $this->factory->project->path . self::COMPOSER_JSON], $this->normalizeArguments());
         self::assertStringContainsString('composer audit disabled for this project', $this->factory->output->fetch());
     }
@@ -220,25 +253,27 @@ final class ComposerChecksToolTest extends TestCase
     #[Test]
     public function aSuggestEntryNamingAnAlreadyRequiredPackageFailsBeforeNormalizing(): void
     {
-        $this->factory->project->write('composer.json', <<<'JSON'
+        $this->factory->project->write(self::COMPOSER_FILE, <<<'JSON'
             {
               "name": "fixture/ctx",
               "type": "project",
+              "config": { "policy": { "cooldown": { "period": "7 days", "ignore": { "fixture/*": "our own packages are released by us" } } } },
               "require": { "acme/thing": "^1.0" },
               "suggest": { "acme/thing": "you already have this" }
             }
             JSON);
         $this->factory->processes
             ->willSucceed()
+            ->willSucceed(self::MODERN)
             ->willSucceed()
         ;
 
-        $result  = new ComposerChecksTool(self::COMPOSER)->run($this->factory->context());
+        $result  = $this->tool()->run($this->factory->context());
         $printed = $this->factory->output->fetch();
 
         self::assertSame(ToolOutcomeEnum::Failed, $result->outcome);
         self::assertSame('1 suggest entry/entries duplicate a required package', $result->summary);
-        self::assertCount(2, $this->factory->processes->specs, 'nothing after the suggest check runs');
+        self::assertCount(3, $this->factory->processes->specs, 'nothing after the suggest check runs');
         self::assertStringContainsString('composer.json suggests a package it already requires', $printed);
         self::assertStringContainsString('acme/thing (require)', $printed);
         self::assertStringContainsString(ComposerChecksTool::IDENTIFIER, $printed);
@@ -249,15 +284,16 @@ final class ComposerChecksToolTest extends TestCase
     {
         $this->factory->processes
             ->willSucceed()
+            ->willSucceed(self::MODERN)
             ->willSucceed()
             ->willFail(1, 'composer.json is not normalized.')
         ;
 
-        $result  = new ComposerChecksTool(self::COMPOSER)->run($this->factory->context($this->factory->builder(readOnly: true)->build()));
+        $result  = $this->tool()->run($this->factory->context($this->factory->builder(readOnly: true)->build()));
         $printed = $this->factory->output->fetch();
 
         self::assertSame(ToolOutcomeEnum::Failed, $result->outcome);
-        self::assertCount(3, $this->factory->processes->specs, 'dump-autoload does not run after a failed gate');
+        self::assertCount(4, $this->factory->processes->specs, 'dump-autoload does not run after a failed gate');
         self::assertStringContainsString('Composer Normalize: pending changes in a READ-ONLY run', $printed);
         self::assertStringContainsString('QA_READONLY=0 vendor/bin/qa -t com', $printed);
         self::assertStringContainsString(ComposerChecksTool::IDENTIFIER, $printed);
@@ -268,11 +304,12 @@ final class ComposerChecksToolTest extends TestCase
     {
         $this->factory->processes
             ->willSucceed()
+            ->willSucceed(self::MODERN)
             ->willSucceed()
             ->willFail(2, 'invalid json')
         ;
 
-        $result = new ComposerChecksTool(self::COMPOSER)->run($this->factory->context($this->factory->builder(readOnly: false)->build()));
+        $result = $this->tool()->run($this->factory->context($this->factory->builder(readOnly: false)->build()));
 
         self::assertSame(ToolOutcomeEnum::Failed, $result->outcome);
         self::assertSame('composer-normalize failed (exit 2)', $result->summary);
@@ -284,12 +321,13 @@ final class ComposerChecksToolTest extends TestCase
     {
         $this->factory->processes
             ->willSucceed()
+            ->willSucceed(self::MODERN)
             ->willSucceed()
             ->willSucceed()
             ->willFail(1, 'Class Foo not found')
         ;
 
-        $result = new ComposerChecksTool(self::COMPOSER)->run($this->factory->context());
+        $result = $this->tool()->run($this->factory->context());
 
         self::assertSame(ToolOutcomeEnum::Failed, $result->outcome);
         self::assertSame('composer dump-autoload failed (exit 1)', $result->summary);
@@ -300,12 +338,12 @@ final class ComposerChecksToolTest extends TestCase
     #[Test]
     public function aCleanReadOnlyRunPrintsExactlyItsStepHeadings(): void
     {
-        $this->factory->processes->willSucceed()->willSucceed()->willSucceed()->willSucceed();
+        $this->factory->processes->willSucceed()->willSucceed(self::MODERN)->willSucceed()->willSucceed()->willSucceed();
 
-        new ComposerChecksTool(self::COMPOSER)->run($this->factory->context($this->factory->builder(readOnly: true)->build()));
+        $this->tool()->run($this->factory->context($this->factory->builder(readOnly: true)->build()));
 
         self::assertSame(
-            self::DIAGNOSE_HEADING . self::AUDIT_HEADING . $this->heading('Checking Composer Normalisation (read-only)') . self::DUMP_HEADING,
+            self::DIAGNOSE_HEADING . self::COOLDOWN_HEADING . self::AUDIT_HEADING . $this->heading('Checking Composer Normalisation (read-only)') . self::DUMP_HEADING,
             $this->factory->output->fetch(),
         );
     }
@@ -313,12 +351,12 @@ final class ComposerChecksToolTest extends TestCase
     #[Test]
     public function aCleanWritableRunPrintsExactlyItsStepHeadings(): void
     {
-        $this->factory->processes->willSucceed()->willSucceed()->willSucceed()->willSucceed();
+        $this->factory->processes->willSucceed()->willSucceed(self::MODERN)->willSucceed()->willSucceed()->willSucceed();
 
-        new ComposerChecksTool(self::COMPOSER)->run($this->factory->context($this->factory->builder(readOnly: false)->build()));
+        $this->tool()->run($this->factory->context($this->factory->builder(readOnly: false)->build()));
 
         self::assertSame(
-            self::DIAGNOSE_HEADING . self::AUDIT_HEADING . $this->heading('Running Composer Normalise') . self::DUMP_HEADING,
+            self::DIAGNOSE_HEADING . self::COOLDOWN_HEADING . self::AUDIT_HEADING . $this->heading('Running Composer Normalise') . self::DUMP_HEADING,
             $this->factory->output->fetch(),
         );
     }
@@ -326,12 +364,12 @@ final class ComposerChecksToolTest extends TestCase
     #[Test]
     public function aFailedAuditPrintsTheWholeRemediationAndTheIdentifier(): void
     {
-        $this->factory->processes->willSucceed()->willFail(1);
+        $this->factory->processes->willSucceed()->willSucceed(self::MODERN)->willFail(1);
 
-        new ComposerChecksTool(self::COMPOSER)->run($this->factory->context());
+        $this->tool()->run($this->factory->context());
 
         self::assertSame(
-            self::DIAGNOSE_HEADING . self::AUDIT_HEADING . <<<'TEXT'
+            self::DIAGNOSE_HEADING . self::COOLDOWN_HEADING . self::AUDIT_HEADING . <<<'TEXT'
 
                 composer audit did not pass (output above). Either a locked dependency has a
                 published security advisory, or the advisory database could not be reached.
@@ -353,21 +391,22 @@ final class ComposerChecksToolTest extends TestCase
     #[Test]
     public function aRedundantSuggestPrintsEachEntryAndTheWholeRemediation(): void
     {
-        $this->factory->project->write('composer.json', <<<'JSON'
+        $this->factory->project->write(self::COMPOSER_FILE, <<<'JSON'
             {
               "name": "fixture/ctx",
               "type": "project",
+              "config": { "policy": { "cooldown": { "period": "7 days", "ignore": { "fixture/*": "our own packages are released by us" } } } },
               "require": { "acme/thing": "^1.0" },
               "require-dev": { "acme/other": "^2.0" },
               "suggest": { "acme/thing": "already required", "acme/other": "already a dev requirement" }
             }
             JSON);
-        $this->factory->processes->willSucceed()->willSucceed();
+        $this->factory->processes->willSucceed()->willSucceed(self::MODERN)->willSucceed();
 
-        new ComposerChecksTool(self::COMPOSER)->run($this->factory->context());
+        $this->tool()->run($this->factory->context());
 
         self::assertSame(
-            self::DIAGNOSE_HEADING . self::AUDIT_HEADING . <<<'TEXT'
+            self::DIAGNOSE_HEADING . self::COOLDOWN_HEADING . self::AUDIT_HEADING . <<<'TEXT'
 
                 ERROR: composer.json suggests a package it already requires:
 
@@ -393,7 +432,7 @@ final class ComposerChecksToolTest extends TestCase
         $this->factory->project->write('path-bin/composer', "#!/bin/sh\n");
         $bin = $this->factory->project->path . '/path-bin';
         \Safe\chmod($bin . '/composer', 0o755);
-        $this->factory->processes->willSucceed()->willFail(1);
+        $this->factory->processes->willSucceed()->willSucceed(self::MODERN)->willFail(1);
 
         $this->runWithPath($bin);
 
@@ -403,7 +442,7 @@ final class ComposerChecksToolTest extends TestCase
     #[Test]
     public function withoutAnExplicitPathAndNoComposerOnPathTheBareNameIsRun(): void
     {
-        $this->factory->processes->willSucceed()->willFail(1);
+        $this->factory->processes->willSucceed()->willSucceed(self::MODERN)->willFail(1);
 
         $this->runWithPath($this->factory->project->path);
 
@@ -419,13 +458,19 @@ final class ComposerChecksToolTest extends TestCase
         self::assertSame('phpqaci.composerChecks', $tool->identifier());
     }
 
+    /** The lane over a project whose only composer.json is the root one, so the cooldown check asks git for nothing. */
+    private function tool(?string $composer = self::COMPOSER): ComposerChecksTool
+    {
+        return new ComposerChecksTool($composer, files: new FixedProjectFiles(['composer.json']));
+    }
+
     /** Run the lane with no composer path given and PATH set to the one directory, restoring PATH after. */
     private function runWithPath(string $directory): void
     {
         $path = getenv('PATH');
         \Safe\putenv('PATH=' . $directory);
         try {
-            new ComposerChecksTool()->run($this->factory->context());
+            $this->tool(null)->run($this->factory->context());
         } finally {
             \Safe\putenv(false === $path ? 'PATH' : 'PATH=' . $path);
         }

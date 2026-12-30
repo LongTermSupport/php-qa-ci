@@ -95,7 +95,7 @@ final class IgnoredPathsReachEveryScanningLaneTest extends TestCase
         'changelog'                  => 'reads CHANGELOG.md and git history',
         'phpstanIgnoreJustification' => 'reads the phpstan.neon chain',
         'sensitiveParameterUsage'    => 'asserts a usage exists somewhere in src/ and reports no file',
-        'markdownLinks'              => 'reads README.md and docs/',
+        'markdownLinks'              => 'reads README.md, docs/ and withMarkdownLinksPaths()',
         'docsProse'                  => 'reads README.md and docs/',
         'documentedQaCommands'       => 'reads the documentation and agent markdown, never PHP',
         'branchNamePolicy'           => 'reads the git branch name',
@@ -108,6 +108,7 @@ final class IgnoredPathsReachEveryScanningLaneTest extends TestCase
         'twigLint'                   => 'scans the Twig directories, withTwigDirectories()',
         'yamlLint'                   => 'scans the YAML directories, withYamlDirectories()',
         'shellCheck'                 => 'scans git-tracked shell scripts; it honours the setting all the same (ShellCheckToolTest)',
+        'actionsQa'                  => 'reads the GitHub Actions workflows and the actions-qa-ci project record, never PHP',
         'phpunit'                    => 'executes the suite phpunit.xml defines and reports test outcomes, not files',
     ];
 

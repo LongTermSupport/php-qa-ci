@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace LTS\PHPQA\Tests\Small;
 
+use LTS\PHPQA\Tests\Support\WorkflowFiles;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Small;
 use PHPUnit\Framework\Attributes\Test;
@@ -32,6 +33,8 @@ final class GitHubActionsTemplatesTest extends TestCase
     private const string TEMPLATES = __DIR__ . '/../../templates/github-actions';
 
     private const string RELEASE_TEMPLATE = self::TEMPLATES . '/release.yml';
+
+    private const string PIPELINE_TEMPLATE = self::TEMPLATES . '/php-qa-ci.yml';
 
     private const string APPROVE_TEMPLATE = self::TEMPLATES . '/approve-held-ci/action.yml';
 
@@ -76,6 +79,32 @@ final class GitHubActionsTemplatesTest extends TestCase
             \Safe\file_get_contents(self::REPOSITORY . '/.github/workflows/release.yml'),
             '.github/workflows/release.yml must be an identical copy of templates/github-actions/release.yml: edit the template and copy it.',
         );
+    }
+
+    /** This repository's pipeline run is the proof of the pipeline template a consumer copies. */
+    #[Test]
+    public function thisRepositoryRunsTheShippedPipelineWorkflow(): void
+    {
+        self::assertSame(
+            \Safe\file_get_contents(self::PIPELINE_TEMPLATE),
+            \Safe\file_get_contents(self::REPOSITORY . '/.github/workflows/qa.yml'),
+            '.github/workflows/qa.yml must be an identical copy of templates/github-actions/php-qa-ci.yml: edit the template and copy it.',
+        );
+    }
+
+    /**
+     * pcov is the faster coverage driver and the one the pipeline prefers;
+     * asking setup-php for it also leaves Xdebug unloaded, so nothing else
+     * collects coverage alongside it.
+     */
+    #[Test]
+    public function thePipelineTemplateSetsUpPcovForCoverage(): void
+    {
+        $coverage = $this->executedLinesIn(self::PIPELINE_TEMPLATE, '#^\s*coverage:\s#');
+
+        self::assertCount(1, $coverage);
+        self::assertStringEndsWith(': coverage: pcov', $coverage[0]);
+        self::assertSame([], $this->executedLinesIn(self::PIPELINE_TEMPLATE, '#xdebug#i'), 'No Xdebug setting is needed once pcov collects the coverage.');
     }
 
     #[Test]
@@ -165,11 +194,7 @@ final class GitHubActionsTemplatesTest extends TestCase
     private function executedLinesMatching(string $pattern): array
     {
         $hits = [];
-        foreach (\Safe\glob(self::TEMPLATES . '/*.yml') as $file) {
-            if (!\is_string($file)) {
-                continue;
-            }
-
+        foreach (WorkflowFiles::in(self::TEMPLATES) as $file) {
             foreach (explode("\n", \Safe\file_get_contents($file)) as $index => $line) {
                 if (!str_starts_with(ltrim($line), '#') && 1 === \Safe\preg_match($pattern, $line)) {
                     $hits[] = \sprintf('%s:%d: %s', basename($file), $index + 1, trim($line));

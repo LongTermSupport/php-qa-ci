@@ -38,6 +38,16 @@ the default branch, where the result gates a release. A newer push to a pull req
 run it supersedes; a run on the default branch is never cancelled. Do not list a work branch, or a
 long-lived branch with an open pull request, under `push:`: each push to it would run twice.
 
+### Documentation-Only Pushes
+
+The `push` trigger carries a `paths` filter, so a push that changes only Markdown or `docs/` starts
+no run. The filter keeps in `CHANGELOG.md`, `CLAUDE.md` and `AGENTS.md` files, `.claude/` and
+`.github/`, which change how agents and tools behave. `CHANGELOG.md` has to stay: the release
+workflow runs after a green push run, and merging a release pull request changes that file and
+nothing else, so a filter that dropped it would leave the release unpublished. A project whose
+documentation is part of its build adds those paths back, after the `!` lines. Pull requests are
+not filtered: a required check on a pull request that never starts would leave it waiting.
+
 ### Read-Only Token
 
 The workflow sets `permissions: contents: read`. The pipeline runs third-party code (every Composer
@@ -57,6 +67,9 @@ the version to the front of the list.
   `changelog` lane needs
 - **Any bin-dir**: every step runs `"$(composer config bin-dir)/qa"`, so a project that sets
   `config.bin-dir` needs no edit
+- **actions-qa-ci**: `composer install` installs the pinned actions-qa-ci bundle the `actionsQa`
+  lane needs, through php-qa-ci's Composer plugin, so no separate step is needed; the bundle is
+  never committed ([docs/tools/actionsQa.md](tools/actionsQa.md))
 
 ### Tool-Specific Runs
 
@@ -84,6 +97,15 @@ env:
   useInfection: 0                   # Skip mutation testing
   phpqaMemoryLimit: 4G              # Memory limit for all QA tools
 ```
+
+### Coverage Driver
+
+The template sets up PHP with `coverage: pcov`, the faster of the two
+[coverage drivers](configuration.md#coverage-driver) the pipeline uses. A workflow copied from an
+earlier template has `coverage: xdebug` and an `xdebug.mode=coverage` ini line; it keeps working
+with Xdebug, and switching it to `coverage: pcov` (dropping the ini line) makes the coverage run
+faster. Keep Xdebug if your `phpunit.xml` asks for path or branch coverage, which pcov cannot
+collect.
 
 ### Fixes
 
@@ -113,21 +135,37 @@ permissions".
 1. Go to Settings -> Branches
 2. Add rule for your default branch
 3. Check "Require status checks to pass before merging"
-4. Select the required **check-run** name — the job name, not the workflow name: **QA Pipeline**.
-   The `qa` job of the `php-qa-ci.yml` template has that name whatever PHP version it detects.
-   ("PHP QA Pipeline" is the workflow name shown in the Actions tab, not a selectable status
-   check.) `scripts/setup-branch-protection.bash` sets the same check. The optional "Coverage
-   Report" job is not required.
+4. Select the required **check-run** names — the job names, not the workflow name: **QA
+   Pipeline** and **QA Pipeline on arm64**. The `qa` job of the `php-qa-ci.yml` template runs on
+   x86_64 and on arm64, and its two legs have those names whatever PHP version it detects. ("PHP
+   QA Pipeline" is the workflow name shown in the Actions tab, not a selectable status check.)
+   `scripts/setup-branch-protection.bash` sets the same checks. The optional "Coverage Report"
+   job is not required.
+
+#### arm64 by default, and opting out
+
+Both templates run their QA on two GitHub-hosted runners, `ubuntu-24.04` (x86_64) and
+`ubuntu-24.04-arm` (aarch64), from a `matrix: include:` list whose entries also name each leg's
+check. Code that is built and tested only on x86_64 reaches arm64 users (Apple silicon, Graviton
+and Ampere servers, a Raspberry Pi) untested, and the `actionsQa` lane reports such a workflow
+(`actionsqaci.arm64Runner`).
+
+To opt out, delete the `ubuntu-24.04-arm` entry from the job's `matrix: include:` list and stop
+requiring its check (`QA Pipeline on arm64`, or `QA gate (read-only qa) on arm64` for
+`qa-autofix.yml`). The `actionsQa` lane then reports the workflow until `.github/actions-qa-ci.yml`
+records why, as an exception for `actionsqaci.arm64Runner` and the workflow's path with a hazard,
+a scope and a decision (`actions-qa rule-doc actionsqaci.arm64Runner` shows the shape).
 
 ## Inline-Barrier (autofix → read-only gate)
 
 Template: `templates/github-actions/qa-autofix.yml`
 
-Two jobs daisy-chained with `needs:`. The autofix job writes and commits fixes back on PRs;
-the gate job validates the fixed tree read-only in the **same run**:
+Jobs daisy-chained with `needs:`. The autofix job writes and commits fixes back on PRs;
+the gate job validates the fixed tree read-only in the **same run**; on a pull request the
+gate's result is then posted as a commit status on the commit the gate checked out:
 
 ```text
-autofix (PR only: WRITE fixers + commit back) ──needs──► gate (READ-ONLY qa)
+autofix (PR only: WRITE fixers + commit back) ──needs──► gate (READ-ONLY qa) ──needs──► gate-status (PR only)
 ```
 
 1. **autofix** runs only on `pull_request`. It checks out the PR branch **tip**, applies the
@@ -149,6 +187,31 @@ does not.)
 > The `php-qa-ci.yml` template commits nothing and runs read-only. Here the fixers run
 > **before** the gate, and the gate re-validates the fixed tree read-only.
 
+### The auto-fix commit's check
+
+A check belongs to the commit its run started on, and a push made with `GITHUB_TOKEN` starts no
+run. The commit autofix pushes therefore has no check, and a required check never arrives on
+the pull request's head. The template closes this with a commit status, which GitHub accepts as
+a required status check:
+
+1. The `gate` job records the commit it checked out (`git rev-parse HEAD`), in the step right
+   after its checkout and before anything from the project runs, as the job output `sha`.
+2. The `gate-status` job (`needs: gate`, pull requests only) posts one commit status for that
+   commit, with the gate's job name (`QA gate (read-only qa)`) as its context: `success` only
+   when the gate's result is `success`, `failure` otherwise. It holds `statuses: write` and
+   nothing else, checks nothing out and runs no action or project code; every value reaches
+   its script as an environment variable.
+3. It posts only when that commit differs from the one the run started on (the gate's own check
+   is on that one), and not for a pull request from a fork, whose `GITHUB_TOKEN` is read-only
+   (Dependabot's pull requests are treated alike, and autofix pushes nothing there). A cancelled
+   run (a newer push supersedes it) posts nothing, so it leaves no failure status on a commit
+   the newer run replaces. If the status cannot be posted, the head shows no check, as before, and the `gate-status` job fails.
+
+The status context is the gate job's `name`; rename one and the other with it. When you
+require the check, choose "any source": the documentation does not say whether a rule tied to
+the GitHub Actions app accepts a status posted with `GITHUB_TOKEN`. Confirm it on a real pull
+request if your rule names a source.
+
 ### Default branch is dynamic (no hardcoded name)
 
 `on:` filters cannot use expressions, so the template triggers on **all** pushes and **guards
@@ -167,9 +230,14 @@ skipped run — cosmetic.)
   by default) and Settings → Actions → General → "Read and write permissions".
 - A custom composer `bin-dir` (e.g. `bin`) needs no edit: every step runs
   `"$(composer config bin-dir)/qa"`.
-- The gate runs `qa -t allCS` + `qa -t allStatic` (tests deferred — a PHPUnit suite usually
-  needs a DB / services not on the runner). When your suite runs without external services,
-  add a tests step plus a `gate.services` block.
+- The gate installs the pinned actions-qa-ci bundle with its own step before `qa -t allLints`,
+  whose `actionsQa` lane needs it: its `composer install --no-scripts` dispatches no
+  post-install event, so the Composer plugin that installs the bundle does not run.
+- The gate runs `qa -t allCS`, `qa -t allLints` and `qa -t allStatic` (tests deferred — a
+  PHPUnit suite usually needs a DB / services not on the runner). When your suite runs without
+  external services, add a tests step plus a `gate.services` block. The `versionPins` check
+  fails a shipped template that selects phase groups and leaves one out without a
+  `# qa-phase-deferred: <group> - <reason>` comment line.
 - **Private first-party deps**: the template ships a guarded "Install SSH deploy keys" step
   that is a no-op unless the `CI_SSH_DEPLOY_BUNDLE` secret is set. If `composer.lock` pins any
   dep to a `github_deploy_*` SSH alias (CI's `GITHUB_TOKEN` can't clone private sibling repos),
@@ -324,7 +392,10 @@ The workflow includes:
 - **Full-history checkout**, which the opt-in `changelog` lane needs
 - **No tool installation step**: the QA PHARs ship inside the package
 - **Caching** of Composer downloads and the QA tool cache
-- **One run per pull request push**, a read-only token and a constant check name, `QA Pipeline`
+- **One run per pull request push**, a read-only token and constant check names, `QA Pipeline`
+  and `QA Pipeline on arm64`
+- **x86_64 and arm64**: the pipeline runs on `ubuntu-24.04` and `ubuntu-24.04-arm`
+- **A scope gate** (`actions-qa scope`): a change of documentation alone skips the pipeline
 - **Manual tool selection** via workflow_dispatch
 - **Artifact storage** for test results and coverage
 - **Extensive inline documentation**
@@ -341,7 +412,9 @@ composer require --dev lts/php-qa-ci:dev-php8.5@dev
 
 **A required check that never reports**
 
-- The check to require is `QA Pipeline`, the job name; "PHP QA Pipeline" is the workflow name
+- The checks to require are `QA Pipeline` and `QA Pipeline on arm64`, the names of the job's
+  legs; "PHP QA Pipeline" is the workflow name. A workflow without its arm64 leg never reports
+  `QA Pipeline on arm64`: stop requiring it (`scripts/setup-branch-protection.bash --no-arm64`)
 - A pull request with merge conflicts starts no `pull_request` run: resolve them
 - A push to a default branch not listed under `push: branches:` starts no run: list it
 
@@ -405,9 +478,9 @@ QA_READONLY=1 vendor/bin/qa
 
 ```yaml
 - name: Upload to Codecov
-  uses: codecov/codecov-action@v3
+  uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
   with:
-    file: var/qa/phpunit_logs/coverage.clover
+    files: var/qa/phpunit_logs/coverage.clover
 ```
 
 ### Slack Notifications
@@ -415,10 +488,13 @@ QA_READONLY=1 vendor/bin/qa
 ```yaml
 - name: Slack Notification
   if: failure()
-  uses: 8398a7/action-slack@v3
+  uses: 8398a7/action-slack@77eaa4f1c608a7d68b38af4e3f739dcd8cba273e # v3.19.0
   with:
     status: ${{ job.status }}
 ```
+
+An action a project adds is named by the full commit of the release it wants, with the release in
+a comment beside it, as the shipped templates do: a tag is a pointer its owner can move.
 
 ## References
 

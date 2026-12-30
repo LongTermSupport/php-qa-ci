@@ -22,6 +22,8 @@ CLAUDE/Plan/mkplan.bash "descriptive-kebab-name"
 
 ## Completed Plans
 
+- [00027: composer cooldown enforcement](Completed/00027-composer-cooldown-enforcement/PLAN.md) - Complete — the `composerChecks` lane checks that Composer's dependency cooldown is configured and applies: report-only by default, a setting makes it fail.
+
 - [00022: CLAUDE.md progressive disclosure](Completed/00022-claude-md-progressive-disclosure/PLAN.md) - Complete — the root `CLAUDE.md` cut to the binding floor, the generated defences and a navigation map, with the depth in canonical `CLAUDE/` and `docs/` pages reached through nested routing files and path rules (merged #215 as e501b8d3; follow-ups #216, #217)
 
 - [00021: process stream in class](Completed/00021-process-stream-in-class/PLAN.md) - Complete — a class writing to the process's own `STDERR` stopped Infection's initial test run and left its output unasserted: the optional rule `phpqaci.processStream` and all 21 instances handed their stream or output by the entry script, with the ShellCheck and Turbo downloads made testable offline (merged #161 as 392f067; follow-up #162)
@@ -65,6 +67,8 @@ CLAUDE/Plan/mkplan.bash "descriptive-kebab-name"
 ## Cancelled Plans
 
 Abandoned or shelved plans move to [Cancelled/](Cancelled/) with a matching row here.
+
+- [00028: self check explicit DI gap](Cancelled/00028-self-check-explicit-di-gap/PLAN.md) - Cancelled — the Owner's ruling: rules specific to Symfony are not run on this package, which is not a Symfony application, so there is no gap to declare (#646)
 
 - [00024: Mago alongside PHPStan](Cancelled/00024-mago-alongside-phpstan/PLAN.md) - Cancelled — shelved until Mago 2.0 (D13): Phase 0 facts kept (default-off config impossible, silent exit-0 path cases, a debugged segfault, the 211 analyser disagreements classified, edit-time PHPStan cost #219); Mago cannot carry DBF defences on its 1.x extension API; revisit tracked by #208, blocked on [carthage-software/mago#1931](https://github.com/carthage-software/mago/issues/1931)
 

@@ -63,6 +63,7 @@ use Symfony\Component\Console\Output\NullOutput;
 #[\PHPUnit\Framework\Attributes\UsesClass(\LTS\PHPQA\Pipeline\Lane\RectorTool::class)]
 #[\PHPUnit\Framework\Attributes\UsesClass(\LTS\PHPQA\Pipeline\Lane\SensitiveParameterUsageTool::class)]
 #[\PHPUnit\Framework\Attributes\UsesClass(\LTS\PHPQA\Pipeline\Lane\ShellCheckTool::class)]
+#[\PHPUnit\Framework\Attributes\UsesClass(\LTS\PHPQA\Pipeline\Lane\ActionsQaTool::class)]
 #[\PHPUnit\Framework\Attributes\UsesClass(\LTS\PHPQA\Pipeline\Lane\AnalysedPathsTool::class)]
 #[\PHPUnit\Framework\Attributes\UsesClass(\LTS\PHPQA\Pipeline\Lane\ChangelogTool::class)]
 #[\PHPUnit\Framework\Attributes\UsesClass(\LTS\PHPQA\Pipeline\Lane\TwigLintTool::class)]
@@ -78,6 +79,22 @@ use Symfony\Component\Console\Output\NullOutput;
 #[\PHPUnit\Framework\Attributes\UsesClass(ToolRegistry::class)]
 #[\PHPUnit\Framework\Attributes\UsesClass(\LTS\PHPQA\Pipeline\Tool\Dto\PhaseDto::class)]
 #[\PHPUnit\Framework\Attributes\UsesClass(\LTS\PHPQA\Pipeline\Tool\PhaseEnum::class)]
+#[\PHPUnit\Framework\Attributes\UsesClass(\LTS\PHPQA\Arkitect\ActiveArkitectRules::class)]
+#[\PHPUnit\Framework\Attributes\UsesClass(\LTS\PHPQA\Arkitect\Dto\ActiveArkitectRulesDto::class)]
+#[\PHPUnit\Framework\Attributes\UsesClass(\LTS\PHPQA\Arkitect\Dto\ActiveArkitectRuleDto::class)]
+#[\PHPUnit\Framework\Attributes\UsesClass(\LTS\PHPQA\Arkitect\ArkitectRuleDump::class)]
+#[\PHPUnit\Framework\Attributes\UsesClass(\LTS\PHPQA\Pipeline\Config\ConfigPathResolver::class)]
+#[\PHPUnit\Framework\Attributes\UsesClass(\LTS\PHPQA\Pipeline\Config\EnvironmentReader::class)]
+#[\PHPUnit\Framework\Attributes\UsesClass(\LTS\PHPQA\Pipeline\Config\IgnoredPaths::class)]
+#[\PHPUnit\Framework\Attributes\UsesClass(\LTS\PHPQA\Pipeline\Config\PlatformDetector::class)]
+#[\PHPUnit\Framework\Attributes\UsesClass(\LTS\PHPQA\Pipeline\Config\ProjectQaConfigReader::class)]
+#[\PHPUnit\Framework\Attributes\UsesClass(\LTS\PHPQA\Pipeline\Lane\PhpArkitect\ArkitectEnvironment::class)]
+#[\PHPUnit\Framework\Attributes\UsesClass(\LTS\PHPQA\Pipeline\Process\Dto\ProcessResultDto::class)]
+#[\PHPUnit\Framework\Attributes\UsesClass(\LTS\PHPQA\Pipeline\Process\Dto\ProcessSpecDto::class)]
+#[\PHPUnit\Framework\Attributes\UsesClass(\LTS\PHPQA\Pipeline\Process\PhpInvoker::class)]
+#[\PHPUnit\Framework\Attributes\UsesClass(\LTS\PHPQA\Pipeline\Process\ProcessTree::class)]
+#[\PHPUnit\Framework\Attributes\UsesClass(\LTS\PHPQA\Pipeline\Process\RunningProcesses::class)]
+#[\PHPUnit\Framework\Attributes\UsesClass(\LTS\PHPQA\Pipeline\Process\SymfonyProcessRunner::class)]
 #[\PHPUnit\Framework\Attributes\Small]
 final class ActiveRulesListerTest extends TestCase
 {
@@ -168,6 +185,29 @@ final class ActiveRulesListerTest extends TestCase
         self::assertStringContainsString(
             'Justification: legacy generated code, tracked for removal in TICKET-123.',
             $text,
+        );
+    }
+
+    /**
+     * A check the run itself performs has no lane to be listed under, and is still a defence a reader
+     * must be able to find, and from the name to its page.
+     */
+    public function testACheckOfTheRunItselfIsListedWithItsIdentifierAndPage(): void
+    {
+        $lister  = new ActiveRulesLister(self::QA_CI_ROOT, new NullOutput());
+        $listing = $lister->list(self::FIXTURE_PROJECT);
+
+        $found = array_values(array_filter(
+            $listing->pipelineLanes,
+            static fn (\LTS\PHPQA\PHPStan\Dto\PipelineLaneDto $lane): bool => \LTS\PHPQA\Pipeline\Runner\TrackedTreeWatch::IDENTIFIER === $lane->identifier,
+        ));
+
+        self::assertCount(1, $found);
+        self::assertSame('trackedFilesUnchanged', $found[0]->name);
+        self::assertNull($found[0]->phase);
+        self::assertSame(
+            \Safe\realpath(self::QA_CI_ROOT . '/docs/tools/trackedFilesUnchanged.md'),
+            $found[0]->docPath,
         );
     }
 
@@ -266,7 +306,7 @@ final class ActiveRulesListerTest extends TestCase
 
         self::assertNotEmpty($decoded['pipelineLanes']);
 
-        self::assertSame(['configPath', 'rules', 'pipelineLanes', 'projectRecord'], array_keys($decoded));
+        self::assertSame(['configPath', 'rules', 'arkitect', 'pipelineLanes', 'projectRecord'], array_keys($decoded));
     }
 
     public function testProjectWithNoQaConfigFallsBackToTheShippedDefault(): void

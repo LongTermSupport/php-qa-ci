@@ -188,8 +188,10 @@ final readonly class ManagedSourceGenerator
             {
                 /**
                  * @param class-string \$factory the sole authorised producer of the sealed type
+                 *
+                 * @api built by reflection and read by the factorySealed rule, never called by code
                  */
-                public function __construct(public string \$factory)
+                public function __construct(/** @api */ public string \$factory)
                 {
                 }
             }

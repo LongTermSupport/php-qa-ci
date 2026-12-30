@@ -88,7 +88,7 @@ final readonly class ToolRegistry
         return new self(
             array_map(static fn (PhaseEnum $phase): PhaseDto => $phase->phase(), PhaseEnum::cases()),
             [
-                new ToolDefinitionDto('dependencyFreshness', ['df', 'dependencyFreshness'], 'locked packages (lts/php-qa-ci, plus withDependencyFreshnessPatterns()) are what composer update would install; first in a full run', null, false),
+                new ToolDefinitionDto('dependencyFreshness', ['df', 'dependencyFreshness'], 'locked packages (lts/php-qa-ci, plus withDependencyFreshnessPatterns()) are what composer update would install, and first-party constraints exclude no newer release; first in a full run', null, false),
                 new ToolDefinitionDto('rector', ['r', 'rector'], 'Rector', $codingStandards, true, banner: 'Running Rector'),
                 new ToolDefinitionDto('phpCsFixer', ['f', 'fixer', 'csfixer'], 'PHP-CS-Fixer', $codingStandards, true, banner: 'Running PHP-CS-Fixer'),
                 new ToolDefinitionDto('twigCsFixer', ['twigcs'], 'Twig coding standards (when twig/twig is installed)', $codingStandards, false, banner: 'Running Twig CS Fixer'),
@@ -111,6 +111,7 @@ final readonly class ToolRegistry
                 new ToolDefinitionDto('documentedQaCommands', ['dqc', 'documentedQaCommands'], 'documented qa commands name tools qa accepts', $linting, false, banner: 'Checking Documented qa Commands'),
                 new ToolDefinitionDto('yamlLint', ['yaml'], 'YAML syntax (when symfony/yaml is installed)', $linting, false, banner: 'Running Yaml Linter'),
                 new ToolDefinitionDto('shellCheck', ['sc', 'shellcheck', 'shellCheck'], 'ShellCheck over every git-tracked shell script, from the pinned binary php-qa-ci ships', $linting, true, banner: 'Running ShellCheck'),
+                new ToolDefinitionDto('actionsQa', ['aq', 'actionsqa', 'actionsQa'], 'actions-qa-ci (actionlint, ShellCheck and zizmor) over the GitHub Actions workflows, from the release php-qa-ci pins', $linting, false, banner: 'Checking GitHub Actions Workflows With actions-qa-ci'),
                 new ToolDefinitionDto('branchNamePolicy', ['bnp', 'branchNamePolicy'], 'Branch naming policy (PR convention)', $staticAnalysis, false, banner: 'Checking Branch Name Policy'),
                 new ToolDefinitionDto('phpstanIgnoreJustification', ['pij', 'phpstanIgnoreJustification'], 'assert every ignoreErrors entry in qaConfig/phpstan.neon carries a usable justification', $staticAnalysis, false, banner: 'Checking PHPStan ignoreErrors Justifications'),
                 new ToolDefinitionDto(self::PHPSTAN, ['stan', self::PHPSTAN], self::PHPSTAN, $staticAnalysis, true, ToolGateEnum::NotQuick, 'Running PHPStan', supportsJson: true, supportsAgentMode: true),

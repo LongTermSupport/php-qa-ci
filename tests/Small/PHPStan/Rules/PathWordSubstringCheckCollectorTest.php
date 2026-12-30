@@ -6,6 +6,7 @@ namespace LTS\PHPQA\Tests\Small\PHPStan\Rules;
 
 use LTS\PHPQA\PHPStan\Rules\AbsolutePathExpression;
 use LTS\PHPQA\PHPStan\Rules\PathWordSubstringCheckCollector;
+use LTS\PHPQA\Tests\Support\PhpstanPrinter;
 use PhpParser\Node;
 use PhpParser\Node\Arg;
 use PhpParser\Node\Expr\Assign;
@@ -40,13 +41,13 @@ final class PathWordSubstringCheckCollectorTest extends TestCase
     #[Test]
     public function itVisitsEveryNode(): void
     {
-        self::assertSame(Node::class, new PathWordSubstringCheckCollector()->getNodeType());
+        self::assertSame(Node::class, new PathWordSubstringCheckCollector(PhpstanPrinter::get())->getNodeType());
     }
 
     #[Test]
     public function aCallToAnotherFunctionOrADynamicNameIsNotCollected(): void
     {
-        $collector = new PathWordSubstringCheckCollector();
+        $collector = new PathWordSubstringCheckCollector(PhpstanPrinter::get());
 
         self::assertNull($collector->processNode(new FuncCall(new Name('strlen'), []), self::scopeStub()));
         self::assertNull($collector->processNode(new FuncCall(new String_(self::SEARCH), []), self::scopeStub()));
@@ -55,7 +56,7 @@ final class PathWordSubstringCheckCollectorTest extends TestCase
     #[Test]
     public function aCallMissingAnArgumentIsNotCollected(): void
     {
-        $collector = new PathWordSubstringCheckCollector();
+        $collector = new PathWordSubstringCheckCollector(PhpstanPrinter::get());
 
         self::assertNull($collector->processNode(new FuncCall(new Name(self::SEARCH), []), self::scopeStub()));
         self::assertNull($collector->processNode(new FuncCall(new Name(self::SEARCH), [new Arg(new Dir())]), self::scopeStub()));
@@ -66,13 +67,13 @@ final class PathWordSubstringCheckCollectorTest extends TestCase
     {
         $call = new FuncCall(new Name(self::SEARCH), [new Arg(new Variable(new Variable('name'))), new Arg(new String_(self::WORD))]);
 
-        self::assertNull(new PathWordSubstringCheckCollector()->processNode($call, self::scopeStub()));
+        self::assertNull(new PathWordSubstringCheckCollector(PhpstanPrinter::get())->processNode($call, self::scopeStub()));
     }
 
     #[Test]
     public function outsideAnyClassOrFunctionTheKeyIsEmptyAndNoVariableIsAParameter(): void
     {
-        $collector = new PathWordSubstringCheckCollector();
+        $collector = new PathWordSubstringCheckCollector(PhpstanPrinter::get());
         $search    = new FuncCall(new Name(self::SEARCH), [new Arg(new Variable('x')), new Arg(new String_(self::WORD))]);
 
         self::assertSame(['::', [['x', -1, self::SEARCH, '$x', self::WORD, false]], []], $collector->processNode($search, self::scopeStub()));

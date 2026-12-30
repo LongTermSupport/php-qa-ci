@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace LTS\PHPQA\Pipeline\Lane;
 
+use LTS\PHPQA\Filesystem\DirectoryTree;
 use LTS\PHPQA\PHPStan\Rules\RuleIdentifierInterface;
+use LTS\PHPQA\Pipeline\Lane\Phpunit\ParatestCapabilities;
+use LTS\PHPQA\Pipeline\Lane\Phpunit\ParatestIncompatibleException;
 use LTS\PHPQA\Pipeline\Lane\Phpunit\PhpunitArguments;
 use LTS\PHPQA\Pipeline\Process\Dto\ProcessResultDto;
 use LTS\PHPQA\Pipeline\Tool\Dto\ToolResultDto;
@@ -14,9 +17,12 @@ use LTS\PHPQA\Pipeline\Tool\ToolInterface;
 /**
  * Runs the project's test suite through its own phpunit binary (or paratest
  * when installed). A missing tests/bootstrap.php is seeded with a documented
- * placeholder first. With coverage on, the Xdebug-enabled binary runs under
- * XDEBUG_MODE=coverage so Infection can reuse the result; otherwise Xdebug is
- * stripped. The junit and stdout logs are archived under var/qa/phpunit_logs.
+ * placeholder first. With coverage on, the run collects it with the host's
+ * driver (pcov, enabled over the project with Xdebug off, else Xdebug under
+ * XDEBUG_MODE=coverage) so Infection can reuse the result; ParaTest's workers
+ * are handed pcov's ini through --passthru-php, since a -d flag does not reach
+ * the PHP processes it starts. Otherwise Xdebug is stripped. The junit and
+ * stdout logs are archived under var/qa/phpunit_logs.
  *
  * Exit 0 passes; 1 and 2 are test failures; anything above is a PHPUnit crash,
  * which is re-run once with --debug for diagnosis and never retried.
@@ -32,6 +38,8 @@ final readonly class PhpunitTool implements ToolInterface
     private const string JUNIT_LOG = 'phpunit.junit.xml';
 
     private const string STDOUT_LOG = 'phpunit.log';
+
+    private const string COVERAGE_XML_DIRECTORY = 'coverage-xml';
 
     private const string BOOTSTRAP_PLACEHOLDER = <<<'PHP_WRAP'
         <?php
@@ -101,8 +109,12 @@ final readonly class PhpunitTool implements ToolInterface
 
         $this->seedBootstrap($context);
 
+        // Infection reuses a coverage-xml directory that exists after this lane; one a project's
+        // phpunit.xml does not rewrite must not survive from an earlier run, whatever the lane then does.
+        $logDir = $context->logDir(self::LOG_DIR);
+        DirectoryTree::remove($logDir . '/' . self::COVERAGE_XML_DIRECTORY);
+
         $phpunitBinary = $paths->binDir . '/phpunit';
-        $coverage      = $config->phpUnit->coverage;
 
         $versionProbe = $this->invoke($context, $phpunitBinary, [], false, '--version');
         $major        = $this->majorVersion($versionProbe->output);
@@ -115,35 +127,42 @@ final readonly class PhpunitTool implements ToolInterface
 
         $context->writeln('PHPUnit Major Version: ' . $major);
 
-        $script         = $phpunitBinary;
-        $paratestTarget = null;
+        $script   = $phpunitBinary;
+        $paratest = null;
         $context->writeln('Checking for paratest');
         if (is_file($paths->binDir . '/paratest')) {
             $context->writeln(\sprintf('Found paratest, using this instead of standard %s', $phpunitBinary));
-            $script         = $paths->binDir . '/paratest';
-            $paratestTarget = $phpunitBinary;
+            $script   = $paths->binDir . '/paratest';
+            $paratest = ParatestCapabilities::fromProbes(
+                $this->invoke($context, $script, [], false, '--help')->output,
+                $this->invoke($context, $script, [], false, '--version')->output,
+            );
         }
 
-        $logDir   = $context->logDir(self::LOG_DIR);
         $junitLog = $logDir . '/' . self::JUNIT_LOG;
         if (null !== $config->specifiedPath) {
             $context->writeln('Running PHPUnit on specified paths: ' . implode(' ', $config->pathsToCheck));
         }
 
-        $args = $this->arguments->build(
-            $config->phpUnit,
-            $config->ci,
-            $major,
-            $context->configPath('phpunit.xml'),
-            $junitLog,
-            $paratestTarget,
-            ...(null === $config->specifiedPath ? [] : $config->pathsToCheck),
-        );
+        try {
+            $args = $this->arguments->build(
+                $config->phpUnit,
+                $config->ci,
+                $major,
+                $context->configPath('phpunit.xml'),
+                $junitLog,
+                $paratest,
+                $config->coverageDriver->phpIni($paths->projectRoot),
+                ...(null === $config->specifiedPath ? [] : $config->pathsToCheck),
+            );
+        } catch (ParatestIncompatibleException $paratestIncompatibleException) {
+            $context->writeln('ERROR: ' . $paratestIncompatibleException->getMessage());
+            $context->writeIdentifier(self::IDENTIFIER);
 
-        $env = [
-            'phpUnitQuickTests' => $config->phpUnit->quickTests ? '1' : '0',
-            'XDEBUG_MODE'       => $coverage ? 'coverage' : 'off',
-        ];
+            return ToolResultDto::failed('ParaTest is incompatible: ' . $paratestIncompatibleException->getMessage());
+        }
+
+        $env      = ['phpUnitQuickTests' => $config->phpUnit->quickTests ? '1' : '0'];
         $result   = $this->invoke($context, $script, $env, true, ...$args);
         $exitCode = $result->exitCode;
         \Safe\file_put_contents($logDir . '/' . self::STDOUT_LOG, $result->output);
@@ -213,19 +232,21 @@ final readonly class PhpunitTool implements ToolInterface
     }
 
     /**
-     * The coverage path must run the Xdebug-enabled binary; every other run
-     * strips Xdebug. Both apply the global memory limit.
+     * The coverage path runs with the host's coverage driver set up for
+     * collection; every other run strips Xdebug. Both apply the global memory
+     * limit.
      *
      * @param array<string, string> $env
      */
     private function invoke(ToolContext $context, string $script, array $env, bool $streamOutput, string ...$args): ProcessResultDto
     {
-        $cwd = $context->config->paths->projectRoot;
+        $config = $context->config;
+        $cwd    = $config->paths->projectRoot;
 
         $argList = array_values($args);
 
-        return $context->config->phpUnit->coverage
-            ? $context->php->withXdebug($script, $argList, $cwd, $env, $streamOutput)
+        return $config->phpUnit->coverage
+            ? $context->php->withCoverage($config->coverageDriver, $script, $argList, $cwd, $env, $streamOutput)
             : $context->php->withoutXdebug($script, $argList, $cwd, $env, $streamOutput);
     }
 
@@ -242,9 +263,6 @@ final readonly class PhpunitTool implements ToolInterface
     private function summaryLine(string $output): ?string
     {
         $cleaned = \Safe\preg_replace('/\x1B\[[0-9;]*[a-zA-Z]/', '', $output);
-        if (!\is_string($cleaned)) {
-            return null;
-        }
 
         $summary = null;
         foreach (explode("\n", $cleaned) as $line) {

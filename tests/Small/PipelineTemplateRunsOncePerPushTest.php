@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace LTS\PHPQA\Tests\Small;
 
 use LTS\PHPQA\Pipeline\Lane\BranchNamePolicy\BranchNamePolicyDecision;
+use LTS\PHPQA\Tests\Support\WorkflowFiles;
 use LTS\PHPQA\Tests\Support\WorkflowNode;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Small;
@@ -38,6 +39,8 @@ final class PipelineTemplateRunsOncePerPushTest extends TestCase
     private const string QA_JOB_NAME = 'QA Pipeline';
 
     private const string QA_JOB = 'qa';
+
+    private const string SCOPE_JOB = 'scope';
 
     private const string NAME = 'name';
 
@@ -109,10 +112,21 @@ final class PipelineTemplateRunsOncePerPushTest extends TestCase
         $jobs = $this->template()->child(self::JOBS);
         $qa   = $jobs->child(self::QA_JOB);
 
-        self::assertSame([self::QA_JOB, self::COVERAGE_JOB], $jobs->keys(), 'The QA job runs first: a job of its own for the PHP version costs a runner and a check name.');
-        self::assertSame(self::QA_JOB_NAME, $qa->child(self::NAME)->string());
-        self::assertFalse($qa->has('needs'));
+        self::assertSame([self::SCOPE_JOB, self::QA_JOB, self::COVERAGE_JOB], $jobs->keys(), 'The scope gate runs first, then the QA job: a job of its own for the PHP version costs a runner and a check name.');
+        self::assertSame(self::SCOPE_JOB, $qa->child('needs')->string());
         self::assertFalse($qa->has('outputs'));
+
+        // Each leg's check name is a constant of its matrix entry: one that followed the PHP
+        // version would leave branch protection waiting for a check that never arrives.
+        self::assertSame('${{ matrix.check }}', $qa->child(self::NAME)->string());
+        self::assertSame('${{ matrix.runner }}', $qa->child('runs-on')->string());
+        $legs = [];
+        foreach ($qa->child('strategy', 'matrix', 'include')->items() as $leg) {
+            $legs[$leg->child('runner')->text()] = $leg->child('check')->string();
+        }
+
+        self::assertSame(['ubuntu-24.04' => self::QA_JOB_NAME, 'ubuntu-24.04-arm' => self::QA_JOB_NAME . ' on arm64'], $legs, 'The pipeline runs on x86_64 and arm64 by default, each leg under a constant check name.');
+        self::assertFalse($qa->child('strategy', 'fail-fast')->boolean(), 'A failing leg must not cancel the other, or an arm64-only failure hides an x86_64 result.');
 
         $setupPhp = array_values(array_filter(
             $qa->child(self::STEPS)->items(),
@@ -204,23 +218,61 @@ final class PipelineTemplateRunsOncePerPushTest extends TestCase
     }
 
     /**
-     * An expression in a shell script is substituted before the shell parses it, so a branch
-     * name, an input or a title written by someone else becomes shell syntax. A value reaches a
-     * script through `env:` and is read as a variable.
+     * An expression in a shell script (`run:`) or in the JavaScript of a github-script step
+     * (`script:`) is substituted before the interpreter parses it, so a branch name, an input or a
+     * title written by someone else becomes shell or JavaScript syntax. A value reaches a script
+     * through `env:` and is read as a variable.
      */
     #[Test]
     public function noScriptOfAWorkflowOrTemplateHoldsAnExpression(): void
     {
         $found = [];
         foreach ($this->workflowFiles() as $file) {
-            foreach (WorkflowNode::ofFile($file)->stringsUnderKey('run') as $script) {
-                foreach ($this->expressionsIn($script) as $expression) {
-                    $found[] = basename($file) . ': ' . $expression;
-                }
+            foreach ($this->expressionsInScriptsOf(WorkflowNode::ofFile($file)) as $expression) {
+                $found[] = basename($file) . ': ' . $expression;
             }
         }
 
         self::assertSame([], $found, 'Pass the value to the script through env: and read it as a shell variable.');
+    }
+
+    #[Test]
+    public function theGuardFindsAnExpressionInAScript(): void
+    {
+        $workflow = WorkflowNode::ofYaml(<<<'YAML'
+            jobs:
+              build:
+                steps:
+                  - run: echo "${{ github.head_ref }}"
+                  - run: echo "$HEAD"
+                    env:
+                      HEAD: ${{ github.head_ref }}
+            YAML);
+
+        self::assertSame(['${{ github.head_ref }}'], $this->expressionsInScriptsOf($workflow));
+    }
+
+    #[Test]
+    public function theGuardFindsAnExpressionInAGithubScriptInput(): void
+    {
+        $workflow = WorkflowNode::ofYaml(<<<'YAML'
+            jobs:
+              comment:
+                steps:
+                  - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+                    with:
+                      script: |
+                        const title = '${{ github.event.pull_request.title }}';
+                        const run = `${context.runId}`;
+                  - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+                    env:
+                      TITLE: ${{ github.event.pull_request.title }}
+                    with:
+                      script: |
+                        const title = process.env.TITLE;
+            YAML);
+
+        self::assertSame(['${{ github.event.pull_request.title }}'], $this->expressionsInScriptsOf($workflow));
     }
 
     /**
@@ -234,6 +286,19 @@ final class PipelineTemplateRunsOncePerPushTest extends TestCase
             $branches,
             static fn (string $branch): bool => '**' === $branch || \in_array(rtrim($branch, '/*'), $prefixes, true),
         ));
+    }
+
+    /** @return list<string> every expression that sits inside a script of the workflow: those of every `run:` first, then those of every `script:` */
+    private function expressionsInScriptsOf(WorkflowNode $workflow): array
+    {
+        $found = [];
+        foreach (['run', 'script'] as $key) {
+            foreach ($workflow->stringsUnderKey($key) as $script) {
+                $found = [...$found, ...$this->expressionsIn($script)];
+            }
+        }
+
+        return $found;
     }
 
     /** @return list<string> */
@@ -267,12 +332,11 @@ final class PipelineTemplateRunsOncePerPushTest extends TestCase
     private function workflowFiles(): array
     {
         $files = [
-            ...\Safe\glob(self::REPOSITORY . '/.github/workflows/*.yml'),
-            ...\Safe\glob(self::REPOSITORY . '/.github/actions/*/action.yml'),
-            ...\Safe\glob(self::REPOSITORY . '/templates/github-actions/*.yml'),
-            ...\Safe\glob(self::REPOSITORY . '/templates/github-actions/*/action.yml'),
+            ...WorkflowFiles::in(self::REPOSITORY . '/.github/workflows'),
+            ...WorkflowFiles::actionsIn(self::REPOSITORY . '/.github/actions'),
+            ...WorkflowFiles::in(self::REPOSITORY . '/templates/github-actions'),
+            ...WorkflowFiles::actionsIn(self::REPOSITORY . '/templates/github-actions'),
         ];
-        self::assertContainsOnlyString($files);
         sort($files);
 
         return $files;

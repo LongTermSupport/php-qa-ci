@@ -108,13 +108,20 @@ This plan does three things:
   - `artipacked`;
   - unpinned `uses:`.
 
-  The lane is red on this repository's workflows and templates now. Of the five defects listed,
-  only unpinned `uses:` and `artipacked` are reported; the empty `choice` option, the
-  `github.head_ref` and input template injection and excessive permissions are not. It also
-  reports two findings the list does not name, `self-repository` and the recorded
+  When the lane first ran it was red on this repository's workflows and templates. Of the five
+  defects listed, only unpinned `uses:` and `artipacked` were reported; the empty `choice` option, the
+  `github.head_ref` and input template injection and excessive permissions were not. It also
+  reported two findings the list does not name, `self-repository` and the recorded
   `dangerous-triggers` exception. The options for each are on
-  [#310](https://github.com/LongTermSupport/php-qa-ci/issues/310#issuecomment-6380032729) and wait
-  on the Owner.
+  [#310](https://github.com/LongTermSupport/php-qa-ci/issues/310#issuecomment-6380032729). Unpinned
+  `uses:` is done as the awaiting-human stand-in (not the Owner) chose: every remote `uses:` names a
+  commit SHA with its release beside it, `WorkflowActionsArePinnedToACommitTest` fails a tag, and a
+  `github-actions` Dependabot configuration keeps the workflows' pins current
+  ([#441](https://github.com/LongTermSupport/php-qa-ci/pull/441)). Its pull requests are set to open
+  on `chore/` branches, which the branch-name policy allows, so the policy is not widened
+  ([#444](https://github.com/LongTermSupport/php-qa-ci/pull/444); not yet seen in a real Dependabot
+  pull request). Still the Owner's: the Dependabot cooldown, extending the merge authorisation to its
+  pull requests, whether it is a "new dependency", `persist-credentials: false` and `self-repository`.
 
 ### Phase 3: CI made pragmatic (after Task 1.1)
 
@@ -141,8 +148,11 @@ This plan does three things:
   ([#334](https://github.com/LongTermSupport/php-qa-ci/pull/334), issue
   [#303](https://github.com/LongTermSupport/php-qa-ci/issues/303) closed), and a change to the
   Infection or PHPUnit configuration that cannot finish its pull request check is tracked in
-  [#344](https://github.com/LongTermSupport/php-qa-ci/issues/344). Still the Owner's: the push
-  trigger list, removing `AUTO_COMMIT_FIXES` and the `qa-autofix.yml` gate name.
+  [#344](https://github.com/LongTermSupport/php-qa-ci/issues/344). The awaiting-human stand-in
+  (not the Owner) kept the push trigger list, left `AUTO_COMMIT_FIXES` removed and kept the gate
+  name `QA gate (read-only qa)`; the `qa-autofix.yml` header now names that check
+  ([#440](https://github.com/LongTermSupport/php-qa-ci/pull/440)). Those three stay open until the
+  Owner confirms them.
 
 ### Phase 4: actions-qa-ci (after Tasks 1.2 and 1.3)
 
@@ -216,11 +226,42 @@ This plan does three things:
 
 ## Success Criteria
 
-- [ ] A PR push to php-qa-ci starts exactly one full QA run.
-- [ ] A consumer installing the template gets one run per PR push and a required check whose name
-  does not change with the PHP line.
+- [x] A PR push to php-qa-ci starts exactly one full QA run. `OneWorkflowGatesThisRepositoryTest`
+  fails a second workflow that runs the pipeline on a pull request, and each push to the branches of
+  pull requests [#444](https://github.com/LongTermSupport/php-qa-ci/pull/444) and
+  [#445](https://github.com/LongTermSupport/php-qa-ci/pull/445) started one `PHP QA Pipeline` run.
+- [x] A consumer installing the template gets one run per PR push and a required check whose name
+  does not change with the PHP line. `PipelineTemplateRunsOncePerPushTest` holds the template to one
+  run per push and its `QA Pipeline` job to a name set by a constant, with the PHP version detected in
+  a step; `RequiredStatusChecksAreProducedTest` holds the checks a consumer's branch protection
+  requires to job names the shipped template produces.
 - [ ] `bin/qa` fails on a new unpinned `uses:`, a template injection or an excessive permission in
-  any workflow here or in `templates/github-actions/`.
+  any workflow here or in `templates/github-actions/`. Held today: `WorkflowActionsArePinnedToACommitTest`
+  ([#441](https://github.com/LongTermSupport/php-qa-ci/pull/441)) holds every `uses:` to a commit,
+  `WorkflowPermissionsAreLeastPrivilegeTest`
+  ([#449](https://github.com/LongTermSupport/php-qa-ci/pull/449)) holds permissions to read-only
+  with a named allow-list of writes, and `PipelineTemplateRunsOncePerPushTest` fails an expression
+  in a `run:` or a `github-script` `script:`
+  ([#451](https://github.com/LongTermSupport/php-qa-ci/pull/451)).
+  `WorkflowActionInputsHoldNoExpressionTest`
+  ([#458](https://github.com/LongTermSupport/php-qa-ci/pull/458),
+  [#464](https://github.com/LongTermSupport/php-qa-ci/pull/464)) fails an expression in any other
+  action input, at any depth under `with:`, unless the action reads that input as plain data, and
+  the shipped tests read a workflow file named `.yaml` as well as `.yml`
+  ([#456](https://github.com/LongTermSupport/php-qa-ci/pull/456)). The one-workflow test counts a
+  `pull_request_target` trigger
+  ([#466](https://github.com/LongTermSupport/php-qa-ci/pull/466), for
+  [#462](https://github.com/LongTermSupport/php-qa-ci/issues/462)) and the `versionPins` lane reads
+  `.yaml` workflows and templates as well as `.yml`
+  ([#468](https://github.com/LongTermSupport/php-qa-ci/pull/468), for
+  [#455](https://github.com/LongTermSupport/php-qa-ci/issues/455)), and the base-gate detector
+  asks a `pull_request_target` workflow that installs or runs anything for the gate
+  ([#470](https://github.com/LongTermSupport/php-qa-ci/pull/470), for
+  [#467](https://github.com/LongTermSupport/php-qa-ci/issues/467)); all three followed a
+  stand-in's ruling, which an Owner message can overturn. Open until the Owner confirms those
+  rulings and settles the one gap that remains: the trigger shapes and job text the detectors
+  read as text, shared by `pull_request` and `pull_request_target`
+  ([#471](https://github.com/LongTermSupport/php-qa-ci/issues/471)).
 - [ ] actions-qa-ci runs green on its own repository and on php-qa-ci.
 
 ## Delivery & Milestones

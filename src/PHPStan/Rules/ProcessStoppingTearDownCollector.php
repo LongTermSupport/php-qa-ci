@@ -47,11 +47,8 @@ use PHPUnit\Framework\TestCase;
  */
 final readonly class ProcessStoppingTearDownCollector implements Collector
 {
-    private ProcessStopCallFinder $stops;
-
-    public function __construct()
+    public function __construct(private ProcessStopCallFinder $stops)
     {
-        $this->stops = new ProcessStopCallFinder();
     }
 
     public function getNodeType(): string

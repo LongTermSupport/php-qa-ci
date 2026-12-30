@@ -6,6 +6,7 @@ namespace LTS\PHPQA\Pipeline\Cli;
 
 use LTS\PHPQA\Pipeline\Cli\Exception\UsageException;
 use LTS\PHPQA\Pipeline\Config\ConfigPathResolver;
+use LTS\PHPQA\Pipeline\Config\CoverageDriverEnum;
 use LTS\PHPQA\Pipeline\Config\EnvironmentReader;
 use LTS\PHPQA\Pipeline\Config\OpcacheDefects;
 use LTS\PHPQA\Pipeline\Config\PipelineConfigLoader;
@@ -14,6 +15,7 @@ use LTS\PHPQA\Pipeline\Config\ProjectConfigLoader;
 use LTS\PHPQA\Pipeline\Config\ProjectPathsResolver;
 use LTS\PHPQA\Pipeline\Config\QaConfigBuilder;
 use LTS\PHPQA\Pipeline\Config\XdebugJitAdvisory;
+use LTS\PHPQA\Pipeline\Lock\LockDirectoryResolver;
 use LTS\PHPQA\Pipeline\Lock\RunLock;
 use LTS\PHPQA\Pipeline\Process\Dto\ProcessSpecDto;
 use LTS\PHPQA\Pipeline\Process\LogArchiver;
@@ -25,6 +27,7 @@ use LTS\PHPQA\Pipeline\Process\SymfonyProcessRunner;
 use LTS\PHPQA\Pipeline\Runner\AggregateReport;
 use LTS\PHPQA\Pipeline\Runner\ConsoleRetryPrompt;
 use LTS\PHPQA\Pipeline\Runner\DirectoryPreparer;
+use LTS\PHPQA\Pipeline\Runner\GitTrackedTree;
 use LTS\PHPQA\Pipeline\Runner\HookRunner;
 use LTS\PHPQA\Pipeline\Runner\NonInteractiveRetryPrompt;
 use LTS\PHPQA\Pipeline\Runner\PharToolsVerifier;
@@ -53,6 +56,12 @@ use Throwable;
 final readonly class QaApplication
 {
     private const string RULE = '===========================================';
+
+    private const string LOCK_WAIT_ENV = 'QA_LOCK_WAIT_SECONDS';
+
+    private const int LOCK_WAIT_DEFAULT_SECONDS = 900;
+
+    private const int LOCK_WAIT_AGENT_SECONDS = 60;
 
     /**
      * @param list<string>          $argv         the arguments after the script name
@@ -96,7 +105,18 @@ final readonly class QaApplication
         // Installed before the first child process starts and for the rest of
         // the run, so an interrupt at any point stops the tools and frees the lock.
         $children   = new RunningProcesses();
-        $lock       = RunLock::forProject($this->projectRoot, $decoration);
+        $badWait    = $env->string(self::LOCK_WAIT_ENV);
+        if (null !== $badWait && null === $env->intOrNull(self::LOCK_WAIT_ENV)) {
+            new StreamOutput($this->stderrStream)->writeln(\sprintf('qa: ignoring %s="%s": not a whole number of seconds; using the default wait.', self::LOCK_WAIT_ENV, $badWait));
+        }
+
+        $lockDir    = new LockDirectoryResolver(new SymfonyProcessRunner(new NullOutput(), $children))->resolve($this->projectRoot);
+        $lock       = new RunLock(
+            $lockDir,
+            $decoration,
+            maxWaitSeconds: $env->int(self::LOCK_WAIT_ENV, $agentMode ? self::LOCK_WAIT_AGENT_SECONDS : self::LOCK_WAIT_DEFAULT_SECONDS),
+            waitNotice: $agentMode ? $stdout : null,
+        );
         $interrupts = new RunInterruptHandler($lock, $children, $decoration);
         $interrupts->install();
 
@@ -172,21 +192,12 @@ final readonly class QaApplication
         $platform = new PlatformDetector()->detect($paths->projectRoot);
         $decoration->writeln($platform->value . ' platform detected');
 
-        $xdebug = $php->hasXdebug();
+        $xdebug         = $php->hasXdebug();
+        $coverageDriver = $php->coverageDriver();
         $decoration->writeln('');
-        $decoration->writeln('Checking for Xdebug');
-        $decoration->writeln('-------------------');
-        if ($xdebug) {
-            $mode = $env->string('XDEBUG_MODE');
-            if ('debug' !== $mode) {
-                \Safe\putenv('XDEBUG_MODE=coverage');
-            }
-
-            $xdebugMode = getenv('XDEBUG_MODE');
-            $decoration->writeln('Xdebug is enabled in ' . (false === $xdebugMode || '' === $xdebugMode ? 'default' : $xdebugMode) . ' mode');
-        } else {
-            $decoration->writeln('Xdebug is not enabled - infection and coverage not available');
-        }
+        $decoration->writeln('Checking for a coverage driver');
+        $decoration->writeln('------------------------------');
+        $this->announceCoverageDriver($decoration, $env, $coverageDriver, $xdebug);
 
         foreach (XdebugJitAdvisory::lines($xdebug, $xdebug ? $php->jitSettings() : '') as $line) {
             $decoration->writeln($line);
@@ -205,7 +216,7 @@ final readonly class QaApplication
             platform: $platform,
             env: $env,
             phpBinPath: $phpBin,
-            xdebugEnabled: $xdebug,
+            coverageDriver: $coverageDriver,
             halfCpuThreads: $this->halfCpuThreads($processes, $paths->projectRoot),
             ci: $ci,
             readOnly: $readOnly,
@@ -249,6 +260,7 @@ final readonly class QaApplication
                 hostname: \Safe\gethostname(),
                 pid: $this->pid(),
                 signalled: $signalled,
+                trackedTree: new GitTrackedTree(),
             );
 
             $exit = $pipeline->run($context);
@@ -303,6 +315,36 @@ final readonly class QaApplication
             $out->writeln('QA aggregate mode: all tools run; failures are collected and reported together (not fail-fast).');
             $out->writeln('  (override with QA_FAIL_FAST=1 to stop at the first failing tool)');
         }
+    }
+
+    /**
+     * Names the coverage driver. Only an Xdebug driver puts this process in
+     * Xdebug's coverage mode (unless it is debugging); a pcov run switches
+     * Xdebug off itself, so the process's mode is left as it is.
+     */
+    private function announceCoverageDriver(OutputInterface $out, EnvironmentReader $env, CoverageDriverEnum $driver, bool $xdebugLoaded): void
+    {
+        if (CoverageDriverEnum::None === $driver) {
+            $out->writeln('No coverage driver (pcov or Xdebug) is loaded - infection and coverage not available');
+
+            return;
+        }
+
+        $out->writeln('Coverage driver: ' . $driver->label());
+        if (CoverageDriverEnum::Pcov === $driver) {
+            if ($xdebugLoaded) {
+                $out->writeln('Xdebug is also loaded; the coverage run switches it off (XDEBUG_MODE=off) so only pcov collects');
+            }
+
+            return;
+        }
+
+        if ('debug' !== $env->string('XDEBUG_MODE')) {
+            \Safe\putenv('XDEBUG_MODE=coverage');
+        }
+
+        $xdebugMode = getenv('XDEBUG_MODE');
+        $out->writeln('Xdebug is enabled in ' . (false === $xdebugMode || '' === $xdebugMode ? 'default' : $xdebugMode) . ' mode');
     }
 
     private function pid(): int

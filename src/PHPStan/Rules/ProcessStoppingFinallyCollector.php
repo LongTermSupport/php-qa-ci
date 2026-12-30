@@ -30,9 +30,9 @@ use PhpParser\Node\Stmt\Switch_;
 use PhpParser\Node\Stmt\TryCatch;
 use PhpParser\Node\Stmt\While_;
 use PhpParser\NodeFinder;
-use PhpParser\PrettyPrinter\Standard;
 use PHPStan\Analyser\Scope;
 use PHPStan\Collectors\Collector;
+use PHPStan\Node\Printer\Printer;
 use PHPStan\Node\VirtualNode;
 
 /**
@@ -71,14 +71,9 @@ use PHPStan\Node\VirtualNode;
  */
 final readonly class ProcessStoppingFinallyCollector implements Collector
 {
-    private ProcessStopCallFinder $stops;
-
-    private Standard $printer;
-
-    public function __construct()
+    /** @param Printer $printer PHPStan's own printer, which its container supplies: only it can print the node types PHPStan adds */
+    public function __construct(private ProcessStopCallFinder $stops, private Printer $printer)
     {
-        $this->stops   = new ProcessStopCallFinder();
-        $this->printer = new Standard();
     }
 
     public function getNodeType(): string

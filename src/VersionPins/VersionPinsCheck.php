@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace LTS\PHPQA\VersionPins;
 
 use LTS\PHPQA\PHPStan\Rules\RuleIdentifierInterface;
+use LTS\PHPQA\Pipeline\Tool\PhaseEnum;
 use PHPUnit\Runner\Version;
 
 /**
@@ -20,6 +21,12 @@ use PHPUnit\Runner\Version;
  *
  * None of these pins fails a test run when stale, so nothing else notices when
  * the PHP or PHPUnit requirement moves on. Thin I/O around the detectors.
+ *
+ * The lane also holds the workflow shape rule that a `pull_request` or
+ * `pull_request_target` run stops when its head is behind the base branch
+ * ({@see WorkflowBaseGateDetector}), and
+ * the one that a shipped template selecting phase groups runs each of them or
+ * says why not ({@see WorkflowPhaseGroupsDetector}).
  *
  * @internal
  */
@@ -37,12 +44,16 @@ final readonly class VersionPinsCheck
 
     private const string RUN_WORKFLOW = self::WORKFLOWS_DIR . '/qa.yml';
 
+    private const array WORKFLOW_EXTENSIONS = ['yml', 'yaml'];
+
     public function __construct(
         private string $installedPhpUnitVersion,
         private string $phpMajorMinor,
         private PhpUnitConfigDetector $phpUnitConfigDetector = new PhpUnitConfigDetector(),
         private SafeScanFilesDetector $safeScanFilesDetector = new SafeScanFilesDetector(),
         private WorkflowPhpVersionDetector $workflowDetector = new WorkflowPhpVersionDetector(),
+        private WorkflowBaseGateDetector $baseGateDetector = new WorkflowBaseGateDetector(),
+        private WorkflowPhaseGroupsDetector $phaseGroupsDetector = new WorkflowPhaseGroupsDetector(),
     ) {
     }
 
@@ -61,7 +72,7 @@ final readonly class VersionPinsCheck
 
         if ([] === $problems) {
             echo \sprintf(
-                'Version pins agree with the toolchain in use (PHPUnit %s, PHP %s): phpunit.xml, safe scan-files, GitHub Actions workflows — OK.',
+                'Version pins agree with the toolchain in use (PHPUnit %s, PHP %s) and pull request workflows gate on an up-to-date base: phpunit.xml, safe scan-files, GitHub Actions workflows — OK.',
                 $this->installedPhpUnitVersion,
                 $this->phpMajorMinor,
             ) . \PHP_EOL;
@@ -69,8 +80,8 @@ final readonly class VersionPinsCheck
             return 0;
         }
 
-        echo \PHP_EOL . 'ERROR — a version pin in the QA configuration does not match the toolchain in use' . \PHP_EOL
-            . '----------------------------------------------------------------------------------' . \PHP_EOL
+        echo \PHP_EOL . 'ERROR — the QA configuration does not match the toolchain in use, or a pull request workflow has no up-to-date-base gate' . \PHP_EOL
+            . '------------------------------------------------------------------------------------------------------------------' . \PHP_EOL
             . 'Installed: PHPUnit ' . $this->installedPhpUnitVersion . ', PHP ' . $this->phpMajorMinor . \PHP_EOL . \PHP_EOL;
         foreach ($problems as $problem) {
             echo '  - ' . $problem . \PHP_EOL;
@@ -129,13 +140,17 @@ final readonly class VersionPinsCheck
     private function workflowProblems(string $projectRoot): array
     {
         $required = $this->requiredPhpVersion($projectRoot);
-        if (null === $required) {
-            return [];
-        }
-
         $problems = [];
         foreach ($this->workflows($projectRoot) as $relative => $yaml) {
-            if (!$this->workflowDetector->detectsPhpVersion($yaml)) {
+            foreach ($this->baseGateDetector->check($yaml) as $problem) {
+                $problems[] = $relative . ': ' . $problem;
+            }
+
+            foreach ($this->phaseGroupProblems($relative, $yaml) as $problem) {
+                $problems[] = $relative . ': ' . $problem;
+            }
+
+            if (null === $required || !$this->workflowDetector->detectsPhpVersion($yaml)) {
                 continue;
             }
 
@@ -155,6 +170,25 @@ final readonly class VersionPinsCheck
         }
 
         return $problems;
+    }
+
+    /**
+     * The phase groups a shipped template selects must be every phase the pipeline
+     * defines. Only the templates this repository ships are judged: a consumer's own
+     * workflows may split the phases across files as they like.
+     *
+     * @return list<string>
+     */
+    private function phaseGroupProblems(string $relative, string $yaml): array
+    {
+        if (!str_starts_with($relative, ltrim(self::TEMPLATES_DIR, '/') . '/')) {
+            return [];
+        }
+
+        return $this->phaseGroupsDetector->check($yaml, ...array_map(
+            static fn (PhaseEnum $phase): string => $phase->phase()->runnerAliases[0],
+            PhaseEnum::cases(),
+        ));
     }
 
     /** The major.minor from composer.json's php constraint, or null when absent. */
@@ -193,15 +227,33 @@ final readonly class VersionPinsCheck
                 continue;
             }
 
-            foreach (\Safe\glob($absolute . '/*.yml') as $path) {
-                if (!\is_string($path)) {
-                    continue;
-                }
-
+            foreach ($this->workflowPaths($absolute) as $path) {
                 $files[ltrim($dir, '/') . '/' . basename($path)] = \Safe\file_get_contents($path);
             }
         }
 
         return $files;
+    }
+
+    /**
+     * The workflow files directly in a directory, in either extension GitHub runs, sorted so the
+     * report order does not depend on the filesystem.
+     *
+     * @return list<string>
+     */
+    private function workflowPaths(string $directory): array
+    {
+        $paths = [];
+        foreach (self::WORKFLOW_EXTENSIONS as $extension) {
+            foreach (\Safe\glob($directory . '/*.' . $extension) as $path) {
+                if (\is_string($path)) {
+                    $paths[] = $path;
+                }
+            }
+        }
+
+        sort($paths);
+
+        return $paths;
     }
 }

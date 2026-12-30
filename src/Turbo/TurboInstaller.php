@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace LTS\PHPQA\Turbo;
 
 use LTS\PHPQA\Filesystem\TemporaryDirectory;
+use LTS\PHPQA\Installer\InstallerOutput;
+use LTS\PHPQA\Installer\InstallerOutputsInterface;
 use LTS\PHPQA\PhpstanDocs\PhpstanDocsCatalogue;
+use LTS\PHPQA\Pipeline\Config\EnvironmentReader;
 use RuntimeException;
 use Symfony\Component\Console\Output\ConsoleOutputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -31,7 +34,7 @@ use UnexpectedValueException;
  *
  * @api
  */
-final readonly class TurboInstaller
+final readonly class TurboInstaller implements InstallerOutputsInterface
 {
     /** Fetch the host's binary if it is missing or stale; the manifest is left as committed. */
     public const string MODE_INSTALL = 'install';
@@ -71,12 +74,28 @@ final readonly class TurboInstaller
     ) {
     }
 
+    /**
+     * The binaries are untracked by design, one directory a host; the manifest is committed and only
+     * the maintainer update regenerates it. The stamp and the staging directory sit inside the
+     * binaries' directory.
+     *
+     * @internal
+     */
+    public static function outputs(): array
+    {
+        return [
+            new InstallerOutput(self::TURBO_DIR, true, true),
+            new InstallerOutput(TurboManifest::PATH, false, false),
+        ];
+    }
+
     /** @return int the process exit code */
     public static function main(string $libraryRoot, string $mode, ConsoleOutputInterface $output): int
     {
         return new self(
             GitHubTurboReleaseSource::overHttp($output->getErrorOutput()),
-            TurboPlatform::fromRuntime(),
+            // The PHP bin/qa runs PHPStan under, chosen as bin/qa chooses it.
+            TurboPlatform::ofPhp(new EnvironmentReader(EnvironmentReader::fromProcess())->string('PHP_QA_CI_PHP_EXECUTABLE') ?? 'php'),
             null !== new ExecutableFinder()->find('phive'),
             $output,
             $output->getErrorOutput(),

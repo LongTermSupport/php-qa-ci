@@ -56,14 +56,21 @@ The section ends at the next `##` heading. Released sections below it are not ch
    - on a branch, or in a pull request build (`GITHUB_BASE_REF`), everything since the merge base
      of `HEAD` with the target branch (`origin/<branch>` when the clone has it);
    - on the default branch, including GitHub's checkout of a push to it, everything since the
-     newest release tag under the project's [versioning policy](#versioning-policies).
+     newest release tag under the project's [versioning policy](#versioning-policies) that is on
+     the history of `HEAD`; a tag on another line does not move it.
 
    The changed files are those that differ between that base and the working tree, plus untracked
    files, so a local run judges what a commit would ship. When any of them falls under a watched
    path, the record must have gained an entry since the base, or a commit in the range must carry
    the trailer `Changelog: none — <reason>`. The record is `## Unreleased` plus any version
-   section the base does not have: between a release being written and being tagged, its entries
+   section newer than all of the base's: between a release being written and being tagged, its entries
    are no longer under `## Unreleased`, but they still record the changes.
+
+   On a branch or in a pull request build whose own range passes, the lane then judges the default
+   branch's range too: everything since the newest release tag, with the same coverage and requirement rules. A pull
+   request that touches nothing watched therefore fails when that range holds a watched change
+   nobody recorded, so the failure shows where it can be fixed, not on the default branch after the
+   merge. When the clone has no release tag, that range is reported as not judged, not failed.
 
 3. **A new or tightened runtime requirement is recorded as breaking.** When `composer.json`'s
    `require` gained a package or changed a constraint since the base, the record must have a
@@ -82,7 +89,10 @@ The section ends at the next `##` heading. Released sections below it are not ch
    judged, and so is a line inside a fenced code block in the body: git reads neither as a
    trailer, so a message that quotes the trailer as an example indents it. An indented line, a
    line with the key mid-line and the subject line itself are prose and are not judged; a subject
-   such as `Changelog: file the entry` stays prose. On a branch or in a pull
+   such as `Changelog: file the entry` stays prose. The subject is the first line with text, as
+   git reports it, so a hand-built message that begins with blank lines has its subject judged
+   the same way; a line holding only spaces, tabs and carriage returns is blank to git, and a line
+   holding any other whitespace, such as a vertical tab, is the subject. On a branch or in a pull
    request build each such line fails the lane; on the default branch, measured since the last
    release tag, they are listed in the report and do not fail it, because history already merged
    is not rewritten.
@@ -215,6 +225,9 @@ The version is `<major>.<minor>.<patch>`, moved on from the newest release tag b
 section or a version that already has a section. `notes` writes headings as underlined text, not
 `###`, so the notes also survive as an annotated tag's message, whose default cleanup deletes
 lines that start with `#`. `pending-tags` refuses a version section no commit has written yet.
+`add-entry` and `add-tool-updates` join the entry to the list under its heading the way that list is
+written: no blank line before it when the heading holds two or more entries with none between them,
+a blank line otherwise, since the markdown formatter keeps a list tight or loose as a whole.
 `add-tool-updates` reads php-qa-ci's own pins (`phive.xml`'s `installed`, the ShellCheck version
 file, `build/*/composer.lock`), never a tool's `--version` banner. Every package in a build lock
 counts, not only the tool it builds: a moved dependency changes the shipped PHAR as well, and is

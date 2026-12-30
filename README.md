@@ -1,5 +1,7 @@
 # PHP-QA-CI
 
+<img src="assets/favicon/qa-favicon.png" alt="" width="96">
+
 A comprehensive quality assurance and continuous integration pipeline for PHP 8.5+ projects (this is the `php8.5` branch; see [Branches and versions](#branches-and-versions) for the `php8.4` and `php8.3` lines). Runs tools in a logical order designed to fail as quickly as possible, suitable for both local development and CI.
 
 This package is written for and tested on Linux.
@@ -387,14 +389,17 @@ vendor/lts/php-qa-ci/scripts/setup-branch-protection.bash --harden
 PHP-QA-CI runs these GitHub Actions workflows from `.github/workflows/`:
 
 - **`qa.yml`** -- Runs the pipeline once per pull request push and once per push to `php8.5`; its
-  job is the required check `QA Pipeline`. An identical copy of the `php-qa-ci.yml` template below
+  job runs on x86_64 and arm64, and its legs are the checks `QA Pipeline` and
+  `QA Pipeline on arm64` (`php8.5` requires the first; `scripts/setup-branch-protection.bash`
+  adds the second when an admin runs it). An identical copy of the `php-qa-ci.yml` template below
 - **`release.yml`** -- Releases from `CHANGELOG.md` after a green push to `php8.5`
 - **`update-deps.yml`** -- Daily scheduled workflow that updates all dependencies (Composer, PHARs via PHIVE, the Rector PHAR), runs the full QA pipeline with the fixers applying any new rules, and opens a PR if green; that PR is merged after an independent review, never automatically (see [CLAUDE/tool-currency.md](CLAUDE/tool-currency.md))
 
 Two consuming-project templates live in `templates/github-actions/`:
 
-- **`php-qa-ci.yml`** -- single-job pipeline named `QA Pipeline`: one run per pull request push, a
-  read-only token, an opt-in coverage comment
+- **`php-qa-ci.yml`** -- a scope gate, then the pipeline on x86_64 (`QA Pipeline`) and arm64
+  (`QA Pipeline on arm64`): one run per pull request push, a read-only token, an opt-in coverage
+  comment
 - **`qa-autofix.yml`** -- inline-barrier: a PR-only `autofix` job applies Rector + PHP CS Fixer
   in write mode and commits the fixes back, then a `gate` job (`needs: autofix`) re-validates
   the fixed tip read-only in the same run (no PAT, no re-trigger needed)
@@ -421,6 +426,24 @@ This will:
   including its `subagent_full_qa_blocker` from daemon v3.67.0, which keeps the full pipeline with
   the coordinating session ([docs/hooks-daemon-full-qa-blocker.md](./docs/hooks-daemon-full-qa-blocker.md))
 - Migrate from legacy classic hooks if found
+- Install the git pre-commit hook at `.git/hooks/pre-commit`, unless another tool's hook is there
+  (see [The git pre-commit hook](#the-git-pre-commit-hook))
+
+### The git pre-commit hook
+
+The hook (`git-hooks/pre-commit-check-vendor-uncommitted`) blocks a commit while a first-party
+package installed from source in `vendor/` has uncommitted changes, or sits on a commit other than
+the one `composer.lock` records: code committed against an unpublished vendor change fails wherever
+`composer install` runs next.
+
+Only vendors you author are checked: those named in `extra.php-qa-ci.firstPartyVendors` in
+`composer.json`, or, without that key, the vendor of the project's own `name` (`acme` for
+`acme/app`). An empty list means none. A third-party package installed from source never blocks,
+even when it changes its own files, as a Composer plugin writing generated code into its own tree
+does. With no `name` and no key the hook checks nothing and prints one `NOTE` line saying so; a
+value that is not a list of vendor names blocks the commit with an `ERROR` line. The setting is the
+one the dependency freshness lane reads
+([dependencyFreshness.md](./docs/tools/dependencyFreshness.md#first-party-constraints)).
 
 ### Included Hooks
 
@@ -454,13 +477,16 @@ discover the flag.
 
 ### Composer Plugins
 
-PHP-QA-CI registers three Composer plugins (`composer.json` `extra.class`):
+PHP-QA-CI registers five Composer plugins (`composer.json` `extra.class`):
 
 - **SkillsDeployPlugin** -- Deploys Claude Code skills and hooks
 - **PhpStanGuardPlugin** -- Prevents `phpstan/phpstan` from being installed alongside the PHAR
 - **ManagedSourceDeployPlugin** -- Regenerates the managed `<RootNs>\PhpQaCi\` source tree on
   install/update (gated by the same `PHP_QA_CI_DISABLE_CONFIG_PUSH` flag as `SkillsDeployPlugin`);
   see [CLAUDE/managed-source.md](CLAUDE/managed-source.md)
+- **TurboInstallPlugin** -- Installs the pinned PHPStan Turbo binary on install/update
+- **ActionsQaInstallPlugin** -- Installs the pinned actions-qa-ci bundle the `actionsQa` lane runs
+  on install/update; see [docs/tools/actionsQa.md](docs/tools/actionsQa.md)
 
 ## Docs
 

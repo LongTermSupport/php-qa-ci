@@ -95,6 +95,56 @@ repeated. A read-only run, and a single tool such as `-t rector`, run once.
 - **A downstream error after a writable run**: keep the Rector edit and fix the cause it surfaced
   (narrow a type, add a missing test). Never revert Rector output to make another gate pass.
 
+## Rector never writes code PHPStan rejects
+
+PHPStan wins. A rewrite Rector makes that PHPStan then reports can never be made green, because
+Rector redoes it on every writable run, so the shipped `rector-php85.php` skips the rules that
+make them. Only those rules are skipped; the rest of their sets still run.
+
+- `TernaryToNullsafeCoalesceRector` rewrites `null !== $x->name ? $x->name->name : 'anonymous'`
+  into `$x->name?->name ?? 'anonymous'`, and PHPStan reports `nullsafe.neverNull` for the `?->`
+  on the left of `??`. The ternary stays as written (or write `$x->name->name ?? 'anonymous'`,
+  which both tools accept).
+- `StringClassNameToClassConstantRector` rewrites a class name inside a string into `::class`,
+  including classes only Rector can load, and PHPStan reports `class.notFound`. Strings stay as
+  written.
+
+`ShippedRectorOutputPassesPhpstanTest` is the guard: it runs the shipped configs over
+`tests/assets/RectorVersusPhpstan/`, one fixture per known clash with a comment naming the pair of
+rules, then runs PHPStan over the result and names each fixture that fails. A project config that
+includes these sets, or calls `withPhpSets()`, should skip the same rules.
+
+The shipped `rector-phpunit.php` follows the same rule. With PHPUnit 12.5.2 or newer locked,
+`PHPUnitSetList::COMPOSER_BASED` holds `AllowMockObjectsWhereParentClassRector` (any subclass of
+Symfony's `TypeTestCase`) and `AllowMockObjectsForDataProviderRector` (a `#[DataProvider]` test
+whose mock has a `->method()` with no `expects()`). Both add `#[AllowMockObjectsWithoutExpectations]`,
+which [`phpqaci.forbiddenAttribute`](../phpstan-rules/forbid-allow-mock-without-expectations.md)
+bans, so both are skipped. For a dependency without expectations, use `createStub()`; no attribute
+is needed. `ShippedPhpunitRectorAddsNoBannedAttributeTest` is the guard: it runs the shipped
+config over `tests/assets/rectorAllowMockAttribute/`, then runs the rule over the result. A project
+`rector-phpunit.php` override should skip the same two rules.
+
+## Rector never marks an asserting test as not asserting
+
+`AddDoesNotPerformAssertionToNonAssertingTestRector`, which `PHPUnitSetList::COMPOSER_BASED` holds
+for PHPUnit 6.0 and newer, adds `#[DoesNotPerformAssertions]` to a test that neither asserts nor
+calls a method that does. It follows `$this->m()`, `self::m()` and `parent::m()` into the method
+called, so a test that overrides an asserting parent test to attach a `#[DataProvider]`, and whose
+body is only `parent::<the same method>()`, is left as it is. The attribute on such a test would
+make PHPUnit report it risky ("This test is not expected to perform assertions but performed N
+assertions"), which fails a run under `failOnRisky`. A test that genuinely asserts nothing is given
+the attribute on a writable run, and a read-only run fails on it until the change is applied.
+
+The bundled Rector before 2.8.5 did not follow `parent::` calls, and `rector-phpunit.php` skipped
+the rule for it. A project `rector-phpunit.php` override that still skips the rule loses the
+attribute on tests that assert nothing, and may drop the skip.
+
+`ShippedPhpunitRectorKeepsParentDelegatingTestsAssertingTest` is the guard: it runs the shipped
+config over `tests/assets/rectorDoesNotPerformAssertions/`, checks the delegating tests are left
+unmarked, and runs PHPUnit with `--fail-on-risky` over the result. It also runs a control that
+asserts nothing through the rule alone and through the shipped config, and fails unless both mark
+it, so a rule that no longer runs cannot pass the check on the delegating tests.
+
 ## A project config that sets its own cache
 
 Rector 2.7 removed `Rector\Caching\ValueObject\Storage\MemoryCacheStorage`. A project

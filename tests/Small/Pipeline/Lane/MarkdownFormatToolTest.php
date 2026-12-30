@@ -33,6 +33,7 @@ use Safe\Exceptions\FilesystemException;
 #[UsesClass(\LTS\PHPQA\Pipeline\Config\Dto\TypeCoverageOptionsDto::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Config\EnvironmentReader::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Config\QaConfigBuilder::class)]
+#[UsesClass(\LTS\PHPQA\Pipeline\Config\CoverageDriverEnum::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Lane\ReadOnlyGuidance::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Process\Dto\ProcessResultDto::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Process\Dto\ProcessSpecDto::class)]
@@ -105,8 +106,8 @@ final class MarkdownFormatToolTest extends TestCase
 
         self::assertSame(ToolOutcomeEnum::Passed, $result->outcome);
         self::assertSame([
-            [$cli, self::FORMAT, self::CHECK, self::README],
-            [$cli, self::FORMAT, self::CHECK, self::DOCS],
+            [$cli, self::FORMAT, self::CHECK, $this->rooted(self::README)],
+            [$cli, self::FORMAT, self::CHECK, $this->rooted(self::DOCS)],
         ], $this->commands(), 'one call per present path, in configured order; absent defaults are dropped');
         self::assertSame($this->factory->project->path, $this->factory->processes->lastSpec()->cwd);
     }
@@ -121,7 +122,7 @@ final class MarkdownFormatToolTest extends TestCase
         $result = new MarkdownFormatTool()->run($this->context(readOnly: false));
 
         self::assertSame(ToolOutcomeEnum::Passed, $result->outcome);
-        self::assertSame([[$cli, self::FORMAT, self::README]], $this->commands());
+        self::assertSame([[$cli, self::FORMAT, $this->rooted(self::README)]], $this->commands());
         self::assertStringContainsString('Reformatted: README.md', $this->factory->output->fetch());
     }
 
@@ -214,7 +215,7 @@ final class MarkdownFormatToolTest extends TestCase
         $config = $this->factory->builder()->withMarkdownFormatPaths('handbook')->build();
         new MarkdownFormatTool()->run($this->factory->context($config));
 
-        self::assertSame([[$cli, self::FORMAT, self::CHECK, 'handbook']], $this->commands(), 'the project list replaces the defaults');
+        self::assertSame([[$cli, self::FORMAT, self::CHECK, $this->rooted('handbook')]], $this->commands(), 'the project list replaces the defaults');
     }
 
     /**
@@ -235,7 +236,7 @@ final class MarkdownFormatToolTest extends TestCase
         self::assertSame(['git', '-c', 'core.quotePath=false', 'check-ignore', '--', self::README, self::DOCS], $this->factory->processes->specs[0]->command);
         self::assertSame($this->factory->project->path, $this->factory->processes->specs[0]->cwd);
         self::assertSame(['LC_ALL' => 'C'], $this->factory->processes->specs[0]->env, "git's messages are matched in English, whatever the locale");
-        self::assertSame([[$cli, self::FORMAT, self::CHECK, self::README]], $this->commands());
+        self::assertSame([[$cli, self::FORMAT, self::CHECK, $this->rooted(self::README)]], $this->commands());
         self::assertStringContainsString('Gitignored, skipped: docs', $this->factory->output->fetch());
     }
 
@@ -283,7 +284,7 @@ final class MarkdownFormatToolTest extends TestCase
         $result = new MarkdownFormatTool()->run($this->factory->context());
 
         self::assertSame(ToolOutcomeEnum::Passed, $result->outcome);
-        self::assertSame([[$cli, self::FORMAT, self::CHECK, self::README]], $this->commands());
+        self::assertSame([[$cli, self::FORMAT, self::CHECK, $this->rooted(self::README)]], $this->commands());
     }
 
     #[Test]
@@ -299,6 +300,12 @@ final class MarkdownFormatToolTest extends TestCase
     private function noneIgnored(): \LTS\PHPQA\Tests\Support\FakeProcessRunner
     {
         return $this->factory->processes->willFail(1);
+    }
+
+    /** The daemon looks for its config above the path it is handed, so it is handed the whole path. */
+    private function rooted(string $path): string
+    {
+        return $this->factory->project->path . '/' . $path;
     }
 
     private function writeReadme(): void

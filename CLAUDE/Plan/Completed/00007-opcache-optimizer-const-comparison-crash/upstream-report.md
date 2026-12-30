@@ -13,7 +13,7 @@ without `NO_CONST_CONST`; the unfolded comparison this report leads with is, in 
 reading, a missed optimisation rather than the bug. It is also 8.5-only, because the
 empty-array comparison optimisation arrives in 8.5 — so 8.4 is unaffected, the question
 this report declined to answer. Current truth lives in `OpcacheDefects` and
-[docs/tools/opcache.md](../../../docs/tools/opcache.md); this file stays as posted,
+[docs/tools/opcache.md](../../../../docs/tools/opcache.md); this file stays as posted,
 because rewriting it would falsify the record of what maintainers actually read.
 
 **How php-src wants a bug filed** — required fields, house style, the LLM-disclosure

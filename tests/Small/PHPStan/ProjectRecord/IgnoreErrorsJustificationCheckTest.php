@@ -168,6 +168,25 @@ final class IgnoreErrorsJustificationCheckTest extends TestCase
         self::assertSame(1, new IgnoreErrorsJustificationCheck()->run($this->root));
     }
 
+    /** NEON's `!` suffix replaces the merged list; the entries under it are ignored all the same. */
+    #[Test]
+    public function anEntryUnderAKeyWithABangCannotEscapeTheCheck(): void
+    {
+        \Safe\file_put_contents($this->root . self::QA_CONFIG_PHPSTAN_NEON, "parameters:\n    ignoreErrors!:\n        - '#.*#'\n");
+
+        $this->expectOutputRegex('/qaConfig\/phpstan.neon:3.*no justification/s');
+        self::assertSame(1, new IgnoreErrorsJustificationCheck()->run($this->root));
+    }
+
+    #[Test]
+    public function anInlineListUnderABangedParametersKeyCannotEscapeEither(): void
+    {
+        \Safe\file_put_contents($this->root . self::QA_CONFIG_PHPSTAN_NEON, "parameters!:\n    ignoreErrors!: ['#.*#']\n");
+
+        $this->expectOutputRegex('/1 ignoreErrors entry is written in a form/');
+        self::assertSame(1, new IgnoreErrorsJustificationCheck()->run($this->root));
+    }
+
     #[Test]
     public function anIncludeThatCannotBeFollowedFails(): void
     {

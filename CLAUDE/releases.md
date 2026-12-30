@@ -126,7 +126,7 @@ on these settings:
   approve pull requests" is on (`gh api repos/LongTermSupport/php-qa-ci/actions/permissions/workflow`
   shows `can_approve_pull_request_reviews: true`).
 - No ruleset targets tags, so `GITHUB_TOKEN` may create `85.N.N`.
-- `php8.5`'s classic branch protection requires the one status check `QA Pipeline`, strict
+- `php8.5`'s classic branch protection requires the status check `QA Pipeline`, strict
   (the branch must be up to date), zero approving reviews (the Owner's choice in
   [Plan 00019](Plan/Completed/00019-agent-pr-merge-gate/PLAN.md); the review step is
   [pr-verification.md](pr-verification.md)) and resolved conversations, and is not enforced on

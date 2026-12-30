@@ -25,6 +25,567 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+## 85.23.0 — 2026-12-30
+
+### Fixed
+
+- **`bin/rules` lists each PHPArkitect rule, not only the lane.** The text, `--json` (new `arkitect` key) and `--agent-summary` / `--write-agent-summary` forms name every rule the resolved `phparkitect.php` registers, project rules included, without analysing code. A config that cannot be loaded now makes `bin/rules` exit 1; with the lane disabled it lists no rule and says so. For the same reason a Composer install or update then warns, and the deployed `CLAUDE.md` block points to `vendor/bin/rules` instead of listing the defences. Regenerate a committed active-defences region with `rules --write-agent-summary=<file>` to add them.
+
+### Changed — breaking
+
+- **`phpqaci.rawSql` runs in every project, and can newly fail one that passed.** It moved from `rules-optional-symfony.neon` to `rules-default.neon`: no string concatenation in the SQL argument of a `PDO`, `mysqli` or Doctrine DBAL connection, `query()`, `exec()` and DBAL's `fetch*()` and `iterate*()` now included, and even where only constants are joined. Pass values as bound parameters. The receiver's type now decides, so another class's `prepare()`, or a receiver PHPStan cannot type, is no longer reported; nor is concatenation in the other arguments.
+
+## 85.22.0 — 2026-12-30
+
+### Changed — breaking
+
+- **The changelog lane no longer passes a change nobody recorded** in these cases, so a green branch can now fail until the change is recorded: a project below its repository's root; a newer release tag on another line; an entry added under an older version; a new requirement merged without a breaking entry, seen from a pull request; a submodule at a watched directory. An empty `- ` entry under `## Unreleased` is now invalid.
+
+- **The base-gate check no longer passes these workflows,** so a green `versionPins` lane can now fail: a job that runs after a failed gate through `always()`, `cancelled()` or `failure()`; a gate step that sets `continue-on-error`, ends `|| true` or never runs for a pull request; a gate that is only echoed; `composer -n install`, `composer i`, `composer run qa`, `bin/qa;`, `Shivammathur/setup-php`, and steps or commands taken through a YAML alias, in a job that does not need the gate.
+
+- **`phpqaci.plainPrettyPrinter` also reports a printer named by a constant expression or written in another letter case,** and reads the `PHPStan` namespace segment in any case, so a `phpstan` lane that passed can now fail.
+
+- **The markdown links lane enters linked directories inside a path named by `withMarkdownLinksPaths()`,** so a broken link there now fails a lane that passed.
+
+- **The `analysedPaths` lane fails where it passed or skipped unread.** A repository git will not read (a checkout owned by another user, say) now fails instead of skipping: fix the ownership, or name the directory in git's `safe.directory`. PHP inside a submodule named in `.gitmodules` is now counted: analyse it, declare it or ignore it.
+
+- **The justification check reads `ignoreErrors!:` and `parameters!:`.** Entries under a key with NEON's `!` suffix were not checked, so a lane that passed can now fail: justify each one.
+
+### Fixed
+
+- **PHPStan Turbo is chosen for the PHP that runs PHPStan.** The install and the lanes decided it from their own PHP, so a different `PHP_QA_CI_PHP_EXECUTABLE` (another thread safety, libc or PHP minor) got the wrong binary and a wrong status.
+
+## 85.21.0 — 2026-12-30
+
+### Changed — breaking
+
+- **The base-gate check reads a quoted `needs` or `uses` key.** A job calling a reusable workflow with `"uses":` is now judged and fails when it does not depend on the gate (it passed unread), and a job listing the gate under `"needs":` is no longer reported.
+
+- **A Rector config of your own can now stop the Rector lane, or upgrade nothing.** This covers `qaConfig/rector.php`, `rector.php` and a copy of the shipped `rector-php85.php`. Rector 2.9 removed `SetList::EARLY_RETURN`, `SetList::IF`, `SetList::INSTANCEOF`, `SetList::NAMING`, `SetList::PHP_POLYFILLS` and every `SetList::PHP_52` to `SetList::PHP_86`, so a config naming one fails on an undefined constant: delete the line. Rector moved most `instanceof` rules and all early-return rules into `SetList::CODE_QUALITY`, moved the `if` rules into `CODE_QUALITY` and `CODING_STYLE` or deprecated them, and no longer applies the naming rules; the matching `withPreparedSets()` arguments are deprecated and add no set. The polyfill rules come with `withPhpSets()`. `LevelSetList::UP_TO_PHP_*` still exists but holds no rules, so such a config passes having upgraded nothing: delete it too. For the PHP upgrade rules, a config that is a closure taking `$rectorConfig` adds `RectorConfig::configure()->withPhpSets(php85: true)($rectorConfig);`, and one that returns `RectorConfig::configure()` chains `->withPhpSets(php85: true)` onto it. The copy shipped up to 85.20.0 names both `SetList::EARLY_RETURN`, whose rules are in `SetList::CODE_QUALITY`, and `LevelSetList::UP_TO_PHP_85`.
+
+- **A new always-on rule, `phpqaci.plainPrettyPrinter`,** flags `new PhpParser\PrettyPrinter\Standard` in a class under a `PHPStan` namespace: take `PHPStan\Node\Printer\Printer` by constructor injection, or a rule aborts the run once bleeding edge is on.
+
+- **The `vendor/bin/phpstan`, `php-cs-fixer`, `infection` and `composer-require-checker` stubs exit 126, not 1.** They run nothing, and the hooks daemon (3.80.12 and later) reads 126 as "not checked", so an edit of a PHP file is no longer reported as a lint failure. Upgrade an older daemon.
+
+- **A pull request is judged against the default branch's release range too.** The changelog lane now also checks everything since the newest release tag, so a watched change nobody recorded fails on the pull request that follows it, not only on the default branch. Add the missing entry, or the `Changelog: none` trailer. A clone with no release tag reports that range as not judged.
+
+### Added
+
+- **`withMarkdownLinksPaths()` has the markdown links lane check more than `README.md` and `docs/`.** Nothing changes for a project that does not call it.
+
+### Fixed
+
+- **The markdown format lane honours the hooks daemon's `exclude_paths` in a monorepo.** It handed the daemon paths relative to the project, so a daemon config above the project was not found and files under an excluded directory could be rewritten. A file the lane names itself, such as `README.md`, is formatted whether excluded or not.
+
+- **A debug PHP is no longer reported as able to run PHPStan Turbo.** `phpstan.phar` loads no extension on one, so none is installed for it.
+
+- **A loaded host no longer fails the PHP CS Fixer lane with a worker timeout.** The shipped `php_cs.php` gives each worker 600 seconds, not 120. A `qaConfig/php_cs.php` of your own keeps its setting: pass `ParallelConfigFactory::detect(null, 600)`.
+
+- **The shipped Composer Require Checker config finds the `Safe\` functions again on `thecodingmachine/safe` 3.5.** Three of its scan files are not in that release, and the checker skips a missing file without saying so. Those three entries now name `generated/8.*/`. A `qaConfig/composerRequireChecker.json` of your own keeps its paths; [Version Pins](docs/tools/versionPins.md) reports the stale ones.
+
+- **The PHP 8.5 Rector config applies the PHP upgrade sets again on Rector 2.9.** `LevelSetList::UP_TO_PHP_85` holds no rules there, so the run passed having upgraded nothing. The config now calls `withPhpSets(php85: true)`. A config of your own needs a change: see "Changed — breaking".
+
+- **The PHP 8.5 Rector config no longer rewrites string class names to `::class`.** Rector 2.9 also rewrites a name inside a longer string, naming classes PHPStan then cannot find, so `StringClassNameToClassConstantRector` is skipped.
+
+- **The PHPStan lane no longer aborts with bleedingEdge on.** Three shipped collectors and a helper printed expressions with a plain php-parser printer, which cannot print the node types PHPStan adds once its bleeding-edge toggles are on; they now use PHPStan's own printer.
+
+- The dead-code lane no longer reports the generated, uneditable `FactorySealedBy` attribute: its constructor and property are tagged `@api`, and the file is still analysed. Run `composer update` to regenerate it, and commit the change.
+
+- The changelog check no longer fails every branch run when the release-version policy cannot be resolved from composer.json (for example a require.php of ^8.4 || ^8.5 under the locked-major policy); a branch run reports the release range as not judged, and the default-branch run still fails on it.
+
+- **The PHP 8.5 Rector config no longer names `SetList::EARLY_RETURN`.** Rector 2.9 removed that constant, so a project on the new Rector failed the Rector lane before processing a file. The set had been empty since its rules moved into `SetList::CODE_QUALITY`, which the config already includes, so dropping it changes no result. A new test fails a shipped config that names any `SetList` constant the bundled Rector marks deprecated, one release before it is removed.
+
+### Changed
+
+- **php-qa-ci no longer advises a `lint_on_edit` override for the hooks daemon**: not in the `vendor/bin/phpstan` stub, not at deploy time and not in the `<phpqaci>` block, which loses its lint integration section on the next `composer update`. An override you added keeps working.
+
+- **The `php-qa-ci.yml` workflow template keeps its test-result and coverage artefacts 2 days, not 7.** A run's `test-results-*` and `coverage-*` downloads are gone after that. A workflow already copied from the template is not rewritten: set `retention-days: 2` on its two upload steps.
+
+- **The shipped workflow templates pin newer actions:** setup-php 2.41.0, sticky-pull-request-comment 4.0.2 and create-pull-request 8.1.4. A workflow you already installed is never overwritten: copy the pins into it from `templates/github-actions/`.
+
+- **Bundled tool versions updated** by the dependency update: phpstan/phpstan (in rector.phar) 2.3.6 → 2.4.1; rector/rector 2.8.5 → 2.9.8.
+
+## 85.20.0 — 2026-12-08
+
+### Changed — breaking
+
+- The `actionsQa` lane runs actions-qa-ci 0.4.0 (was 0.2.0); `composer install` fetches it. The
+  new release adds checks your workflows may fail on their first run after the update:
+  `actionsqaci.arm64Runner` (a workflow a push or pull request starts runs at least one job on an
+  arm64 runner) and `actionsqaci.scopedRun` (a pull-request workflow decides the scope of a change
+  in a first job with `actions-qa scope`). `actions-qa rule-doc <identifier>` prints each page;
+  the two templates below show the construction. See [docs/tools/actionsQa.md](docs/tools/actionsQa.md).
+- The `php-qa-ci.yml` and `qa-autofix.yml` templates run their QA on x86_64 and on arm64
+  (`ubuntu-24.04` and `ubuntu-24.04-arm`), after a `scope` job that skips a change of
+  documentation alone. The checks are now `QA Pipeline` and `QA Pipeline on arm64`
+  (`php-qa-ci.yml`), and `QA gate (read-only qa)` and `QA gate (read-only qa) on arm64`
+  (`qa-autofix.yml`): require the arm64 one as well (`scripts/setup-branch-protection.bash` now
+  requires both pipeline checks). The artifacts carry the CPU in their names (`test-results-amd64`,
+  `coverage-arm64`, ...). In `php-qa-ci.yml`, a `changed` run gives Infection the scope gate's
+  base as `infectionDiffBase` unless the workflow's env or `qaConfig/qa.php` chooses it; in
+  `qa-autofix.yml`, a `full` run also runs `dependencyFreshness`, and a `docs` change whose
+  autofix pushed fixes is still checked in full. A change of markdown alone runs nothing until
+  `.github/actions-qa-ci.yml` names that markdown under `docsOnly.inputs`; name `CHANGELOG.md`
+  at least, or the release pull request and its merge run no QA before `release.yml` tags (the
+  `php-qa-ci.yml` header says how). To opt out of arm64, see
+  [docs/github-actions.md](docs/github-actions.md#arm64-by-default-and-opting-out);
+  `scripts/setup-branch-protection.bash --no-arm64` then requires only `QA Pipeline`.
+
+### Fixed
+
+- `actions-qa-install` and the `actionsQa` lane told which actions-qa-ci release was installed by
+  the `toolchain` field of `actions-qa version --json`, which is the specification version and is
+  `0.2.0` in every release so far: a bundle of another release passed as the pinned one. The
+  installer now records the release it verified in `vendor-bin/actions-qa-ci/.phpqa-release`, and
+  both read that record; an install without one is replaced.
+- `shellCheck` runs on an aarch64 Linux host without a first failing run. The `linux.aarch64`
+  build of the pinned ShellCheck release is now committed at `vendor-bin/shellcheck.linux.aarch64`
+  beside the `linux.x86_64` one, so nothing is fetched on either CPU, and an arm64 CI leg (as in
+  the templates above) passes the lane. The lane still picks the build by the host's CPU and still
+  fails with the host named on any other. `composer install` now reports a checkout missing either
+  build, and `bin/shellcheck-install update` downloads both builds of the new release before it
+  replaces either, so a failed download changes nothing. The package grows by the aarch64 build,
+  about 55 MB, on every install. `ShellCheckBinary` gains `ARCHITECTURES`. See
+  [docs/tools/shellCheck.md](docs/tools/shellCheck.md#on-an-aarch64-host).
+
+## 85.19.0 — 2026-11-24
+
+### Changed — breaking
+
+- The base-gate check now reports a workflow that writes the `on` key twice, a `pull_request` or
+  `pull_request_target` workflow that writes the `jobs` key twice, or one in which two jobs share
+  an id (issue #499). GitHub rejects such a file and YAML parsers disagree on which copy applies,
+  so the check judged the first copy and passed the second unread: a gateless job under a second
+  `jobs:` key (written with or without a value after the colon) was never reported, and a repeated
+  job id was judged as two jobs, with a message about whichever copy had a defect instead of about
+  the duplicate. The finding names the key or the id, and a workflow that has one fails `bin/qa` on
+  its first run after the update; keep one copy. See [docs/tools/versionPins.md](docs/tools/versionPins.md).
+- The base-gate check now reads a job's `uses :` key written with spaces or a tab before the colon
+  (issue #499). It was read as no `uses`, so a job that calls a reusable workflow was taken for a
+  cheap job and passed without being judged; it is now judged like any other call, so a `pull_request`
+  workflow with such a job that does not list the up-to-date-with-base gate under `needs:` fails
+  `bin/qa` on its first run after the update. Add the gate job to the call's `needs:`. See
+  [docs/tools/versionPins.md](docs/tools/versionPins.md).
+- The shipped PHPUnit Rector configuration (`rector-phpunit.php`) no longer skips
+  `AddDoesNotPerformAssertionToNonAssertingTestRector` (issue #482). The bundled Rector 2.8.5 follows
+  `parent::` calls, so a test that only delegates to an asserting parent test is no longer given
+  `#[DoesNotPerformAssertions]`, which was the reason for the skip. The rule runs again: a writable
+  run adds the attribute to a test that asserts nothing, and a read-only run fails on one that lacks
+  it, so a project with such a test fails a read-only (CI) `bin/qa` run after the update until the
+  change is applied by a writable run and committed. A project `rector-phpunit.php` override that skips the rule may
+  drop the skip. See
+  [docs/tools/rector.md](docs/tools/rector.md#rector-never-marks-an-asserting-test-as-not-asserting).
+- The `composerChecks` cooldown check now reads every `composer.json` below the project root, not
+  only the root one (issue #394). A nested manifest (a `tools/<tool>/composer.json`, a build
+  step's manifest) is a Composer project whose packages resolve under its own policy, so a
+  project's cooldown protection stopped at the root file. Each nested file is checked against the
+  same rules, its findings are printed under `Nested composer.json files` with the file named, and
+  they count toward `withComposerCooldownEnforced(true)`: an enforcing project with a nested
+  manifest that sets no cooldown fails `bin/qa` on its first run after the update. Give the nested
+  file `config.policy.cooldown`, or move a deliberately policy-free path to `withIgnoredPaths()`.
+  The files come from `git ls-files`, so a project that is not a git work tree reports them as
+  not checked. See [docs/tools/composerChecks.md](docs/tools/composerChecks.md).
+- The `phpLint` lane now also syntax-checks every path declared with `withUnanalysedPath()` (issue
+  #414). It built its input from the checked paths alone, so PHP that did not parse under a
+  declared path was never reported: a declaration excluded a path from the syntax check as well as
+  from style and static analysis. A declaration now means "not analysed, but it must parse". A
+  project with a file that does not parse under a declared path fails `bin/qa` on its first run
+  after the update; fix the file, or, for a deliberately broken fixture, move the path to
+  `withIgnoredPaths()`. A run narrowed with `-p` lints that path alone, and a declaration naming a
+  path that does not exist is still left to the `analysedPaths` lane. See
+  [docs/tools/phpLint.md](docs/tools/phpLint.md) and
+  [docs/tools/analysedPaths.md](docs/tools/analysedPaths.md).
+- `versionPins` now reads a workflow's `on` trigger and jobs in every valid YAML shape (issue #471).
+  It matched a few spellings only, so a workflow with `on:` as a block list, a multi-line flow
+  mapping, quoted names or Windows line endings was taken for one that runs on neither pull request
+  event and passed with no up-to-date-with-base gate; a job header with a quoted id or a trailing
+  comment, a `needs:` written as a block list, a reusable-workflow `uses:` job and a bare `qa` run
+  were missed the same way, and a comment could count as the thing it names. A workflow in one of
+  these shapes with no gate now fails `bin/qa` on its first run after the update. A trigger the
+  check cannot reduce to event names (an alias, an anchor, a merge key, no `on` key) is now
+  reported rather than passed: write it as a scalar, a list or a mapping. See
+  [docs/tools/versionPins.md](docs/tools/versionPins.md#how-the-workflow-is-read).
+- `versionPins` now reads a workflow or template written as `.yaml` as well as `.yml` (issue #455).
+  It listed `*.yml` only, so a `.yaml` workflow, which GitHub runs just the same, was never checked
+  for the up-to-date-with-base gate, the phase-group rule or a stale PHP version list. A project
+  with such a file that breaks one of those rules fails `bin/qa` on its first run after the update;
+  fix the file as for a `.yml` one. A composite action's `action.yml` in a subdirectory is still not
+  read. See [docs/tools/versionPins.md](docs/tools/versionPins.md).
+- `versionPins` now asks a workflow on `pull_request_target` for the up-to-date-with-base gate when
+  a job sets up PHP, runs `composer install` or runs `qa` (issue #467). It read only `pull_request`,
+  so such a workflow passed with no gate. A project with one and no gate, or with a gate conditioned
+  on `github.event_name == 'pull_request'`, which GitHub skips on this event, fails `bin/qa` on its
+  first run after the update; a `pull_request_target` workflow that installs and runs nothing is not
+  affected. The page gives the gate that fits the event: it fetches the pull request head and does
+  not check it out. See [docs/tools/versionPins.md](docs/tools/versionPins.md).
+- `versionPins` now reports a workflow on `pull_request` or `pull_request_target` whose `jobs` it
+  cannot read, and a trigger written as a null or as a list item that is a mapping (issue #477). A
+  `jobs` key that is missing, empty, a flow mapping (`jobs: {qa: {...}}`), an alias or an anchored
+  mapping yielded no jobs, so the check returned no finding and the workflow passed with no
+  up-to-date-with-base gate, the same way an unreadable trigger used to. A trigger written
+  `on: ~`, `on: null` or `- pull_request:` was read as naming no event and passed likewise; GitHub
+  rejects those, so nothing ran unguarded, but the check no longer passes what it cannot read. A
+  workflow in one of these shapes, including one with no `jobs:` at all, now fails `bin/qa` on its
+  first run after the update: write `jobs:` on a line of its own with each job id as an indented
+  key, and the trigger as a scalar, a list or a mapping. See
+  [docs/tools/versionPins.md](docs/tools/versionPins.md).
+- `versionPins` now reports a workflow on `pull_request` or `pull_request_target` in which one job
+  is written as anything but its id alone on a line (issue #499). A job written as a flow mapping
+  (`deploy: {steps: [...]}`), an alias (`deploy: *job`), an anchored block (`deploy: &job`) or a
+  value was not read as a job: it was judged as part of the job before it, or not at all, so it
+  passed with no up-to-date-with-base gate beside readable block jobs. A workflow in one of these
+  shapes now fails `bin/qa` on its first run after the update: write each job id alone on a line,
+  with its keys indented under it. See [docs/tools/versionPins.md](docs/tools/versionPins.md).
+- The `composerChecks` cooldown check now fails a project that enforces the policy when it cannot
+  list the project's files (issue #484). The nested `composer.json` files come from `git ls-files`;
+  when that failed (a source tarball, a Docker build context with no `.git`, a git that refused or
+  was missing) the lane printed that the nested files were not checked and passed, even with
+  `withComposerCooldownEnforced(true)`, so the protection disappeared without a failure. A project
+  that enforces the cooldown and runs the lane where git cannot list its files now fails with one
+  finding naming the cause: run the lane from a git checkout, or exempt the project with
+  `withoutComposerCooldownCheck('<reason>')`. A report-only project still gets the note and passes.
+  See [docs/tools/composerChecks.md](docs/tools/composerChecks.md).
+- **A host with both pcov and Xdebug loaded now collects coverage with pcov, and `QaConfigDto::$xdebugEnabled` is replaced by `$coverageDriver` (`CoverageDriverEnum`: `Pcov`, `Xdebug`, `None`).** With both extensions loaded the coverage run used Xdebug in coverage mode; it now uses pcov with Xdebug switched off (`XDEBUG_MODE=off`), and the process is no longer put in Xdebug coverage mode. pcov collects line coverage only, so a project whose `phpunit.xml` asks for path or branch coverage (`pathCoverage="true"`) fails its PHPUnit coverage run on such a host until it sets `pcov.enabled=0` in the PHP ini, after which the pipeline uses Xdebug as before. A test bootstrap that rejects a run unless Xdebug is in coverage mode rejects the pcov run: accept an enabled pcov too (see [docs/tools/phpunit.md](docs/tools/phpunit.md#guarding-on-the-coverage-driver)). A custom lane or `qaConfig/qa.php` that reads `$config->xdebugEnabled`, or calls `QaConfigBuilder::defaults()` or its constructor with `xdebugEnabled:`, fails until it uses `coverageDriver` (`$config->coverageDriver->generatesCoverage()` is the old meaning).
+
+### Added
+
+- A new linting lane, `actionsQa` (`bin/qa -t aq`, identifier `phpqaci.actionsQa`), checks the
+  project's GitHub Actions workflows with actions-qa-ci 0.2.0 (actionlint, ShellCheck over `run:`
+  scripts, zizmor), from the project root and over the whole project. Findings fail the lane; any
+  exit other than 0 or 1 crashes it. A project that is not a git work tree, or tracks nothing under
+  `.github/workflows`, is skipped. The bundle is not shipped: every `composer install` and
+  `composer update` installs it through a new Composer plugin, `ActionsQaInstallPlugin`, which runs
+  `bin/actions-qa-install` (also in Composer's bin dir). The installer downloads the pinned
+  release's `install.sh`, runs it only when its SHA-256 matches the pin, and installs into
+  `vendor-bin/actions-qa-ci`; with that release in place it downloads nothing, and a failed install
+  is reported without failing `composer install`. A host without network declares
+  `withOfflineBuild(true)` in `qaConfig/qa.php`, a new setting: the installer then downloads
+  nothing, the bundle is provisioned from the release assets with
+  `bin/actions-qa-install --from <directory>`, and until then the lane skips by name. If the bundle
+  is absent and the project is not offline, the lane crashes naming the install command. A
+  `composer install --no-scripts` runs no plugin, so the shipped `qa-autofix.yml` template carries
+  its own install step. Linux on x86_64 and aarch64 only: on any other host the install prints a
+  notice naming the host and the lane crashes. See [docs/tools/actionsQa.md](docs/tools/actionsQa.md).
+- A read-only run (`QA_READONLY=1`, which GitHub Actions defaults to) now fails when a step leaves a git-tracked file
+  changed, naming each file and the lane or hook that was running when it changed, under the new
+  identifier `phpqaci.trackedFilesUnchanged`. Before this, a full gate could exit 0 and leave a
+  tracked file modified without a word (issue #412). A tree already dirty before the run is the
+  baseline and is blamed only if the run changes it again, a writable run is not watched, and a
+  tree git cannot read is reported once and does not fail the run. A project whose read-only run
+  passed because a lane quietly rewrote a tracked file will fail it on the first run after the
+  update, which is the point: find the lane named and stop it writing. See
+  [docs/tools/trackedFilesUnchanged.md](docs/tools/trackedFilesUnchanged.md).
+- `versionPins` fails a shipped workflow template that selects phase groups (`qa -t allCS`,
+  `qa -t allStatic`) and leaves one of the pipeline's phases out, so a green check cannot silently
+  skip a whole phase. A template that leaves a phase out on purpose says so on a comment line,
+  `# qa-phase-deferred: <group> - <reason>`, and the reason is required. The groups are read from
+  the pipeline's own phases, so a phase added later is required at once. Only the templates in
+  `templates/github-actions/` are judged; a project's own workflows are not. See
+  [docs/tools/versionPins.md](docs/tools/versionPins.md#phase-groups-in-a-shipped-template).
+- **PHPUnit coverage, and so Infection, can now be collected with pcov, and pcov is preferred over Xdebug.** At start-up `bin/qa` probes for a coverage driver and prints which it uses under `Checking for a coverage driver`: pcov when it is loaded and enabled (`pcov.enabled=1`, the test PHPUnit makes), else Xdebug, else none. A pcov coverage run points pcov at the whole project root less its `vendor/` (left to itself pcov instruments only the first of `src`, `lib` or `app` it finds) and runs with `XDEBUG_MODE=off`; under ParaTest the same settings reach the workers through `--passthru-php`. A host with only Xdebug works as before. The line `Xdebug is not enabled - infection and coverage not available` is now `No coverage driver (pcov or Xdebug) is loaded - infection and coverage not available`, and the Infection lane skips with `no coverage driver (pcov or Xdebug)`. The pipeline workflow template (`templates/github-actions/php-qa-ci.yml`) now sets up PHP with `coverage: pcov` and no `xdebug.mode` ini; a workflow copied from an earlier template keeps `coverage: xdebug` and keeps working, and switching it to `coverage: pcov` makes its coverage run faster. Custom lanes get `$context->php->withCoverage()` and `->coverageDriver()`. See [docs/configuration.md](docs/configuration.md#coverage-driver).
+
+### Changed
+
+- The shipped `qa-autofix.yml` template's `gate` job now also runs `qa -t allLints` (issues #397
+  and #409). It ran only `allCS` and `allStatic`, so a project that copied it got a green check while
+  every linting lane (`composerChecks`, `versionPins`, `shellCheck`, `markdownLinks`, `yamlLint` and
+  the rest) was skipped, and a defect they catch was found only by a developer's local full run.
+  The template's notes now state which phase groups the gate runs and which it leaves out (tests),
+  and the gate's checkout now fetches full history (`fetch-depth: 0`), because the linting group
+  includes the opt-in changelog check, which refuses a shallow clone.
+  The template is copied, not updated automatically: a project that copied it earlier changes only
+  when it copies the file again, and its pull requests then fail on lint findings that used to
+  surface only locally.
+- The shipped workflow templates (`php-qa-ci.yml`, `qa-autofix.yml`, `release.yml`) name each action
+  by a full commit SHA with its release beside it (`uses: actions/checkout@<sha> # v7`) instead of a
+  tag, because a tag is a pointer its owner can move. A test fails a remote `uses:` that is not
+  pinned this way, in the workflows here and in the templates. The templates are copied, not
+  updated automatically: a project that copied one earlier keeps its tags until it copies the file
+  again. Nothing in a consumer's copy keeps the SHAs current; the consumer's own updater does that.
+  This repository's own workflows are pinned the same way and a Dependabot configuration for
+  `github-actions` keeps them current.
+- **Bundled tool versions updated** by the dependency update: php-cs-fixer 3.95.29 → 3.95.30; composer-normalize 2.56.0 → 2.57.0; rector/rector 2.8.4 → 2.8.5.
+- **Bundled tool versions updated** by the dependency update: infection 0.35.10 → 0.35.11; twig-cs-fixer 4.1.1 → 4.1.2.
+- **Bundled tool versions updated** by the dependency update: phpstan 2.3.5 → 2.3.6; phpstan/phpstan (in rector.phar) 2.3.5 → 2.3.6.
+
+### Fixed
+
+- The shipped workflow templates `php-qa-ci.yml` and `qa-autofix.yml` no longer start a run for a
+  push that changes only documentation. Their `push` trigger now carries a `paths` filter that
+  leaves out Markdown and `docs/`, and keeps in `CHANGELOG.md`, `CLAUDE.md` and `AGENTS.md` files,
+  `.claude/` and `.github/`: the release workflow runs after a green push run, and merging a
+  release pull request changes `CHANGELOG.md` alone. A project that copied a template earlier keeps
+  its own trigger until it copies the new one. See [docs/github-actions.md](docs/github-actions.md).
+- The misplaced-`Changelog:` check no longer reports the subject of a commit whose message begins
+  with blank lines as a misplaced trailer (issue #254). Such a message, built by hand
+  (`git commit-tree`, `--cleanup=verbatim`), has its
+  subject on its first line with text, where git reads it; the check took the empty first line for
+  the subject and judged the real subject as a misplaced trailer, so a subject such as
+  `Changelog: file the entry` failed the lane. A `Changelog:` line directly under that subject is
+  still reported. See [docs/tools/changelog.md](docs/tools/changelog.md).
+- The base-gate check now reads a key written with spaces or a tab before its colon (issue #499).
+  `jobs :`, a job id written `qa :`, `on :`, and a job's `needs :` and `uses :` are the same keys
+  as without the space, and valid YAML. `jobs :` and `qa :` were reported as an unreadable `jobs`
+  key and `on :` as an unreadable trigger, which asked for a change the file did not need;
+  `needs :` was read as no needs, so a job could be reported as not depending on the gate. A
+  workflow written that way is now judged by the real rule: one with a gateless job moves from the
+  unreadable finding to the no-gate finding, and a gated one stops being reported. See
+  [docs/tools/versionPins.md](docs/tools/versionPins.md).
+- `bin/changelog-release add-entry` and `add-tool-updates` no longer break a tight list of entries
+  (issue #490). They put a blank line before the entry they added, so a heading whose entries were
+  written without blank lines became a mixed list, which the markdown formatter rewrites and
+  `bin/qa -t markdownFormat` rejects; the dependency update workflow, which has no formatter,
+  never saw it, and the next checkout with the daemon did. An entry now joins a list of two or
+  more tight entries without a blank line, and a loose list or a single entry as before. See
+  [docs/tools/changelog.md](docs/tools/changelog.md).
+- The lint lane now excludes an ignored path spelt with a leading `./` (issue #479). It passed
+  `withIgnoredPaths('./generated')` to parallel-lint as `<root>/./generated`, which matches no path
+  the phar walks, so a syntax error under that directory still failed the lane although every other
+  lane skipped it. The lane now reads the ignored paths as every other lane does, without a leading
+  `./` or a trailing slash. See [docs/tools/phpLint.md](docs/tools/phpLint.md).
+- The `qa-autofix.yml` template now puts the gate's result on the commit its auto-fix job pushes
+  (issue #399). That push uses `GITHUB_TOKEN`, which starts no workflow run, and a check belongs to
+  the commit its run started on, so the pull request head showed no check and a required
+  `QA gate (read-only qa)` never arrived until someone pushed again. The `gate` job now records the
+  commit it checked out, and a new `gate-status` job posts a commit status for it under the gate's
+  name, which GitHub accepts as a required status check. The job holds `statuses: write` and
+  nothing else, runs no action and none of the project's code, posts only for a commit other than
+  the one the run started on, and is skipped for a pull request from a fork. Copy the template
+  again to receive it; a project that already copied it keeps its old workflow. A required check
+  tied to the GitHub Actions app as its source may not accept a status posted with `GITHUB_TOKEN`:
+  choose "any source", or confirm it on a real pull request. See
+  [docs/github-actions.md](docs/github-actions.md#the-auto-fix-commits-check).
+- A full run no longer lets Infection score a branch against coverage left on disk by an earlier
+  `qa -t infection` run (issue #392). The `phpunit` lane now removes `var/qa/phpunit_logs/coverage-xml`
+  first thing on every run, whatever the mode and even if the lane then fails, so the directory Infection reuses is one this run's PHPUnit wrote (when the
+  project's own `phpunit.xml` writes an XML coverage report there) and is otherwise regenerated.
+  Before, newly added tests were invisible to the mutation run, which reported their code as not
+  covered and could return a false MSI of 0%, or a false green from coverage of tests since removed.
+- The package's `.gitignore` now ignores `vendor-phar/turbo-ext` when it is a symlink, not only when it
+  is a directory (issue #402). The entry ended in a slash, which matches directories only, so in a
+  checkout where the installed Turbo binaries are a link (a worktree seeded from another checkout's
+  dependencies) `git status` listed `?? vendor-phar/turbo-ext`, and the shipped vendor pre-commit hook
+  refused every commit there. A test now creates each path an installer writes, as a real entry and as
+  a symlink, and requires git to ignore both. The `php8.4` line, whose `.gitignore` has no such entry
+  at all, is a separate change.
+- The `curl` command printed for fetching the pinned ShellCheck build now carries `--retry 5`
+  (issue #431), so a transient 5xx from GitHub is retried instead of failing the fetch. The
+  `shellCheck` lane prints it when the build for the host is missing or unusable, and
+  `bin/shellcheck-install` prints it when the committed build is broken. The command is otherwise
+  unchanged.
+  The test that requires every download in this repository's scripts and workflows to retry now also
+  reads the CCY container's Dockerfile and judges each `curl` on its own, not a whole line at once.
+- A run interrupted the instant a tool is starting no longer exits with that tool left running
+  (issue #432). A signal (Ctrl-C, `kill`, a TaskStop) handled between the tool being forked and
+  Symfony Process recording it as started found nothing running to stop, so the run printed
+  `stopped 0 running tool process(es)`, released the lock and exited 128 + the signal while the tool
+  carried on as an orphan. A tool is now started with signal handling held, and a signal that arrives
+  meanwhile is handled once the tool is known and can be stopped. The window is a few instructions
+  wide, so it showed only on a loaded host.
+- The header of the shipped `qa-autofix.yml` template now tells a project to require the check its
+  `gate` job reports, `QA gate (read-only qa)`. It said to require the "gate" check, which no job
+  reports, so a project that followed it set branch protection to wait for a check that never
+  arrives. Only the comment changes: the job's name, and so what existing branch protection matches,
+  is unchanged. A test now requires the header to name the gate job's `name:`.
+- The package's `.gitignore` now ignores the ShellCheck update staging directory when it is a
+  symlink, not only when it is a directory (issue #435). The entry
+  `/vendor-bin/.phpqa-shellcheck*/` ended in a slash, which matches directories only, the same
+  defect as `vendor-phar/turbo-ext` (issue #402). Each installer (`TurboInstaller`,
+  `ShellCheckInstaller`, `PhpstanDocsInstaller`) now declares the paths it writes through a small
+  internal interface, and the test of the `.gitignore` takes its paths from those declarations, so an
+  installer that gains an output cannot reach a checkout unchecked. A path an installer commits is
+  held to the opposite: it must not be ignored.
+- The `gate-status` job of the shipped `qa-autofix.yml` template no longer posts a failure status
+  when its run is cancelled (issue #486). It ran under `always()`, which GitHub documents as running
+  "even when canceled", so a run cancelled by a newer one on the auto-fixed commit could post a
+  `failure` status for `QA gate (read-only qa)` beside the newer run's green check of the same name,
+  and the commit would stay blocked. That was reasoned from the documentation and not observed. The
+  job now runs under `!cancelled()` and posts nothing for a cancelled run. A project that copied the
+  template keeps the old condition until it copies the job again. See
+  [docs/github-actions.md](docs/github-actions.md).
+- `versionPins` no longer reports a workflow whose `on` is a flow mapping of bare event names, such
+  as `on: {push, pull_request}` (issue #499). Each name is a key with a null value, which YAML
+  allows; the check took a name with no `key: value` for a shape it could not read and reported a
+  workflow GitHub may accept. It now reads the names, so such a workflow is judged for the
+  up-to-date-with-base gate like any other. See [docs/tools/versionPins.md](docs/tools/versionPins.md).
+- **A host that is down no longer fails the markdown links check.** An external link failed the `markdownLinks` lane on any answer but a 2xx or 3xx, so a 502 from a link target that was briefly unavailable failed the pipeline, and with it the push run that the release workflow waits for. Only a 404 or 410 fails now. A server error (5xx), a refusal to say (401, 403, 429 or another 4xx), no answer at all, and a link that answers only after a redirect are printed as warnings under the file and leave the exit code alone. A project that relied on a 5xx, a 401, a 403 or an unreachable host failing the lane will now see a warning and a pass. See [docs/tools/markdownLinks.md](docs/tools/markdownLinks.md#what-fails-and-what-only-warns).
+
+## 85.18.1 — 2026-11-09
+
+### Fixed
+
+- `shellCheck` runs on an aarch64 Linux host (issue #388). The committed binary is the
+  `linux.x86_64` build, which cannot execute there, so the lane failed with an unreadable version
+  rather than checking anything. On a host reporting `aarch64` or `arm64` it now uses upstream's
+  `linux.aarch64` build of the same pinned release at `vendor-bin/shellcheck.linux.aarch64`, which
+  is not committed or downloaded automatically: the first run crashes with the command that fetches
+  it. Any other host (macOS, Windows, another CPU) crashes with the host named instead of a version
+  error. `ShellCheckBinary` gains `ARCHITECTURE_AARCH64`, `architectureFor()` and `pathFor()`, and
+  `fetchCommand()` takes an optional architecture; the committed path and its default fetch command
+  are unchanged.
+
+## 85.18.0 — 2026-11-09
+
+### Changed
+
+- **Bundled tool versions updated** by the dependency update: infection 0.35.9 → 0.35.10; php-cs-fixer 3.95.28 → 3.95.29.
+- The deployed git pre-commit hook (`.git/hooks/pre-commit`, from
+  `git-hooks/pre-commit-check-vendor-uncommitted`) now checks only first-party vendor packages
+  installed from source; a third-party one never blocks a commit, even when it changes its own
+  files as a Composer plugin writing generated code does. List the vendors you author in
+  `composer.json` under `extra.php-qa-ci.firstPartyVendors` (for example `["acme"]`); without that
+  key the vendor of the project's own `name` is protected, and with no `name` either nothing is
+  checked and the hook prints one `NOTE` line. A malformed value blocks the commit with an `ERROR`
+  line. The hook reads the setting through the new `bin/first-party-vendor-clones`. See
+  [README.md](README.md#the-git-pre-commit-hook).
+
+## 85.17.0 — 2026-11-09
+
+### Changed
+
+- The shipped PHPUnit Rector configuration (`rector-phpunit.php`) now skips
+  `AddDoesNotPerformAssertionToNonAssertingTestRector`. It did not follow `parent::` calls, so a
+  test whose body only delegated to an asserting parent test (typically an override that attaches a
+  `#[DataProvider]`) was given `#[DoesNotPerformAssertions]`, and PHPUnit then reported it risky
+  and failed a run under `failOnRisky`; removing the attribute by hand did not hold, because the
+  next writable run added it back. A writable run no longer adds the attribute. Remove it from any
+  test that asserts, including through its parent, and add it by hand to a test that genuinely
+  asserts nothing. A project `rector-phpunit.php` override should skip the same rule. See
+  [docs/tools/rector.md](docs/tools/rector.md#rector-never-marks-an-asserting-test-as-not-asserting).
+
+## 85.16.0 — 2026-11-09
+
+### Changed
+
+- The shipped PHPUnit Rector configuration (`rector-phpunit.php`) now skips
+  `AllowMockObjectsWhereParentClassRector` and `AllowMockObjectsForDataProviderRector`. With
+  PHPUnit 12.5.2 or newer locked, they added `#[AllowMockObjectsWithoutExpectations]` to a subclass
+  of Symfony's `TypeTestCase` and to a data-provider test whose mock has no `expects()`, and the
+  `phpqaci.forbiddenAttribute` PHPStan rule then failed on it; removing it by hand did not hold,
+  because the next writable run added it back. A writable run no longer adds the attribute. Remove
+  any the earlier runs added, and use `createStub()` for a dependency without expectations. A
+  project `rector-phpunit.php` override should skip the same two rules. See
+  [docs/tools/rector.md](docs/tools/rector.md#rector-never-writes-code-phpstan-rejects).
+
+## 85.15.0 — 2026-11-06
+
+### Changed — breaking
+
+- php-qa-ci now requires `composer/semver` (`^3.4`), which the first-party constraint check reads
+  version constraints with. Composer installs it with php-qa-ci; a project that pins a conflicting
+  `composer/semver` must widen that pin.
+
+### Added
+
+- The `dependencyFreshness` lane now also fails a first-party dependency whose constraint excludes a
+  newer release. With `"acme/widgets": "^0.2"` and a stable 0.3.0 out, `composer update` can never
+  reach 0.3.0, which the lock check cannot see because it judges the lock only within your
+  constraints. First-party vendors are those listed in `extra.php-qa-ci.firstPartyVendors` in
+  `composer.json`, else the vendor of the project's own `name`; a project with neither has none and
+  the lane says so. Every direct `require` and `require-dev` entry of such a vendor is compared
+  with the newest stable release `composer outdated --locked --direct` reports, a new 0.x minor and
+  a new major included. The failure names each package, its constraint and the newest release, and
+  says to widen the constraint (`^0.3`, or `^0.2 || ^0.3`) or to pin exactly. An exact pin
+  (`0.2.3`, `=0.2.3`) is reported and does not fail, and a branch constraint is left to the lock
+  check. When Composer cannot answer, the check is skipped with a named `SKIPPED dependencyFreshness`
+  line saying the constraints were not verified. It is on by default and asks Composer nothing
+  unless a first-party package is required directly. Narrow it by naming the vendors; turn it off
+  with `withFirstPartyConstraintFreshness(false)` in `qaConfig/qa.php` or
+  `useFirstPartyConstraintFreshness=0` for one run. See
+  [docs/tools/dependencyFreshness.md](docs/tools/dependencyFreshness.md#first-party-constraints).
+
+## 85.14.0 — 2026-11-06
+
+### Changed
+
+- The `shellCheck` lane no longer checks files the Claude Code hooks daemon owns: scripts it
+  generates (every one carries a `# DAEMON-OWNED FILE` header line, and they are rewritten on each
+  daemon upgrade, so a finding such as SC2034 in one cannot be fixed by the project) and anything
+  tracked under `.claude/hooks-daemon/`. Hand-written scripts, including those in `.claude/hooks/`,
+  are still checked. The lane prints how many files it skipped and why.
+
+## 85.13.0 — 2026-11-05
+
+### Changed
+
+- The QA run lock is now one per repository, shared by every git worktree of it: it lives in the
+  repository's common git directory (`<git-common-dir>/php-qa-ci-lock/`), so it is never tracked.
+  A project that is not the root of a git work tree keeps `qaConfig/.qa-lock/`. A run that finds
+  the lock held now waits for it, printing that it is waiting and who holds it, instead of exiting
+  75 at once; it gives up with exit 75 after `QA_LOCK_WAIT_SECONDS` (default 900, 60 in agent
+  mode, where one waiting line reaches stdout; `0` restores the immediate refusal; a value that is
+  not a whole number prints a warning on stderr and the default applies). The repository
+  is decided from the project root, whatever `GIT_DIR` or `GIT_WORK_TREE` the caller exports. Release on exit or crash is still the kernel's `flock`.
+- **Bundled tool versions updated** by the dependency update: infection 0.35.8 → 0.35.9; phpstan 2.3.4 → 2.3.5; php-cs-fixer 3.95.27 → 3.95.28; phpstan/phpstan (in rector.phar) 2.3.4 → 2.3.5; rector/rector 2.8.3 → 2.8.4.
+
+### Added
+
+- A `pull_request` run stops at once when the pull request head is behind its base branch, instead
+  of running the pipeline on a tree that will never be merged. The shipped `php-qa-ci.yml`
+  template gets an early step that fails with an "update the branch" message, and `qa-autofix.yml`
+  gets a `base-gate` job that `autofix` and `gate` wait for. The `versionPins` lane now fails a
+  workflow in `.github/workflows/` or `templates/github-actions/` that runs on `pull_request`
+  without that gate, with the gate after PHP setup or `composer install`, or with an installing job
+  that does not depend on it. Consumers copy the updated templates to receive the gate.
+
+## 85.12.0 — 2026-11-02
+
+### Added
+
+- The `composerChecks` lane checks that a project gets the protection of Composer's
+  `config.policy.cooldown`: Composer 2.11 or newer, a non-zero `period`, the cooldown not switched
+  off, and each internal vendor (the root package's own, plus `withComposerCooldownInternalVendors()`)
+  exempted by a `<vendor>/*` entry with a reason. Every other `ignore` entry is a security override
+  that must be one exact package with a reason in the one documented `SECURITY ...` form, and every
+  recognised entry is listed on every run; one that is malformed, a glob, narrowed by a `constraint`
+  or `on-block: false`, or past its date (judged against today's UTC date) is a finding, and so is a
+  `composer.json` that cannot be read. The findings are report-only, so a green build stays green
+  (an unreadable `composer.json` included): `withComposerCooldownEnforced(true)` (or
+  `enforceComposerCooldown=1`) makes them fail the lane after the audit and the later steps have
+  run and reported, and `withoutComposerCooldownCheck('<reason>')` opts out, printing the reason on every
+  run. See [docs/tools/composerChecks.md](docs/tools/composerChecks.md).
+
+## 85.11.0 — 2026-11-02
+
+### Changed
+
+- **Bundled tool versions updated** by the dependency update: phpstan 2.3.2 → 2.3.4; composer-normalize 2.54.0 → 2.56.0; phpstan/phpstan (in rector.phar) 2.3.2 → 2.3.4; rector/rector 2.8.1 → 2.8.3.
+
+### Fixed
+
+- `dependencyFreshness` follows Composer 2.11's `config.policy.cooldown` (issue #382). When the
+  cooldown makes Composer refuse the resolution because it withholds every version of a checked
+  package, the locked one included, the lane reports a `NOTE` that the package is held back
+  instead of a skip, and a package that is behind is still reported beside it. The lane never
+  passes `--no-cooldown`. A project with no policy is unchanged.
+- The shipped composer-normalize PHAR accepts a lock file written by Composer 2.11 when the
+  project's `composer.json` sets `config.policy` (issue #383). Before, the `composerChecks` lane
+  reported such a lock as not up to date although `composer update` had just written it. A test
+  now writes a lock with the installed Composer and runs the shipped PHAR over it, so a PHAR that
+  bundles an older Composer than the one in use fails the build.
+
+## 85.10.3 — 2026-10-30
+
+### Fixed
+
+- `dependencyFreshness` judges a package by what the project's composer configuration makes it
+  follow (issue #345). A package that follows only branches (`dev-php8.5`, `dev-php8.5@dev`, an
+  `as` alias, `1.x-dev`) is judged against that branch's head. A package that follows only
+  release tags (`^85.N`, `~85.N.0`, an exact tag, `>=`) is judged against the newest tag within its
+  constraint and never against a branch head, and is asked with `--prefer-stable`. A constraint
+  that mixes a branch with tags (`dev-php8.5@dev || ^85.N`) is not judged against tags: the locked
+  version decides. A lock on the branch is judged against the branch head, asked under the branch
+  alternatives alone, so a lock at the head passes even when it is ahead of the newest tag; a lock
+  on a tag is judged against the newest tag in range. `*`, `*@dev` and a package the project does
+  not require directly are likewise decided by the locked version. A stale branch lock under a
+  mixed constraint prints `composer require [--dev] '<package>:<branch alternatives>' --with-dependencies` (`composer update` would move that lock back to a tag); no remedy moves a
+  lock backwards. A stale tag lock prints `composer update <package> --with-dependencies --prefer-stable`. A consumer that wants a stable lock requires a tag range instead of the branch.
+- **The `phpunit` lane runs with a current ParaTest.** With ParaTest installed the lane always passed `--phpunit <binary>`, which ParaTest 6 and later do not have, so a project with a current ParaTest could not run the lane at all ("The option --phpunit does not exist", and "Too many arguments" for several paths). The lane now checks every flag it passes against the installed ParaTest's `--help`: ParaTest 7 and later get PHPUnit's flags without `--phpunit`, while ParaTest 6 and earlier (5 still has `--phpunit` but lacks the strictness flags) are refused with a message naming the ParaTest version and the flags it lacks, before anything is run. More than one path with ParaTest fails the same way, naming ParaTest's one-path limit. See [docs/tools/phpunit.md](docs/tools/phpunit.md#paratest).
+- **Installing php-qa-ci no longer rewrites a project's hooks daemon config.** The deploy step that enforces `git_stash` in `deny` mode (and the plan, instruction and markdown handlers) loaded `.claude/hooks-daemon.yaml` and dumped it back, which dropped every comment and reformatted the file on each install. It is now a text edit in PHP (`bin/hooks-daemon-required-handlers`): a config that is already right is not touched, a differing setting changes only its own line, and a layout that cannot be edited in place (quoted keys, lists, tabs, duplicate keys, flow collections, anchors, merge keys, several documents, CRLF) is left as it was with a message naming what to set by hand. The new text is also read back and compared with the original before it is written, and nothing is written if more than the enforced keys' lines would move. It no longer needs the daemon's Python venv. See [docs/hooks-daemon-required-handlers.md](docs/hooks-daemon-required-handlers.md).
+- **The shipped Rector config no longer writes `?->` on the left of `??` on a property chain.** `TernaryToNullsafeCoalesceRector` rewrote `null !== $x->name ? $x->name->name : 'anonymous'` into `$x->name?->name ?? 'anonymous'`, which PHPStan reports as `nullsafe.neverNull`, so the file could not be made green: Rector redid it on every writable run. PHPStan wins: `rector-php85.php` now skips that one rule. A project `rector.php` that includes the `php80` set should skip it too. A new test runs the shipped configs over a corpus of known Rector-versus-PHPStan clashes and then PHPStan, naming each failing fixture.
+
+## 85.10.2 — 2026-10-27
+
 ### Fixed
 
 - **`analysedPaths` no longer fails a gitignored `withIgnoredPaths()` path that is absent.** A path git ignores, such as a framework's generated config file that a fresh checkout lacks until a run writes it, failed with "names a path where nothing exists" and then passed once the file existed. It is now allowed to be missing, so the verdict is the same before and after generation; git decides what is ignored (`git check-ignore`). A missing path git does not ignore still fails as stale.

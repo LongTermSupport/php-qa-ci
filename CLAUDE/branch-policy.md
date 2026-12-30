@@ -54,8 +54,11 @@ Rename the branch to the prefix that describes the change, then publish it under
 ```bash
 git branch -m plan/00077-zoho-desk-stub feature/zoho-desk-stub
 git push -u origin feature/zoho-desk-stub
-git push origin --delete plan/00077-zoho-desk-stub
+.claude/hooks-daemon/bin/hooks-daemon delete-branch --remote-only plan/00077-zoho-desk-stub
 ```
+
+The last line is the hooks daemon's remote delete, which proves the old branch against the live
+remote first. A project without the daemon deletes the old branch with `git push origin --delete`.
 
 A pull request cannot change its head branch, so one already open from the old name is closed
 and opened again from the new one. Pick the prefix from the table above by what the change does

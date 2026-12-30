@@ -69,12 +69,22 @@ being applied, and the run defaults to [aggregate mode](pipeline.md#fail-fast-ag
 (`QA_FAIL_FAST=1` turns that off). `CI=true` alone does not make a run read-only: to reproduce
 a CI failure locally, run `QA_READONLY=1 vendor/bin/qa`.
 
+##### Run lock wait:
+
+`QA_LOCK_WAIT_SECONDS`
+
+How long a run waits for another run's [lock](pipeline.md) before giving up with
+exit 75. Default: `900`, or `60` in `--agent-mode` (whose caller is an edit hook with a timeout).
+`0` gives up at once. A value that is not a whole number (text, or negative) prints a warning on
+stderr and the default applies. A waiting run prints one line saying so and naming the holder, in agent mode
+on stdout too.
+
 ##### Memory limit:
 
 `phpqaMemoryLimit`
 
 Global memory limit for all QA tools. Default: `4G`. It is applied to every PHP process the
-pipeline starts, including the Xdebug-enabled coverage runs.
+pipeline starts, including the coverage runs.
 
 ```bash
 # Override via environment variable
@@ -86,6 +96,24 @@ phpqaMemoryLimit=8G vendor/bin/qa
 // Or in qaConfig/qa.php
 return static fn (QaConfigBuilder $qa): QaConfigBuilder => $qa->withMemoryLimit('8G');
 ```
+
+##### Coverage driver:
+
+PHPUnit coverage, and so Infection, needs a coverage extension in the PHP that runs `bin/qa`
+(`PHP_QA_CI_PHP_EXECUTABLE`). The pipeline probes for one at start-up and prints which it found:
+
+1. **pcov**, when it is loaded and `pcov.enabled=1` (the same test PHPUnit uses to choose it).
+   pcov collects line coverage only and is several times faster than Xdebug. The coverage run
+   points pcov at the whole project root, less its `vendor/`, and runs with `XDEBUG_MODE=off`,
+   so a loaded Xdebug collects nothing alongside it. Under ParaTest the same settings reach the
+   workers through `--passthru-php`.
+2. **Xdebug**, when pcov is not available and Xdebug is loaded; the coverage run uses
+   `XDEBUG_MODE=coverage`.
+3. **None**: coverage and Infection are switched off, and the run says so.
+
+A project whose `phpunit.xml` asks for path or branch coverage (`pathCoverage="true"`) needs
+Xdebug, which pcov cannot provide: on a host with both, set `pcov.enabled=0` in the PHP ini and
+the pipeline uses Xdebug.
 
 ## Configuration Files
 
@@ -160,7 +188,7 @@ Settings that are not a tool's own config file (memory limit, ignored paths, mut
 opt-outs) live in `qaConfig/qa.php`. The file returns a closure that receives the pipeline's
 `QaConfigBuilder`, seeded from the defaults and the environment variables above, and returns the
 adjusted builder, so a setting in `qa.php` wins over the environment. `build()` then derives the
-dependent values (coverage needs Xdebug, Infection needs coverage), so a project cannot switch on
+dependent values (coverage needs a [coverage driver](#coverage-driver), Infection needs coverage), so a project cannot switch on
 what the host cannot run. Every setting is a typed method, so a misspelt one fails at load time:
 
 ```php
@@ -184,14 +212,25 @@ checks, the Twig and YAML lanes, the Markdown lanes, PHPUnit) do not read the se
 
 The settings most projects change:
 
-| To                                     | Call                                                                                                                                                                            |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Skip mutation testing                  | `withInfection(false)`                                                                                                                                                          |
-| Check another directory as well        | `withCheckedPaths('lib')` (appends to `src/` and `tests/`; `-p` on the command line replaces the whole set for one run, so nothing added here is checked beside the named path) |
-| Exclude paths from every scanning lane | `withIgnoredPaths('tests/assets')`                                                                                                                                              |
-| Raise the memory limit                 | `withMemoryLimit('8G')`                                                                                                                                                         |
-| Turn off PHPArkitect                   | `withArkitect(false)`                                                                                                                                                           |
-| Keep your own packages current         | `withDependencyFreshnessPatterns('acme/*')` (adds to `lts/php-qa-ci`; see [dependencyFreshness.md](tools/dependencyFreshness.md))                                               |
+| To                                        | Call                                                                                                                                                                                                                                                    |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Skip mutation testing                     | `withInfection(false)`                                                                                                                                                                                                                                  |
+| Check another directory as well           | `withCheckedPaths('lib')` (appends to `src/` and `tests/`; `-p` on the command line replaces the whole set for one run, so nothing added here is checked beside the named path)                                                                         |
+| Exclude paths from every scanning lane    | `withIgnoredPaths('tests/assets')`                                                                                                                                                                                                                      |
+| Raise the memory limit                    | `withMemoryLimit('8G')`                                                                                                                                                                                                                                 |
+| Turn off PHPArkitect                      | `withArkitect(false)`                                                                                                                                                                                                                                   |
+| Keep your own packages current            | `withDependencyFreshnessPatterns('acme/*')` (adds to `lts/php-qa-ci`; see [dependencyFreshness.md](tools/dependencyFreshness.md))                                                                                                                       |
+| Check links in more markdown              | `withMarkdownLinksPaths('CLAUDE.md')` (see [markdownLinks.md](tools/markdownLinks.md))                                                                                                                                                                  |
+| Turn off the first-party constraint check | `withFirstPartyConstraintFreshness(false)` (`useFirstPartyConstraintFreshness=0` for one run; to narrow it name the vendors in `extra.php-qa-ci.firstPartyVendors`; see [dependencyFreshness.md](tools/dependencyFreshness.md#first-party-constraints)) |
+| Hold dependencies to Composer's cooldown  | `withComposerCooldownEnforced(true)` (the findings are report-only until then; see [composerChecks.md](tools/composerChecks.md#the-cooldown-policy))                                                                                                    |
+
+`withOfflineBuild(true)` declares that the project builds without network access. It is the one
+switch for that, a project fact rather than an environment variable. The actions-qa-ci installer
+and the `actionsQa` lane honour it: nothing is downloaded on `composer install`, the bundle is
+provisioned with `bin/actions-qa-install --from <directory>`, and the lane skips by name while
+the bundle is absent ([actionsQa.md](tools/actionsQa.md#a-host-without-network)). Other steps
+that use the network, such as the Composer audit and the dependency freshness check, do not read
+it yet.
 
 The full method list, and the mapping from the Bash-era variables, is in
 [upgrading-to-8.5.md](upgrading-to-8.5.md). A template ships at

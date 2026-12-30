@@ -22,13 +22,28 @@ Three ShellCheck versions were in play when this lane was written: one pinned in
 from the development host's package manager, one upstream. A check whose version depends on where
 it runs is not the same check — a finding appears or disappears with the host.
 
-So the official static `linux.x86_64` build is committed at `vendor-bin/shellcheck`, with its
-release tag in `vendor-bin/shellcheck.version`. The lane compares the two on every run and
-**crashes** on a mismatch rather than reporting a verdict from an unknown build. It is not a PHAR
-because it is not PHP: ShellCheck is a compiled Haskell executable.
+So upstream's official static builds are committed: `linux.x86_64` at `vendor-bin/shellcheck` and
+`linux.aarch64` at `vendor-bin/shellcheck.linux.aarch64`, both of the release named in
+`vendor-bin/shellcheck.version`, with upstream's GPLv3 text in `vendor-bin/shellcheck.LICENSE.txt`
+(the same file in both release assets). Nothing is fetched when the lane runs. The lane compares
+the build it runs with the pin on every run and **crashes** on a mismatch rather than reporting a
+verdict from an unknown build. It is not a PHAR because it is not PHP: ShellCheck is a compiled
+Haskell executable.
 
-Maintainers refresh it through `bin/shellcheck-install update`, which `scripts/tool-install.bash`
-calls, and which `composer update` and the scheduled `update-deps.yml` workflow already run. An
+### On an aarch64 host
+
+On a Linux host whose CPU reports `aarch64` or `arm64`, the lane runs
+`vendor-bin/shellcheck.linux.aarch64`; on `x86_64` or `amd64`, `vendor-bin/shellcheck`. The
+version check applies to both builds alike, and a checkout missing either is reported by
+`composer install` as broken, with the command that restores it.
+
+Any other host (macOS, Windows, another CPU) crashes with the host named: upstream publishes no
+static Linux build for it.
+
+Maintainers refresh both builds through `bin/shellcheck-install update`, which downloads and
+unpacks every build before it replaces any, so a failed download leaves the committed builds and
+the pin all of one release. `scripts/tool-install.bash` calls it, and `composer update` and the
+scheduled `update-deps.yml` workflow run that. An
 update is the maintainer path, so it does nothing unless `phive` is installed, as the PHAR
 rebuilds need Box. That
 updater is PHP rather than Bash — an HTTP release lookup and a `PharData` extract, with the
@@ -59,6 +74,24 @@ still subtracts from whichever set was produced.
 
 A glob list that matches nothing **fails the lane**. Silence from a hand-written list is a broken
 configuration, not a clean result.
+
+## Files the Claude Code hooks daemon owns are skipped
+
+A project that uses the Claude Code hooks daemon tracks third-party files: the forwarder scripts
+the daemon generates in `.claude/hooks/`, rewritten on every upgrade, and sometimes its install
+folder, `.claude/hooks-daemon/`. A finding in one of them (typically SC2034, a variable assigned
+but never used) is one the project cannot fix, so the lane does not check them.
+
+Two things mark a file as daemon-owned:
+
+- a header comment line beginning `# DAEMON-OWNED FILE` within the first ten lines, which the
+  daemon writes into every file it generates. The marker decides, not the directory, so a
+  hand-written script in `.claude/hooks/` is still checked;
+- a path under `.claude/hooks-daemon/`, whatever the file says.
+
+The lane prints how many files it skipped and why, for example
+`2 file(s) skipped: generated or installed by the Claude Code hooks daemon, which rewrites them on every upgrade`,
+so the skip is never silent. The `withShellCheckGlobs()` set and `-p` are subject to the same skip.
 
 ## PHP output captured by a command substitution
 
@@ -104,7 +137,8 @@ version="$(php -d display_errors=stderr "$phar" --version | awk 'NR==1')"
   [Twig Lint](twigLint.md) follows it).
 - Standalone: `vendor/bin/qa -t shellCheck` (aliases `-t sc`, `-t shellcheck`).
 - `-p <path>` narrows the discovered set to files under that path.
-- One invocation: `vendor-bin/shellcheck --severity=warning -- <files...>` from the project root.
+- One invocation: `vendor-bin/shellcheck --severity=warning -- <files...>` from the project root
+  (`vendor-bin/shellcheck.linux.aarch64` on an aarch64 host).
 - Exit `0` passes, exit `1` is findings and fails, anything else is a **crash** — ShellCheck
   returns `2` when it cannot read a file, and reporting that as a finding would hide a broken
   checkout behind a fixable-looking failure.
@@ -125,5 +159,6 @@ looks unused to ShellCheck; exporting it states the contract instead of hiding t
 
 - Lane: [`ShellCheckTool`](../../src/Pipeline/Lane/ShellCheckTool.php).
 - Discovery: [`ShellFileFinder`](../../src/Pipeline/Lane/ShellCheck/ShellFileFinder.php).
+- Daemon-owned files: [`DaemonOwnedFiles`](../../src/Pipeline/Lane/ShellCheck/DaemonOwnedFiles.php).
 - Captured PHP output: [`CapturedPhpOutputScanner`](../../src/Pipeline/Lane/ShellCheck/CapturedPhpOutputScanner.php).
 - The pin, the path and the fetch command: [`ShellCheckBinary`](../../src/Pipeline/Config/ShellCheckBinary.php).

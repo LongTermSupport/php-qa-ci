@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace LTS\PHPQA\Tests\Small;
 
+use LTS\PHPQA\Tests\Support\WorkflowFiles;
 use LTS\PHPQA\Tests\Support\WorkflowNode;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Small;
@@ -33,18 +34,93 @@ final class OneWorkflowGatesThisRepositoryTest extends TestCase
 
     private const string PULL_REQUEST = 'pull_request';
 
+    private const string PULL_REQUEST_TARGET = 'pull_request_target';
+
+    private const array PULL_REQUEST_EVENTS = [self::PULL_REQUEST, self::PULL_REQUEST_TARGET];
+
+    private const string PUSH = 'push';
+
     #[Test]
     public function noSecondWorkflowRunsThePipelineOnAPullRequest(): void
     {
         $runners = [];
         foreach ($this->workflowFiles() as $file) {
-            if (WorkflowNode::ofFile($file)->child('on')->has(self::PULL_REQUEST)) {
+            if ($this->startsOnPullRequest(WorkflowNode::ofFile($file))) {
                 $runners[] = basename($file);
             }
         }
 
-        self::assertSame(['qa.yml'], $runners, 'Exactly one workflow starts on a pull request; a second one runs the pipeline twice.');
+        self::assertSame(['qa.yml'], $runners, 'Exactly one workflow starts on a pull request, on `pull_request` or on `pull_request_target`; a second one runs the pipeline twice.');
         self::assertFileDoesNotExist(self::WORKFLOWS . '/ci.yml');
+    }
+
+    #[Test]
+    public function noSecondWorkflowRunsOnAPush(): void
+    {
+        $runners = [];
+        foreach ($this->workflowFiles() as $file) {
+            if ($this->startsOn(WorkflowNode::ofFile($file), self::PUSH)) {
+                $runners[] = basename($file);
+            }
+        }
+
+        self::assertSame(['qa.yml'], $runners, 'Exactly one workflow starts on a push; a push to a branch with an open pull request raises both events, so a second one runs twice.');
+    }
+
+    #[Test]
+    public function theGuardSeesAWorkflowThatStartsOnAnEventInEveryShapeTheTriggerTakes(): void
+    {
+        self::assertTrue($this->startsOn(WorkflowNode::ofYaml("on:\n  push:\n    branches: [main]\n"), self::PUSH));
+        self::assertTrue($this->startsOn(WorkflowNode::ofYaml("on:\n  pull_request:\n  push:\n"), self::PUSH));
+        self::assertTrue($this->startsOn(WorkflowNode::ofYaml("on: [push, workflow_dispatch]\n"), self::PUSH));
+        self::assertTrue($this->startsOn(WorkflowNode::ofYaml("on: push\n"), self::PUSH));
+        self::assertFalse($this->startsOn(WorkflowNode::ofYaml("on:\n  pull_request:\n  schedule:\n    - cron: '1 1 * * *'\n"), self::PUSH));
+        self::assertFalse($this->startsOn(WorkflowNode::ofYaml("on: [pull_request]\n"), self::PUSH));
+        self::assertFalse($this->startsOn(WorkflowNode::ofYaml("name: no trigger here\n"), self::PUSH));
+    }
+
+    #[Test]
+    public function theGuardSeesAPullRequestTriggerWrittenAsAMapping(): void
+    {
+        self::assertTrue($this->startsOnPullRequest(WorkflowNode::ofYaml("on:\n  pull_request:\n    branches: [main]\n")));
+        self::assertFalse($this->startsOnPullRequest(WorkflowNode::ofYaml("on:\n  push:\n")));
+        self::assertFalse($this->startsOnPullRequest(WorkflowNode::ofYaml("name: no trigger here\n")));
+    }
+
+    #[Test]
+    public function theGuardSeesAPullRequestTriggerAsMuchWhenItIsAScalarOrAListAsWhenItIsAMapping(): void
+    {
+        self::assertTrue($this->startsOnPullRequest(WorkflowNode::ofYaml("on: pull_request\n")));
+        self::assertTrue($this->startsOnPullRequest(WorkflowNode::ofYaml("on: [pull_request, workflow_dispatch]\n")));
+        self::assertTrue($this->startsOnPullRequest(WorkflowNode::ofYaml("on:\n  - push\n  - pull_request\n")));
+        self::assertFalse($this->startsOnPullRequest(WorkflowNode::ofYaml("on: [push, workflow_dispatch]\n")));
+        self::assertFalse($this->startsOnPullRequest(WorkflowNode::ofYaml("on: push\n")));
+    }
+
+    #[Test]
+    public function theGuardCountsAPullRequestTargetTriggerInEveryShapeTheTriggerTakes(): void
+    {
+        self::assertTrue($this->startsOnPullRequest(WorkflowNode::ofYaml("on:\n  pull_request_target:\n    branches: [main]\n")));
+        self::assertTrue($this->startsOnPullRequest(WorkflowNode::ofYaml("on: pull_request_target\n")));
+        self::assertTrue($this->startsOnPullRequest(WorkflowNode::ofYaml("on: [pull_request_target, workflow_dispatch]\n")));
+        self::assertTrue($this->startsOnPullRequest(WorkflowNode::ofYaml("on:\n  - push\n  - pull_request_target\n")));
+    }
+
+    #[Test]
+    public function theGuardMatchesTheEventNameExactlyAndNotByItsPrefix(): void
+    {
+        self::assertFalse($this->startsOnPullRequest(WorkflowNode::ofYaml("on:\n  pull_request_review:\n")));
+        self::assertFalse($this->startsOnPullRequest(WorkflowNode::ofYaml("on: [pull_request_review_comment, push]\n")));
+        self::assertFalse($this->startsOnPullRequest(WorkflowNode::ofYaml("on: pull_request_targets\n")));
+    }
+
+    #[Test]
+    public function anApprovalNeedsThePullRequestEventItselfAndNotThePullRequestTargetEvent(): void
+    {
+        $targetOnly = WorkflowNode::ofYaml("on:\n  pull_request_target:\n");
+
+        self::assertFalse($this->startsOnPullRequestEvent($targetOnly));
+        self::assertTrue($this->startsOnPullRequestEvent(WorkflowNode::ofYaml("on:\n  pull_request:\n  pull_request_target:\n")));
     }
 
     #[Test]
@@ -63,7 +139,7 @@ final class OneWorkflowGatesThisRepositoryTest extends TestCase
             foreach ($workflows as $workflow) {
                 self::assertFileExists(self::WORKFLOWS . '/' . $workflow, $caller . ' approves a workflow file that does not exist.');
                 self::assertTrue(
-                    WorkflowNode::ofFile(self::WORKFLOWS . '/' . $workflow)->child('on')->has(self::PULL_REQUEST),
+                    $this->startsOnPullRequestEvent(WorkflowNode::ofFile(self::WORKFLOWS . '/' . $workflow)),
                     $caller . ' approves the held pull_request run of ' . $workflow . ', which has none.',
                 );
             }
@@ -89,14 +165,30 @@ final class OneWorkflowGatesThisRepositoryTest extends TestCase
         self::assertContains($pipelineName, $gating);
     }
 
+    /** Whether the workflow starts on a pull request: on the event itself or on its `_target` variant, which fires for the same activity. */
+    private function startsOnPullRequest(WorkflowNode $workflow): bool
+    {
+        return array_any(self::PULL_REQUEST_EVENTS, fn (string $event): bool => $this->startsOn($workflow, $event));
+    }
+
+    /** Whether the workflow starts on the `pull_request` event itself, which is the event a held run is listed by. */
+    private function startsOnPullRequestEvent(WorkflowNode $workflow): bool
+    {
+        return $this->startsOn($workflow, self::PULL_REQUEST);
+    }
+
+    /** Whether `on:` names the event, as a mapping key, as an item of a list or as the one scalar. */
+    private function startsOn(WorkflowNode $workflow, string $event): bool
+    {
+        $on = $workflow->child('on');
+
+        return $on->has($event) || \in_array($event, $on->strings(), true) || $event === $on->string();
+    }
+
     /** @return list<string> */
     private function workflowFiles(): array
     {
-        $files = \Safe\glob(self::WORKFLOWS . '/*.yml');
-        self::assertContainsOnlyString($files);
-        sort($files);
-
-        return $files;
+        return WorkflowFiles::in(self::WORKFLOWS);
     }
 
     /**

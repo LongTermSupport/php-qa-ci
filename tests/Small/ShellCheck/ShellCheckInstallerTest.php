@@ -60,6 +60,12 @@ final class ShellCheckInstallerTest extends TestCase
 
     private const string NEWEST_ASSET = 'https://github.com/koalaman/shellcheck/releases/download/v0.11.0/shellcheck-v0.11.0.linux.x86_64.tar.gz';
 
+    private const string NEWEST_AARCH64_ASSET = 'https://github.com/koalaman/shellcheck/releases/download/v0.11.0/shellcheck-v0.11.0.linux.aarch64.tar.gz';
+
+    private const string NEWEST_AARCH64_BUILD = 'the newest aarch64 build';
+
+    private const string COMMIT_ADVICE = "IMPORTANT: ShellCheck is tracked in git. Commit vendor-bin/shellcheck, vendor-bin/shellcheck.linux.aarch64 and vendor-bin/shellcheck.version.\n";
+
     private TempDir $library;
 
     private BufferedOutput $output;
@@ -95,8 +101,7 @@ final class ShellCheckInstallerTest extends TestCase
     #[Test]
     public function aCommittedBinaryWithItsPinInstallsSilently(): void
     {
-        $this->library->write(ShellCheckBinary::RELATIVE_PATH, self::BINARY_BYTES);
-        $this->library->write(ShellCheckBinary::VERSION_FILE, self::PINNED . "\n");
+        $this->pin();
 
         self::assertSame(0, $this->installer()->run($this->library->path, ShellCheckInstaller::MODE_INSTALL));
         self::assertSame('', $this->output->fetch());
@@ -106,14 +111,32 @@ final class ShellCheckInstallerTest extends TestCase
     #[Test]
     public function aMissingBinaryFailsAndNamesTheCommandThatRestoresThePinnedOne(): void
     {
-        $this->library->write(ShellCheckBinary::VERSION_FILE, self::PINNED . "\n");
+        $this->pin();
+        \Safe\unlink(ShellCheckBinary::path($this->library->path));
 
         self::assertSame(1, $this->installer()->run($this->library->path, ShellCheckInstaller::MODE_INSTALL));
         self::assertSame('', $this->output->fetch());
         self::assertSame(
             "ERROR: the vendored ShellCheck is missing (no binary), but it is committed to the repository.\n"
-            . $this->brokenCheckout()
+            . $this->brokenCheckout(ShellCheckBinary::ARCHITECTURE)
             . '  ' . ShellCheckBinary::fetchCommand($this->library->path, self::PINNED) . "\n",
+            $this->errors->fetch(),
+        );
+    }
+
+    /** The aarch64 build is committed as the x86_64 one is, so its absence is a broken checkout too. */
+    #[Test]
+    public function aMissingAarch64BuildFailsAndNamesTheCommandThatRestoresIt(): void
+    {
+        $this->pin();
+        \Safe\unlink(ShellCheckBinary::pathFor($this->library->path, ShellCheckBinary::ARCHITECTURE_AARCH64));
+
+        self::assertSame(1, $this->installer()->run($this->library->path, ShellCheckInstaller::MODE_INSTALL));
+        self::assertSame('', $this->output->fetch());
+        self::assertSame(
+            "ERROR: the vendored ShellCheck is missing (no binary), but it is committed to the repository.\n"
+            . $this->brokenCheckout(ShellCheckBinary::ARCHITECTURE_AARCH64)
+            . '  ' . ShellCheckBinary::fetchCommand($this->library->path, self::PINNED, ShellCheckBinary::ARCHITECTURE_AARCH64) . "\n",
             $this->errors->fetch(),
         );
     }
@@ -121,13 +144,14 @@ final class ShellCheckInstallerTest extends TestCase
     #[Test]
     public function aMissingPinFailsAndPointsAtTheUpdateThatRePinsIt(): void
     {
-        $this->library->write(ShellCheckBinary::RELATIVE_PATH, self::BINARY_BYTES);
+        $this->pin();
+        \Safe\unlink($this->library->path . '/' . ShellCheckBinary::VERSION_FILE);
 
         self::assertSame(1, $this->installer()->run($this->library->path, ShellCheckInstaller::MODE_INSTALL));
         self::assertSame('', $this->output->fetch());
         self::assertSame(
             "ERROR: the vendored ShellCheck is missing (no version pin recorded), but it is committed to the repository.\n"
-            . $this->brokenCheckout()
+            . $this->brokenCheckout(...ShellCheckBinary::ARCHITECTURES)
             . "  scripts/tool-install.bash update   (re-pins to the newest release)\n",
             $this->errors->fetch(),
         );
@@ -233,23 +257,19 @@ final class ShellCheckInstallerTest extends TestCase
         $this->library->write(ShellCheckBinary::VERSION_FILE, self::PINNED . "\n");
         $stagedBefore = $this->stagingDirectories();
 
-        $installer = $this->installer([
-            self::RELEASE_API   => $this->release(self::NEWEST),
-            self::NEWEST_ASSET  => $this->releaseArchive(self::NEWEST, self::NEWEST_BUILD),
-        ]);
+        $installer = $this->installer($this->newestRelease());
 
         self::assertSame(0, $installer->run($this->library->path, ShellCheckInstaller::MODE_UPDATE));
-        self::assertSame(
-            "Updating ShellCheck v0.10.0 -> v0.11.0...\n"
-            . "IMPORTANT: ShellCheck is tracked in git. Commit vendor-bin/shellcheck and vendor-bin/shellcheck.version.\n",
-            $this->output->fetch(),
-        );
+        self::assertSame("Updating ShellCheck v0.10.0 -> v0.11.0...\n" . self::COMMIT_ADVICE, $this->output->fetch());
         self::assertSame('', $this->errors->fetch());
-        self::assertSame([self::RELEASE_API, self::NEWEST_ASSET], $this->requests);
+        self::assertSame([self::RELEASE_API, self::NEWEST_ASSET, self::NEWEST_AARCH64_ASSET], $this->requests);
 
         $binary = ShellCheckBinary::path($this->library->path);
         self::assertSame(self::NEWEST_BUILD, \Safe\file_get_contents($binary));
         self::assertSame(0o755, \Safe\fileperms($binary) & 0o777);
+        $aarch64 = ShellCheckBinary::pathFor($this->library->path, ShellCheckBinary::ARCHITECTURE_AARCH64);
+        self::assertSame(self::NEWEST_AARCH64_BUILD, \Safe\file_get_contents($aarch64));
+        self::assertSame(0o755, \Safe\fileperms($aarch64) & 0o777);
         self::assertSame(self::NEWEST, ShellCheckBinary::pinnedVersion($this->library->path));
         self::assertSame(self::NEWEST . "\n", $this->library->read(ShellCheckBinary::VERSION_FILE));
         self::assertSame($stagedBefore, $this->stagingDirectories(), 'the staging directory is removed');
@@ -278,6 +298,28 @@ final class ShellCheckInstallerTest extends TestCase
         self::assertSame($stagedBefore, $this->stagingDirectories(), 'the staging directory is removed');
     }
 
+    /** One build's download failing replaces no build, so the committed builds stay of one release. */
+    #[Test]
+    public function aSecondBuildThatFailsToDownloadLeavesTheFirstAsCommitted(): void
+    {
+        $this->pin();
+
+        $installer = $this->installer([
+            ...$this->newestRelease(),
+            self::NEWEST_AARCH64_ASSET => new RuntimeException('HTTP 404'),
+        ]);
+
+        self::assertSame(1, $installer->run($this->library->path, ShellCheckInstaller::MODE_UPDATE));
+        self::assertSame(
+            self::NOTE . self::NEWEST_AARCH64_ASSET . ": HTTP 404\n"
+            . 'ERROR: could not install ShellCheck v0.11.0: download failed: ' . self::NEWEST_AARCH64_ASSET . "\n",
+            $this->errors->fetch(),
+        );
+        self::assertSame(self::PINNED, ShellCheckBinary::pinnedVersion($this->library->path));
+        self::assertSame(self::BINARY_BYTES, \Safe\file_get_contents(ShellCheckBinary::path($this->library->path)));
+        self::assertSame(self::BINARY_BYTES, \Safe\file_get_contents(ShellCheckBinary::pathFor($this->library->path, ShellCheckBinary::ARCHITECTURE_AARCH64)));
+    }
+
     /** A staging directory that cannot be made beside the binary fails the update as any other step does. */
     #[Test]
     public function aStagingDirectoryThatCannotBeMadeFailsTheUpdateSayingWhy(): void
@@ -302,10 +344,7 @@ final class ShellCheckInstallerTest extends TestCase
         UnremovableTree::plant($leftover);
         \Safe\touch($leftover, time() - 2 * 3600);
 
-        $installer = $this->installer([
-            self::RELEASE_API  => $this->release(self::NEWEST),
-            self::NEWEST_ASSET => $this->releaseArchive(self::NEWEST, self::NEWEST_BUILD),
-        ]);
+        $installer = $this->installer($this->newestRelease());
 
         try {
             self::assertSame(0, $installer->run($this->library->path, ShellCheckInstaller::MODE_UPDATE));
@@ -331,7 +370,7 @@ final class ShellCheckInstallerTest extends TestCase
         self::assertSame(
             self::NOTE . self::RELEASE_API . ": offline\n"
             . "ERROR: there is no version pin and the GitHub release API could not be reached, so there is no version to fetch.\n"
-            . $this->brokenCheckout()
+            . $this->brokenCheckout(...ShellCheckBinary::ARCHITECTURES)
             . "  scripts/tool-install.bash update   (re-pins to the newest release)\n",
             $this->errors->fetch(),
         );
@@ -366,11 +405,25 @@ final class ShellCheckInstallerTest extends TestCase
         );
     }
 
-    /** The lines that follow a broken checkout's error: where the binary belongs, and the advice. */
-    private function brokenCheckout(): string
+    /** The lines that follow a broken checkout's error: where each named build belongs, and the advice. */
+    private function brokenCheckout(string ...$architectures): string
     {
-        return \sprintf("Expected: %s (linux.x86_64)\n", ShellCheckBinary::path($this->library->path))
-            . "This indicates a corrupted or incomplete checkout. Re-clone, or restore it with:\n";
+        $expected = '';
+        foreach ($architectures as $architecture) {
+            $expected .= \sprintf("Expected: %s (%s)\n", ShellCheckBinary::pathFor($this->library->path, $architecture), $architecture);
+        }
+
+        return $expected . "This indicates a corrupted or incomplete checkout. Re-clone, or restore it with:\n";
+    }
+
+    /** @return array<string, string> the release lookup and both assets of the newest release */
+    private function newestRelease(): array
+    {
+        return [
+            self::RELEASE_API          => $this->release(self::NEWEST),
+            self::NEWEST_ASSET         => $this->releaseArchive(self::NEWEST, self::NEWEST_BUILD),
+            self::NEWEST_AARCH64_ASSET => $this->releaseArchive(self::NEWEST, self::NEWEST_AARCH64_BUILD),
+        ];
     }
 
     /** A release lookup's response naming $tag. */
@@ -381,7 +434,10 @@ final class ShellCheckInstallerTest extends TestCase
 
     private function pin(): void
     {
-        $this->library->write(ShellCheckBinary::RELATIVE_PATH, self::BINARY_BYTES);
+        foreach (ShellCheckBinary::ARCHITECTURES as $architecture) {
+            $this->library->write(ltrim(ShellCheckBinary::pathFor('', $architecture), '/'), self::BINARY_BYTES);
+        }
+
         $this->library->write(ShellCheckBinary::VERSION_FILE, self::PINNED . "\n");
     }
 

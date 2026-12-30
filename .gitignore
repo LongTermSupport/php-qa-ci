@@ -4,12 +4,15 @@
 /vendor/
 /bin/*
 !/bin/arkitect-rule
+!/bin/arkitect-rules-dump
 !/bin/autoload-included-files
 !/bin/bootstrap.php
 !/bin/changelog-release
 !/bin/composer-require-checker
 !/bin/describe-exit
+!/bin/first-party-vendor-clones
 !/bin/hooks-daemon-full-qa-blocker
+!/bin/hooks-daemon-required-handlers
 !/bin/infection
 !/bin/infection-config-source-dirs-check
 !/bin/lib-redirect-stub.inc.bash
@@ -30,13 +33,17 @@
 !/bin/rules
 !/bin/sensitive-parameter-usage
 !/bin/shellcheck-install
+!/bin/actions-qa-install
 !/bin/single-rule-report
 !/bin/turbo-install
 !/bin/version-pins-check
 # PHPStan Turbo binaries: one per host, fetched by bin/turbo-install against vendor-phar/turbo-ext.json
-/vendor-phar/turbo-ext/
+/vendor-phar/turbo-ext
 # ShellCheck update staging (TemporaryDirectory::besides); a killed update's is removed by the next
-/vendor-bin/.phpqa-shellcheck*/
+/vendor-bin/.phpqa-shellcheck*
+# The actions-qa-ci bundle and its install staging (ActionsQaInstaller): fetched by bin/actions-qa-install, never committed
+/vendor-bin/actions-qa-ci
+/vendor-bin/.phpqa-actions-qa-ci*
 /cache/
 /.phive-home/
 /build/*/vendor/

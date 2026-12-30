@@ -16,6 +16,7 @@ rules:
     # docs/phpstan-rules/forbid-bin-dir-tool.md
     - LTS\PHPQA\PHPStan\Rules\ForbidBinDirToolRule
     - LTS\PHPQA\PHPStan\Rules\ForbidNewDateTimeRule
+    - LTS\PHPQA\PHPStan\Rules\ForbidPlainPrettyPrinterRule
     - LTS\PHPQA\PHPStan\Rules\ForbidEmptyLanguageConstructRule
     - LTS\PHPQA\PHPStan\Rules\ForbidLooseComparisonRule
     - LTS\PHPQA\PHPStan\Rules\ForbidDeprecatedSerializableRule
@@ -65,6 +66,10 @@ rules:
     # throws on the case it was written for. Rector's Safe set makes the rewrite.
     # docs/phpstan-rules/forbid-safe-call-compared-to-false.md
     - LTS\PHPQA\PHPStan\Rules\ForbidSafeCallComparedToFalseRule
+    # ForbidRawSqlRule — no concatenation into the SQL argument of a PDO, mysqli
+    # or DBAL connection; the receiver's type decides.
+    # docs/phpstan-rules/forbid-raw-sql.md
+    - LTS\PHPQA\PHPStan\Rules\ForbidRawSqlRule
 
 # ─────────────────────────────────────────────────────────────────────────────
 # RequireSensitiveParameterAttributeRule — keep passwords/secrets out of traces.
@@ -140,6 +145,8 @@ parametersSchema:
     ])
 
 services:
+    # Prints receivers with PHPStan's own printer, autowired from its container (see docs/phpstan-rules/forbid-plain-pretty-printer.md).
+    - LTS\PHPQA\PHPStan\Rules\ProcessStopCallFinder
     # The collectors RequireProcessStopOnThrowRule (under rules: above) matches.
     -
         class: LTS\PHPQA\PHPStan\Rules\ProcessLiveCodeCallCollector

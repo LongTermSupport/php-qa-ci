@@ -23,7 +23,7 @@ final readonly class DiagnoseTurboProbe implements TurboProbeInterface
 {
     private const string PHAR = '/phpstan.phar';
 
-    /** null asks the running PHP, which is the one composer install fetched the binary for. */
+    /** null asks the PHP that runs PHPStan. */
     public function __construct(private ?TurboPlatform $platform = null)
     {
     }
@@ -32,7 +32,9 @@ final readonly class DiagnoseTurboProbe implements TurboProbeInterface
     {
         $output = new PhpstanSetupCache()->diagnose($context, $wrapperNeon, fn (): ?string => $this->diagnose($context, $wrapperNeon));
 
-        return TurboStatus::fromDiagnose(null === $output ? '' : $output, $this->shippedForHost($context->config->paths->pharDir));
+        $shipped = $this->shippedForHost($context->config->paths->pharDir, $context->config->phpBinPath);
+
+        return TurboStatus::fromDiagnose(null === $output ? '' : $output, $shipped);
     }
 
     /** What diagnose printed, or null when it failed: a failed run's lines are not its report. */
@@ -49,10 +51,10 @@ final readonly class DiagnoseTurboProbe implements TurboProbeInterface
         return $result->succeeded() ? $result->output : null;
     }
 
-    private function shippedForHost(string $pharDir): bool
+    private function shippedForHost(string $pharDir, string $phpBinPath): bool
     {
         $manifest = TurboManifest::fromJson(\Safe\file_get_contents($pharDir . '/' . basename(TurboManifest::PATH)));
 
-        return $manifest->pinsBuildFor($this->platform ?? TurboPlatform::fromRuntime());
+        return $manifest->pinsBuildFor($this->platform ?? TurboPlatform::ofPhp($phpBinPath));
     }
 }
