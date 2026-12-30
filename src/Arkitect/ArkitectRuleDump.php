@@ -25,6 +25,9 @@ final readonly class ArkitectRuleDump
     /** Precedes the JSON on stdout, so what an entry config prints is not read as the answer. */
     public const string MARKER = "\n===PHPQACI-ARKITECT-RULES===\n";
 
+    /** Named as text: the class exists only once the phar is loaded. */
+    private const string CONFIG_CLASS = 'Arkitect\CLI\Config';
+
     public static function main(string $phar, string $entryConfig, string $autoload): void
     {
         require_once 'phar://' . $phar . '/vendor/autoload.php';
@@ -32,10 +35,13 @@ final readonly class ArkitectRuleDump
             require_once $autoload;
         }
 
-        // A name, not an import: the class exists only once the phar is loaded.
-        $configClass = implode('\\', ['Arkitect', 'CLI', 'Config']);
-        $config      = new $configClass();
-        $entry       = require $entryConfig;
+        echo self::answer(self::instance(self::CONFIG_CLASS), $entryConfig);
+    }
+
+    /** The marker and the JSON of every rule the entry config adds to $config. */
+    public static function answer(object $config, string $entryConfig): string
+    {
+        $entry = require $entryConfig;
         if (!\is_callable($entry)) {
             throw new RuntimeException($entryConfig . ' does not return a closure taking the arkitect Config.');
         }
@@ -47,7 +53,7 @@ final readonly class ArkitectRuleDump
             $rules = [...$rules, ...self::objectsFrom($classSetRules, 'getRules')];
         }
 
-        echo self::MARKER . \Safe\json_encode(self::describe(...$rules), \JSON_THROW_ON_ERROR);
+        return self::MARKER . \Safe\json_encode(self::describe(...$rules), \JSON_THROW_ON_ERROR);
     }
 
     /**
@@ -72,6 +78,11 @@ final readonly class ArkitectRuleDump
         }
 
         return array_values($described);
+    }
+
+    private static function instance(string $class): object
+    {
+        return new $class();
     }
 
     /**
@@ -118,7 +129,7 @@ final readonly class ArkitectRuleDump
                 continue;
             }
 
-            $arguments   = array_map(self::value(...), array_values(self::properties($expression)));
+            $arguments   = array_map(self::value(...), self::properties($expression));
             $described[] = self::shortName($expression) . ([] === $arguments ? '' : '(' . implode(', ', $arguments) . ')');
         }
 

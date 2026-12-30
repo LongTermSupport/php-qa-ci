@@ -53,8 +53,8 @@ final readonly class ActiveDefencesSummary
 
         foreach ($listing->arkitect->rules as $rule) {
             // A clause is free text; a line of the summary is one line.
-            $summary = \Safe\preg_replace('/\s+/', ' ', $rule->summary);
-            \assert(\is_string($summary));
+            $words   = explode(' ', strtr($rule->summary, "\r\n\t", '   '));
+            $summary = implode(' ', array_filter($words, static fn (string $word): bool => '' !== $word));
             $lines[] = null === $rule->identifier
                 ? \sprintf('- PHPArkitect rule with no identifier: %s', $this->escapeText($summary))
                 : $this->line($rule->identifier, $summary, $this->page($rule->docPath, $projectRoot));

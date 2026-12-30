@@ -27,6 +27,7 @@ use PHPUnit\Framework\TestCase;
 #[UsesClass(ActiveRuleEntryDto::class)]
 #[UsesClass(PipelineLaneDto::class)]
 #[UsesClass(\LTS\PHPQA\Arkitect\Dto\ActiveArkitectRulesDto::class)]
+#[UsesClass(\LTS\PHPQA\Arkitect\Dto\ActiveArkitectRuleDto::class)]
 #[Small]
 final class ActiveDefencesSummaryTest extends TestCase
 {
@@ -98,6 +99,27 @@ final class ActiveDefencesSummaryTest extends TestCase
         self::assertStringStartsWith(AgentContextRegion::START . "\n\n## ", $region);
         self::assertStringEndsWith("\n\n" . AgentContextRegion::END, $region);
         self::assertStringContainsString('- `phpqaci.spu` — assert #[\\\SensitiveParameter] is used, as `#[\SensitiveParameter]` in code', $region);
+    }
+
+    #[Test]
+    public function eachArkitectRuleIsOneLineWithOrWithoutAnIdentifier(): void
+    {
+        $listing = new ActiveDefencesListingDto(
+            self::PHPSTAN_NEON,
+            [],
+            [],
+            [],
+            new \LTS\PHPQA\Arkitect\Dto\ActiveArkitectRulesDto(rules: [
+                new \LTS\PHPQA\Arkitect\Dto\ActiveArkitectRuleDto('phpqaci.enumSuffix', 'an Enum suffix', 'an Enum suffix', self::ROOT . '/docs/enum.md', [], []),
+                new \LTS\PHPQA\Arkitect\Dto\ActiveArkitectRuleDto(null, "no `A\\B` in\n  C\\D", null, null, [], []),
+            ]),
+        );
+
+        self::assertStringContainsString(
+            "\n\n- `phpqaci.enumSuffix` — an Enum suffix (`docs/enum.md`)\n"
+            . "- PHPArkitect rule with no identifier: no `A\\B` in C\\\\D\n\n",
+            new ActiveDefencesSummary()->render($listing, self::ROOT),
+        );
     }
 
     #[Test]

@@ -119,6 +119,15 @@ dir) prints its page offline.
 - `phpstan/phpstan-phpunit` — 16 rules from this PHPStan extension; their findings carry PHPStan identifiers, which `rule-doc` routes
 - `phpstan/phpstan-strict-rules` — 45 rules from this PHPStan extension; their findings carry PHPStan identifiers, which `rule-doc` routes
 - `tomasvotruba/type-coverage` — 7 rules from this PHPStan extension; their findings carry PHPStan identifiers, which `rule-doc` routes
+- `phpqaci.interfaceSuffix` — An interface's name ends in `Interface` (`docs/arkitect-rules/default.md`)
+- `phpqaci.enumSuffix` — An enum's name ends in `Enum` (`docs/arkitect-rules/default.md`)
+- `phpqaci.traitSuffix` — A trait's name ends in `Trait` (`docs/arkitect-rules/default.md`)
+- `phpqaci.dtoNamespaceHoldsDtos` — A class in a `Dto` namespace has a name ending in `Dto` (`docs/arkitect-rules/default.md`)
+- `phpqaci.dtoInDtoNamespace` — A class whose name ends in `Dto` lives in a `Dto` namespace (`docs/arkitect-rules/default.md`)
+- `phpqaci.dtoFinal` — A `*Dto` class is `final` (`docs/arkitect-rules/default.md`)
+- `phpqaci.dtoReadonly` — A `*Dto` class is `readonly` (`docs/arkitect-rules/default.md`)
+- `phpqaci.exceptionSuffix` — Every `\Throwable` class has a name ending in `Exception` (`docs/arkitect-rules/optional.md`)
+- `phpqaci.abstractPrefix` — An abstract class's name starts with `Abstract` (`docs/arkitect-rules/optional.md`)
 - `phpqaci.dependencyFreshness` — locked packages (lts/php-qa-ci, plus withDependencyFreshnessPatterns()) are what composer update would install, and first-party constraints exclude no newer release; first in a full run (`docs/tools/dependencyFreshness.md`)
 - `phpqaci.rector` — Rector (`docs/tools/rector.md`)
 - `phpqaci.phpCsFixer` — PHP-CS-Fixer (`docs/tools/phpCsFixer.md`)
