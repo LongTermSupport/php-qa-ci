@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace LTS\PHPQA\Pipeline\Lane;
 
+use FilesystemIterator;
 use LTS\PHPQA\PHPStan\Rules\RuleIdentifierInterface;
 use LTS\PHPQA\Pipeline\Config\Dto\QaConfigDto;
 use LTS\PHPQA\Pipeline\Lane\AnalysedPaths\AnalysedPathsAudit;
@@ -12,6 +13,10 @@ use LTS\PHPQA\Pipeline\Process\Dto\ProcessSpecDto;
 use LTS\PHPQA\Pipeline\Tool\Dto\ToolResultDto;
 use LTS\PHPQA\Pipeline\Tool\ToolContext;
 use LTS\PHPQA\Pipeline\Tool\ToolInterface;
+use RecursiveCallbackFilterIterator;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
+use SplFileInfo;
 
 /**
  * Every PHP file in the project is analysed, or declared unanalysed with a
@@ -61,7 +66,7 @@ final readonly class AnalysedPathsTool implements ToolInterface
 
         $phpFiles = $this->phpFiles($context);
         if (null === $phpFiles) {
-            return ToolResultDto::skipped('the project is not a git work tree, so there is no file list to account for');
+            return $this->unlisted($context);
         }
 
         $analysed      = $this->analysedPaths($config);
@@ -141,9 +146,82 @@ final readonly class AnalysedPathsTool implements ToolInterface
         }
 
         return array_values(array_filter(
-            $files,
+            [...$files, ...$this->submoduleFiles($context->config->paths->projectRoot)],
             static fn (string $file): bool => str_ends_with($file, self::PHP_EXTENSION),
         ));
+    }
+
+    /**
+     * What to say when git lists nothing. With no repository there is nothing to account for;
+     * a repository git will not read (another user's checkout, say) leaves the question open.
+     */
+    private function unlisted(ToolContext $context): ToolResultDto
+    {
+        if (!$this->inRepository($context->config->paths->projectRoot)) {
+            return ToolResultDto::skipped('the project is not a git work tree, so there is no file list to account for');
+        }
+
+        $answer = $context->processes->run(new ProcessSpecDto(
+            ['git', 'rev-parse', '--is-inside-work-tree'],
+            $context->config->paths->projectRoot,
+            streamOutput: false,
+        ))->output;
+
+        $context->writeln('git cannot list the files of this repository, so no PHP in it is accounted for:');
+        $context->writeln(trim($answer));
+        $context->writeIdentifier(self::IDENTIFIER);
+
+        return ToolResultDto::failed('git could not list the project files');
+    }
+
+    private function inRepository(string $directory): bool
+    {
+        do {
+            if (file_exists($directory . self::SEPARATOR . '.git')) {
+                return true;
+            }
+
+            $child     = $directory;
+            $directory = \dirname($directory);
+        } while ($child !== $directory);
+
+        return false;
+    }
+
+    /**
+     * The files of each submodule .gitmodules names, which git lists as one entry. A
+     * submodule's own `vendor/` is third-party code, as the project's is.
+     *
+     * @return list<string> project-relative
+     */
+    private function submoduleFiles(string $projectRoot): array
+    {
+        $manifest = $projectRoot . self::SEPARATOR . '.gitmodules';
+        if (!is_file($manifest)) {
+            return [];
+        }
+
+        \Safe\preg_match_all('~^[ \t]*path[ \t]*=[ \t]*(.+?)[ \t]*$~m', \Safe\file_get_contents($manifest), $matches);
+
+        $files = [];
+        foreach ($matches[1] ?? [] as $submodule) {
+            $directory = $projectRoot . self::SEPARATOR . $submodule;
+            if (!is_dir($directory)) {
+                continue;
+            }
+
+            $entries = new RecursiveIteratorIterator(new RecursiveCallbackFilterIterator(
+                new RecursiveDirectoryIterator($directory, FilesystemIterator::SKIP_DOTS),
+                static fn (SplFileInfo $entry): bool => !\in_array($entry->getFilename(), ['.git', 'vendor'], true),
+            ));
+            foreach ($entries as $entry) {
+                if ($entry instanceof SplFileInfo && $entry->isFile()) {
+                    $files[] = substr($entry->getPathname(), \strlen($projectRoot) + 1);
+                }
+            }
+        }
+
+        return $files;
     }
 
     /**

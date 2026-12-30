@@ -52,7 +52,7 @@ final readonly class IgnoreErrorsJustificationDetector
     private function entries(string ...$lines): array
     {
         for ($i = 0, $n = \count($lines); $i < $n; ++$i) {
-            if (1 === \Safe\preg_match('/^(\s*)ignoreErrors:\s*$/', $lines[$i], $m)) {
+            if (1 === \Safe\preg_match('/^(\s*)ignoreErrors!?:\s*$/', $lines[$i], $m)) {
                 /** @var array{string, string} $m the one group always participates in a match */
                 return $this->itemsUnder($i, \strlen($m[1]), ...$lines);
             }

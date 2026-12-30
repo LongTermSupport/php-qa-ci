@@ -37,6 +37,10 @@ the release and its tag. The full rules are in
 
 - **A pull request is judged against the default branch's release range too.** The changelog lane now also checks everything since the newest release tag, so a watched change nobody recorded fails on the pull request that follows it, not only on the default branch. Add the missing entry, or the `Changelog: none` trailer. A clone with no release tag reports that range as not judged.
 
+- **The `analysedPaths` lane fails where it passed or skipped unread.** A repository git will not read (a checkout owned by another user, say) now fails instead of skipping: fix the ownership, or name the directory in git's `safe.directory`. PHP inside a submodule named in `.gitmodules` is now counted: analyse it, declare it or ignore it.
+
+- **The justification check reads `ignoreErrors!:` and `parameters!:`.** Entries under a key with NEON's `!` suffix were not checked: justify each one.
+
 ### Added
 
 - **`withMarkdownLinksPaths()` has the markdown links lane check more than `README.md` and `docs/`.** Nothing changes for a project that does not call it.
