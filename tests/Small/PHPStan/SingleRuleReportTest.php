@@ -149,7 +149,7 @@ final class SingleRuleReportTest extends TestCase
             SingleRuleReport::fromJson('not json');
             self::fail('output that is not JSON was read as an answer');
         } catch (InvalidArgumentException $invalidArgumentException) {
-            self::assertSame('Expected PHPStan --error-format=json output: Syntax error near location 1:1',$invalidArgumentException->getMessage());
+            self::assertSame('Expected PHPStan --error-format=json output: Syntax error near location 1:1', $invalidArgumentException->getMessage());
             self::assertSame(0, $invalidArgumentException->getCode());
             self::assertInstanceOf(JsonException::class, $invalidArgumentException->getPrevious());
         }
