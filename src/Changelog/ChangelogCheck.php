@@ -28,8 +28,8 @@ use LTS\PHPQA\Pipeline\Lane\BranchNamePolicy\GitBranches;
  *  4. No commit in the range carries a `Changelog:` line git does not read
  *     as a trailer; on the default branch this is reported, not failed.
  *
- * The record is `## Unreleased` plus any version section the range base does
- * not have (ReleasedSections::since()), so the merged release pull request
+ * The record is `## Unreleased` plus any version section newer than all of the
+ * range base's (ReleasedSections::since()), so the merged release pull request
  * passes before its tag exists.
  *
  * History it cannot read fails the check with the fetch that would supply it;
@@ -109,15 +109,9 @@ final readonly class ChangelogCheck
                 $report[] = $coverage;
             }
 
-            $requirementChanges = $this->requirements->between($git->fileAt($range->base, self::COMPOSER_JSON), $composer);
-            if ([] !== $requirementChanges && !$this->recordsBreaking($head, $changelog, $base)) {
-                $problems[] = \sprintf(
-                    'composer.json "require" changed %s (%s), and "%s" has no "### %s" entry: a new or tightened requirement breaks every consumer that cannot meet it, so record it there.',
-                    $range->description,
-                    implode('; ', $requirementChanges),
-                    ChangelogParser::UNRELEASED_HEADING,
-                    ChangelogHeadingEnum::ChangedBreaking->value,
-                );
+            $unrecorded = $this->unrecordedRequirement($head, $changelog, $base, $git, $range, $composer);
+            if (null !== $unrecorded) {
+                $problems[] = $unrecorded;
             }
 
             $misplaced = $this->misplacedTrailers($git, $range);
@@ -130,7 +124,7 @@ final readonly class ChangelogCheck
             }
 
             if ([] === $problems && !$range->sinceRelease) {
-                $this->judgeReleaseRange($head, $changelog, $git, $watched, $this->ranges, $policy, $composer ?? '{}', $report, $problems);
+                $this->judgeReleaseRange($projectRoot, $head, $changelog, $git, $watched, $this->ranges, $policy, $composer ?? '{}', $report, $problems);
             }
 
             return new ChangelogCheckResultDto($report, $problems);
@@ -150,6 +144,7 @@ final readonly class ChangelogCheck
      * @param list<string> $problems
      */
     private function judgeReleaseRange(
+        string $projectRoot,
         ChangelogDocumentDto $head,
         string $changelog,
         ChangelogGit $git,
@@ -177,7 +172,33 @@ final readonly class ChangelogCheck
             return;
         }
 
-        $report[] = 'Release range: ' . $coverage;
+        $report[]   = 'Release range: ' . $coverage;
+        $unrecorded = $this->unrecordedRequirement($head, $changelog, static fn (): ?string => $baseChangelog, $git, $release, $this->read($projectRoot . '/' . self::COMPOSER_JSON));
+        if (null !== $unrecorded) {
+            $problems[] = $unrecorded;
+        }
+    }
+
+    /**
+     * The problem with a runtime requirement that changed in the range and has
+     * no breaking entry, or null when there is none.
+     *
+     * @param Closure(): ?string $base the base's CHANGELOG.md, read once and only when needed
+     */
+    private function unrecordedRequirement(ChangelogDocumentDto $head, string $changelog, Closure $base, ChangelogGit $git, ChangelogRangeDto $range, ?string $composer): ?string
+    {
+        $changes = $this->requirements->between($git->fileAt($range->base, self::COMPOSER_JSON), $composer);
+        if ([] === $changes || $this->recordsBreaking($head, $changelog, $base)) {
+            return null;
+        }
+
+        return \sprintf(
+            'composer.json "require" changed %s (%s), and "%s" has no "### %s" entry: a new or tightened requirement breaks every consumer that cannot meet it, so record it there.',
+            $range->description,
+            implode('; ', $changes),
+            ChangelogParser::UNRELEASED_HEADING,
+            ChangelogHeadingEnum::ChangedBreaking->value,
+        );
     }
 
     private function validity(ChangelogDocumentDto $head): string
@@ -201,7 +222,7 @@ final readonly class ChangelogCheck
 
     /**
      * The blocks that record the range's changes: `## Unreleased`, plus every
-     * version section the base does not have (released, not yet tagged).
+     * version section newer than all of the base's (released, not yet tagged).
      *
      * @return list<ChangelogHeadingBlockDto>
      */

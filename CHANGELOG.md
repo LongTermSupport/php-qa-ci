@@ -25,6 +25,10 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+### Changed — breaking
+
+- **The changelog lane no longer passes a change nobody recorded** in these cases, so a green branch can now fail until the change is recorded: a project below its repository's root; a newer release tag on another line; an entry added under an older version; a new requirement merged without a breaking entry, seen from a pull request; a submodule at a watched directory. An empty `- ` entry under `## Unreleased` is now invalid.
+
 ## 85.21.0 — 2026-12-30
 
 ### Changed — breaking

@@ -32,6 +32,13 @@ final class WatchedPathsTest extends TestCase
         );
     }
 
+    /** git names a submodule by its own path, with no slash after it. */
+    #[Test]
+    public function aWatchedDirectoryThatIsASubmoduleIsMatchedByItsOwnName(): void
+    {
+        self::assertSame(['lib'], new WatchedPaths('lib/')->matching('lib', 'library'));
+    }
+
     #[Test]
     public function aGlobStarCrossesDirectories(): void
     {

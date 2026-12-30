@@ -25,6 +25,9 @@ final readonly class ChangelogGit
     /** The git subcommand that reads commits and their messages. */
     private const string LOG = 'log';
 
+    /** The commit the checkout is on. */
+    private const string HEAD = 'HEAD';
+
     /** The characters a line may hold and still be blank to git when it looks for a message's subject. */
     private const string BLANK = " \t\r";
 
@@ -36,6 +39,17 @@ final readonly class ChangelogGit
     public function tags(): array
     {
         return $this->lines($this->required('tag', '--list')->stdout, "\n");
+    }
+
+    /**
+     * The tags on HEAD's own history: a release made on another line is not one
+     * this history has shipped.
+     *
+     * @return list<string>
+     */
+    public function mergedTags(): array
+    {
+        return $this->lines($this->required('tag', '--list', '--merged', self::HEAD)->stdout, "\n");
     }
 
     public function isShallow(): bool
@@ -52,7 +66,7 @@ final readonly class ChangelogGit
 
     public function mergeBase(string $ref): ?string
     {
-        $result = $this->git('merge-base', 'HEAD', $ref);
+        $result = $this->git('merge-base', self::HEAD, $ref);
         $sha    = trim($result->stdout);
 
         return $result->succeeded() && '' !== $sha ? $sha : null;
@@ -61,21 +75,22 @@ final readonly class ChangelogGit
     /**
      * Every path that differs between $base and the working tree, committed or
      * not, plus untracked files: what a run here would ship if it were committed.
+     * Both are named from the project root, which may be below the repository's.
      *
      * @return list<string>
      */
     public function changedFiles(string $base): array
     {
-        $changed   = $this->lines($this->required('diff', '--name-only', '-z', '--no-renames', $base, '--')->stdout, "\0");
+        $changed   = $this->lines($this->required('diff', '--relative', '--name-only', '-z', '--no-renames', $base, '--')->stdout, "\0");
         $untracked = $this->lines($this->required('ls-files', '-z', '--others', '--exclude-standard')->stdout, "\0");
 
         return array_values(array_unique([...$changed, ...$untracked]));
     }
 
-    /** A file's contents at a revision, or null when the file does not exist there. */
+    /** A project file's contents at a revision, or null when the file does not exist there. */
     public function fileAt(string $revision, string $path): ?string
     {
-        $object = $revision . ':' . $path;
+        $object = $revision . ':./' . $path;
         if (!$this->git('cat-file', '-e', $object)->succeeded()) {
             return null;
         }
@@ -90,7 +105,7 @@ final readonly class ChangelogGit
      */
     public function commitChanging(string $text, string $path): ?string
     {
-        $sha = trim($this->required(self::LOG, '-n1', '--format=%H', '-S' . $text, 'HEAD', '--', $path)->stdout);
+        $sha = trim($this->required(self::LOG, '-n1', '--format=%H', '-S' . $text, self::HEAD, '--', $path)->stdout);
 
         return '' === $sha ? null : $sha;
     }
