@@ -7,7 +7,7 @@ body:
     attributes:
       label: Release line
       description: "The branch your project installs php-qa-ci from. php8.4 takes a fix when a project running php8.4 reports the bug; php8.3 is unmaintained."
-      options: [php8.5, php8.4]
+      options: [php8.6, php8.5, php8.4]
     validations:
       required: true
   - type: input

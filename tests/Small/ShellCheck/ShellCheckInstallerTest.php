@@ -228,7 +228,7 @@ final class ShellCheckInstallerTest extends TestCase
 
         self::assertSame(0, $this->installer([self::RELEASE_API => 'not json'])->run($this->library->path, ShellCheckInstaller::MODE_UPDATE));
         self::assertSame(self::PIN_KEPT, $this->output->fetch());
-        self::assertSame("Note: the GitHub release API returned something unreadable: Syntax error\n", $this->errors->fetch());
+        self::assertSame("Note: the GitHub release API returned something unreadable: Syntax error near location 1:1\n", $this->errors->fetch());
     }
 
     #[Test]

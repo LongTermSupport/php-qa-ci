@@ -78,7 +78,7 @@ final class InfectionConfigSourceDirectoriesCheckTest extends TestCase
         $configPath = $this->fixtureDir . '/Invalid/infection.json';
 
         $expected = 'ERROR — infection.json could not be parsed as valid JSON: ' . $configPath
-            . ' (Syntax error)' . \PHP_EOL;
+            . ' (Syntax error near location 1:3)' . \PHP_EOL;
 
         self::expectOutputString($expected);
         self::assertSame(1, $check->run($configPath));

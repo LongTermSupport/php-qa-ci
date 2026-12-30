@@ -5,9 +5,8 @@ declare(strict_types=1);
 namespace LTS\PHPQA\Filesystem;
 
 use FilesystemIterator;
-use RecursiveDirectoryIterator;
-use RecursiveIteratorIterator;
 use SplFileInfo;
+use UnexpectedValueException;
 
 /**
  * Removes a directory tree, or what is in one. A link found inside the tree
@@ -49,20 +48,34 @@ final readonly class DirectoryTree
             return;
         }
 
-        $entries = new RecursiveIteratorIterator(
-            new RecursiveDirectoryIterator($path, FilesystemIterator::SKIP_DOTS),
-            RecursiveIteratorIterator::CHILD_FIRST,
-        );
-        foreach ($entries as $entry) {
+        foreach (self::entries($path) as $entry) {
             if (!$entry instanceof SplFileInfo) {
                 continue;
             }
 
             if ($entry->isDir() && !$entry->isLink()) {
+                self::empty($entry->getPathname());
                 \Safe\rmdir($entry->getPathname());
             } else {
                 \Safe\unlink($entry->getPathname());
             }
+        }
+    }
+
+    /**
+     * PHP leaves a function's arguments out of its error messages unless error_include_args
+     * is on, so the directory that cannot be opened is named here.
+     */
+    private static function entries(string $path): FilesystemIterator
+    {
+        try {
+            return new FilesystemIterator($path, FilesystemIterator::SKIP_DOTS);
+        } catch (UnexpectedValueException $unexpectedValueException) {
+            throw new UnexpectedValueException(
+                $path . ': ' . $unexpectedValueException->getMessage(),
+                0,
+                $unexpectedValueException,
+            );
         }
     }
 }

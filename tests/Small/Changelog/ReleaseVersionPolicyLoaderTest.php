@@ -166,7 +166,7 @@ return static fn (\LTS\PHPQA\Pipeline\Config\QaConfigBuilder $qa) => $qa->withRe
         $policy = new ReleaseVersionPolicyLoader()->load($root);
 
         self::assertEquals(ReleaseVersionPolicy::lockedMajorFromPhpRequirement(), $policy);
-        self::assertSame('85.3.0', $policy->line(\Safe\file_get_contents($root . '/composer.json'))->next(ReleaseBumpEnum::Major, '85.0.0', '85.2.0', '85.1.0'));
+        self::assertSame('86.0.0', $policy->line(\Safe\file_get_contents($root . '/composer.json'))->next(ReleaseBumpEnum::Major, '85.0.0', '85.2.0', '85.1.0'));
     }
 
     #[Test]

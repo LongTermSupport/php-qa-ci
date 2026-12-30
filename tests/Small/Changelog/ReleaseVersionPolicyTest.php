@@ -271,7 +271,7 @@ final class ReleaseVersionPolicyTest extends TestCase
         try {
             ReleaseVersionPolicy::lockedMajorFromPhpRequirement()->line('{"require": ');
         } catch (ChangelogReleaseException $changelogReleaseException) {
-            self::assertSame('composer.json is not valid JSON: Syntax error', $changelogReleaseException->getMessage());
+            self::assertSame('composer.json is not valid JSON: Syntax error near location 1:13', $changelogReleaseException->getMessage());
             self::assertSame(0, $changelogReleaseException->getCode());
             self::assertInstanceOf(JsonException::class, $changelogReleaseException->getPrevious());
 

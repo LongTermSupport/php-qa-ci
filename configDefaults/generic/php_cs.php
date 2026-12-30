@@ -146,4 +146,6 @@ return (new PhpCsFixer\Config())
     ->setRules($rules)
     ->setFinder($finder)
     ->setParallelConfig(ParallelConfigFactory::detect())
+    // PHP CS Fixer declares syntax support up to PHP 8.5 and refuses to start on 8.6 without this.
+    ->setUnsupportedPhpVersionAllowed(true)
 ;

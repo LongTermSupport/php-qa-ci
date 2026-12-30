@@ -28,6 +28,9 @@ the release and its tag. The full rules are in
 ### Changed — breaking
 
 - **This line requires PHP 8.6** (`"php": "^8.6"`). The shipped workflow templates select 8.6 and fall back to it. A project on PHP 8.5 stays on the `php8.5` branch.
+- **The shipped PHP CS Fixer config runs on PHP 8.6**, which PHP CS Fixer does not yet declare support for (`setUnsupportedPhpVersionAllowed(true)`). A project with its own `qaConfig/php_cs.php` needs the same call.
+- **The bundled Rector is 2.9.8.** 2.8.5 failed on PHP 8.6 with `Value of type int is not callable`.
+- **A cache directory that cannot be opened is still named** in the warning on PHP 8.6, which leaves function arguments out of its error messages.
 
 ### Added
 

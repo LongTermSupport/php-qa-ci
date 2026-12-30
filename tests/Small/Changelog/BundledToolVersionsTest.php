@@ -112,7 +112,7 @@ final class BundledToolVersionsTest extends TestCase
             new BundledToolVersions()->read(static fn (string $path): ?string => $files[$path] ?? null, 'broken');
             self::fail('expected the lock to be refused');
         } catch (ChangelogReleaseException $changelogReleaseException) {
-            self::assertSame('build/broken/composer.lock is not valid JSON: Syntax error', $changelogReleaseException->getMessage());
+            self::assertSame('build/broken/composer.lock is not valid JSON: Syntax error near location 1:1', $changelogReleaseException->getMessage());
             self::assertSame(0, $changelogReleaseException->getCode());
             self::assertInstanceOf(\Safe\Exceptions\JsonException::class, $changelogReleaseException->getPrevious());
         }
