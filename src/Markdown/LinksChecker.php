@@ -165,9 +165,7 @@ final readonly class LinksChecker
                 '',
                 \dirname($file)
             );
-            if (\is_string($relativeSubdirs)) {
-                $start .= '/' . rtrim($relativeSubdirs, '/');
-            }
+            $start .= '/' . rtrim($relativeSubdirs, '/');
         }
 
         if (!file_exists($start . '/' . $path)) {

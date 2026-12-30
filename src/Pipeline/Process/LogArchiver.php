@@ -96,7 +96,7 @@ final readonly class LogArchiver
     private function suffixFor(string ...$pathsChecked): string
     {
         $replaced = \Safe\preg_replace('/[^[:alnum:]]+/', '_', implode(' ', $pathsChecked));
-        $suffix   = trim(\is_string($replaced) ? $replaced : implode('_', $replaced), '_');
+        $suffix   = trim($replaced, '_');
 
         if (\strlen($suffix) <= self::MAX_SUFFIX_BYTES) {
             return $suffix;

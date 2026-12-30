@@ -167,11 +167,7 @@ final readonly class DocumentSelfReferenceScanner
     private function scanParagraph(int $startsAt, string $file, string ...$paragraphLines): array
     {
         $collapsed = \Safe\preg_replace('/\s+/', ' ', implode(' ', $paragraphLines));
-        if (!\is_string($collapsed)) {
-            return [];
-        }
-
-        $flat = trim($collapsed);
+        $flat      = trim($collapsed);
         if ('' === $flat) {
             return [];
         }
@@ -181,12 +177,8 @@ final readonly class DocumentSelfReferenceScanner
         // Inline code spans go the same way as fenced blocks: a phrase in backticks is
         // being quoted, not asserted, which is how a page names the construction it forbids.
         $withoutInlineCode = \Safe\preg_replace('/`[^`]*`/', ' ', $flat);
-        if (!\is_string($withoutInlineCode)) {
-            return [];
-        }
-
-        $haystack = strtolower($withoutInlineCode);
-        $findings = [];
+        $haystack          = strtolower($withoutInlineCode);
+        $findings          = [];
         foreach (self::PATTERNS as $pattern) {
             $matches = [];
             if (1 === \Safe\preg_match($pattern, $haystack, $matches) && isset($matches[0])) {
