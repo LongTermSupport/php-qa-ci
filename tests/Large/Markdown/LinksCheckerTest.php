@@ -386,7 +386,7 @@ Bad link for "gone" to "nothere.md"
 
         \Safe\ob_start();
         $exitCode = LinksChecker::main($dir->path, 'notes');
-        $output   = (string)\Safe\ob_get_clean();
+        $output   = \Safe\ob_get_clean();
 
         self::assertSame(1, $exitCode);
         self::assertStringContainsString('Bad link for "gone" to "nothere.md"', $output);

@@ -75,8 +75,8 @@ final readonly class LinksChecker
             }
 
             // A plan journal is an append-only record, so a link in one cannot be repaired.
-            $seen = [];
-            foreach (self::getFilesFollowingLinks($path, $seen) as $file) {
+            $read = [];
+            foreach (self::getFilesFollowingLinks($path, $read) as $file) {
                 if (!str_contains(substr($file, \strlen($path)), '/JOURNAL/')) {
                     $files[] = $file;
                 }
@@ -90,20 +90,21 @@ final readonly class LinksChecker
      * The markdown under a directory, entering linked directories too; each real directory is
      * read once, so a link back to one already read ends there.
      *
-     * @param array<string, true> $seen real paths already read, by reference
+     * @param list<string> $read real paths already read, by reference
      *
      * @return list<string>
      */
-    private static function getFilesFollowingLinks(string $dir, array &$seen): array
+    private static function getFilesFollowingLinks(string $dir, array &$read): array
     {
         $real = \Safe\realpath($dir);
-        if (isset($seen[$real])) {
+        if (\in_array($real, $read, true)) {
             return [];
         }
 
-        $seen[$real] = true;
-        $files       = [];
+        $read[] = $real;
+        $files  = [];
         foreach (\Safe\scandir($dir) as $entry) {
+            \assert(\is_string($entry));
             if ('.' === $entry) {
                 continue;
             }
