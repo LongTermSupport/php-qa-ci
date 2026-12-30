@@ -85,6 +85,22 @@ final readonly class QaApplication
 
     public function run(): int
     {
+        try {
+            return $this->runWithSettings();
+        } catch (UsageException $usageException) {
+            // A malformed setting, which is read wherever it is first needed.
+            // Not read through EnvironmentReader, which may be what is refusing it.
+            $agentMode = \in_array(ArgumentsParser::AGENT_MODE_OPTION, $this->argv, true)
+                || \in_array($this->env[ArgumentsParser::AGENT_MODE_ENV] ?? null, ['1', 'true'], true);
+            $channel = $agentMode ? $this->stdoutStream : $this->stderrStream;
+            new StreamOutput($channel)->writeln($usageException->getMessage());
+
+            return 1;
+        }
+    }
+
+    private function runWithSettings(): int
+    {
         $env    = new EnvironmentReader($this->env);
         $json   = \in_array('--json', $this->argv, true);
         $stdout = new StreamOutput($this->stdoutStream);
@@ -114,7 +130,7 @@ final readonly class QaApplication
         $lock       = new RunLock(
             $lockDir,
             $decoration,
-            maxWaitSeconds: $env->int(self::LOCK_WAIT_ENV, $agentMode ? self::LOCK_WAIT_AGENT_SECONDS : self::LOCK_WAIT_DEFAULT_SECONDS),
+            maxWaitSeconds: $env->intOrNull(self::LOCK_WAIT_ENV) ?? ($agentMode ? self::LOCK_WAIT_AGENT_SECONDS : self::LOCK_WAIT_DEFAULT_SECONDS),
             waitNotice: $agentMode ? $stdout : null,
         );
         $interrupts = new RunInterruptHandler($lock, $children, $decoration);

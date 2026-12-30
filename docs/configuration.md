@@ -36,6 +36,9 @@ export CI=true
 vendor/bin/qa
 ```
 
+A switch takes `1`, `true`, `0` or `false`, and a number takes digits only. Anything else refuses
+the run by name (`CI` and `GITHUB_ACTIONS`, which other systems set, are excepted).
+
 Here are some general PHPQA environment variables you might want to set:
 
 ##### Quick tests only:

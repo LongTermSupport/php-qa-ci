@@ -305,6 +305,8 @@ final readonly class Pipeline
         ));
         if ($execution->childCrashed) {
             new TerseReporter($context->stdout)->childCrashed($tool, $execution->result->summary);
+        } elseif (ToolOutcomeEnum::Skipped === $execution->result->outcome) {
+            new TerseReporter($context->stdout)->skipped($tool, $execution->result->summary);
         } else {
             $context->stdout->write($terse->fetch(), false, OutputInterface::OUTPUT_RAW);
         }
