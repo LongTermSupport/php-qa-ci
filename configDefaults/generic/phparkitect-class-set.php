@@ -13,8 +13,8 @@ declare(strict_types=1);
  *
  * The set leaves out three things:
  *
- * - `Generated`, the built-in convention for generated code, which cannot be
- *   renamed;
+ * - each directory named exactly `Generated`, the built-in convention for
+ *   generated code, which cannot be renamed;
  * - each glob a project declares with ->withArkitectExcludedPaths(...) in
  *   qaConfig/qa.php (PHPQACI_ARKITECT_EXCLUDE_PATHS, newline-delimited), matched
  *   by arkitect's Glob::toRegex against the path relative to the source dir,
@@ -76,7 +76,8 @@ return static function (string $srcDir): ClassSet {
         return ($absolute ? '/' : '') . implode('/', $segments);
     };
 
-    $classSet = ClassSet::fromDir($canonical($srcDir))->excludePath('Generated');
+    $root     = $canonical($srcDir);
+    $classSet = ClassSet::fromDir($root);
     foreach ($lines('PHPQACI_ARKITECT_EXCLUDE_PATHS') as $glob) {
         $classSet = $classSet->excludePath($glob);
     }
@@ -84,12 +85,12 @@ return static function (string $srcDir): ClassSet {
     $ignored    = array_map($canonical, $lines('PHPQACI_ARKITECT_IGNORED_PATHS'));
     $unresolved = (string)getenv('PHPQACI_ARKITECT_UNRESOLVED_LIST');
 
-    return new class($classSet, $ignored, $unresolved) extends ClassSet {
+    return new class($classSet, $root, $ignored, $unresolved) extends ClassSet {
         /**
          * @param list<string> $ignored    lexically folded, without a trailing slash
          * @param string       $unresolved the list each dropped unresolvable file is appended to, or '' for none
          */
-        public function __construct(private readonly ClassSet $inner, private readonly array $ignored, private readonly string $unresolved)
+        public function __construct(private readonly ClassSet $inner, private readonly string $root, private readonly array $ignored, private readonly string $unresolved)
         {
         }
 
@@ -109,6 +110,13 @@ return static function (string $srcDir): ClassSet {
         {
             foreach ($this->inner as $key => $file) {
                 $path = $file->getPathname();
+
+                // A directory below the source dir named exactly Generated. Arkitect's
+                // excludePath() would also drop InvoiceGeneratedEvent.php.
+                if (\in_array('Generated', \array_slice(explode('/', substr($path, \strlen($this->root) + 1)), 0, -1), true)) {
+                    continue;
+                }
+
                 foreach ($this->ignored as $ignored) {
                     if ($path === $ignored || str_starts_with($path, $ignored . '/')) {
                         continue 2;
