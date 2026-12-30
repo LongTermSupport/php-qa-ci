@@ -601,6 +601,16 @@ final class QaApplicationTest extends TestCase
         self::assertStringContainsString('qa: ignoring QA_LOCK_WAIT_SECONDS="-5": not a whole number of seconds; using the default wait.', $this->stderr);
     }
 
+    /** A setting read as its default enforces a value nobody chose, so the run is refused. */
+    #[Test]
+    public function aMalformedSettingRefusesTheRunByName(): void
+    {
+        self::assertSame(1, $this->qa(['mutationScoreIndicator' => '85%'], self::DASH_T, self::PROBE));
+
+        self::assertStringContainsString('mutationScoreIndicator="85%" is not a whole number', $this->stderr);
+        self::assertStringNotContainsString('[probe', $this->stdout);
+    }
+
     /** --json keeps stdout for the structured output, so every line of decoration goes to stderr. */
     #[Test]
     public function jsonModeSendsTheDecorationToStderr(): void
