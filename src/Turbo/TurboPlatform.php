@@ -95,8 +95,8 @@ final readonly class TurboPlatform
 
     /**
      * The platform of the PHP at $phpBinary, asked of that PHP: it is the one that loads the
-     * extension when it runs PHPStan, and it need not be this one. Where it does not answer,
-     * PHPStan does not run under it either, and the running PHP's platform stands.
+     * extension when it runs PHPStan, and it need not be this one. Where it fails or says
+     * something else, PHPStan does not run under it either, and the running PHP's platform stands.
      *
      * @throws RuntimeException when a signal kills it or it hangs, which is not an answer to pass over
      */
