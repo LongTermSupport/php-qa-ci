@@ -20,8 +20,8 @@ try {
 }
 ```
 
-**Both of these fire.** A comment is not an AST statement, so the second block is empty in exactly
-the sense this rule means. That is deliberate: a comment records what somebody believed at the time,
+**Both of these fire.** A comment does nothing when the code runs, so the second block is empty in
+exactly the sense this rule means. That is deliberate: a comment records what somebody believed at the time,
 and it does nothing at three in the morning when the exception is actually thrown.
 
 ## Why this is a hazard
