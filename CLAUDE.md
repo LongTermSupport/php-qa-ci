@@ -110,6 +110,9 @@ dir) prints its page offline.
 - `phpqaci.factorySealed` — A factory-sealed class is constructed only by its factory (`docs/phpstan-rules/factory-sealed.md`)
 - `phpqaci.deprecatedPhpunitMethod` — No PHPUnit method deprecated by the installed version (`docs/phpstan-rules/forbid-deprecated-phpunit-method.md`)
 - `phpqaci.unautoloadableClassReference` — A class another file uses is declared where its autoloader looks for it (`docs/phpstan-rules/forbid-unautoloadable-class-reference.md`)
+- `phpqaci.headerInjection` — No raw `header()` / `setcookie()` (`docs/phpstan-rules/forbid-header-injection.md`)
+- `phpqaci.rawSql` — No concatenation in a DBAL SQL argument (`docs/phpstan-rules/forbid-raw-sql.md`)
+- `phpqaci.cronMissingInterval` — A cron command must state its interval in its description (`docs/phpstan-rules/require-cron-interval-in-description.md`)
 - `typeCoverage.paramTypeCoverage` — a rule from `tomasvotruba/type-coverage`
 - `typeCoverage.returnTypeCoverage` — a rule from `tomasvotruba/type-coverage`
 - `typeCoverage.propertyTypeCoverage` — a rule from `tomasvotruba/type-coverage`

@@ -171,7 +171,9 @@
       "LTS\\PHPQA\\ComposerPlugin\\ActionsQaInstallPlugin"
     ],
     "defence-before-fix": {
-      "known-gaps": [],
+      "known-gaps": [
+        "toolchain 8.2: open — requireExplicitDIAttribute does not run on this package's own source: it asks every class for a Symfony DI attribute, and this package is not a Symfony application (Plan 00028)"
+      ],
       "method": "1.1.0",
       "project": {
         "known-gaps": [],

@@ -6,6 +6,7 @@ namespace LTS\PHPQA\Tests\Small;
 
 use LTS\PHPQA\PHPStan\ProjectRecord\Dto\NeonRecordFileDto;
 use LTS\PHPQA\PHPStan\ProjectRecord\NeonIncludeChain;
+use LTS\PHPQA\PHPStan\Rules\RequireExplicitDIAttributeRule;
 use Nette\Neon\Neon;
 use PHPUnit\Framework\TestCase;
 
@@ -34,23 +35,49 @@ final class SelfCheckRunsBundledRulesTest extends TestCase
 {
     private const string SELF_CHECK_CONFIG = __DIR__ . '/../../qaConfig/phpstan.neon';
 
-    public function testTheSelfCheckIncludesEveryBundledRuleSet(): void
-    {
-        $root     = \Safe\realpath(__DIR__ . '/../..');
-        $chain    = new NeonIncludeChain()->resolve(self::SELF_CHECK_CONFIG, $root);
-        $included = array_map(static fn (NeonRecordFileDto $file): string => $file->path, $chain->files);
+    /** @var array<class-string, string> each rule the self-check leaves out, by the name its gap gives it */
+    private const array DECLARED_GAPS = [
+        RequireExplicitDIAttributeRule::class => 'requireExplicitDIAttribute',
+    ];
 
-        // Every rule set a consumer can receive, taken from the files shipped, so
+    public function testTheSelfCheckRegistersEveryBundledRule(): void
+    {
+        $root  = \Safe\realpath(__DIR__ . '/../..');
+        $chain = new NeonIncludeChain()->resolve(self::SELF_CHECK_CONFIG, $root);
+        self::assertSame([], $chain->problems);
+
+        // Every rule a consumer can receive, taken from the files shipped, so
         // that a new one cannot be left out of the self-check unnoticed.
         $ruleSets = \Safe\glob($root . '/rules-*.neon');
         self::assertNotSame([], $ruleSets);
 
+        $shipped = [];
+        foreach ($ruleSets as $ruleSet) {
+            self::assertIsString($ruleSet);
+            $shipped = [...$shipped, ...$this->registeredRules(\Safe\file_get_contents($ruleSet))];
+        }
+
+        $active = array_merge(...array_map(
+            fn (NeonRecordFileDto $file): array => $this->registeredRules($file->neon),
+            $chain->files,
+        ));
+
         self::assertSame(
-            [],
-            array_values(array_diff($ruleSets, $included)),
-            'qaConfig/phpstan.neon must include every bundled rule set, directly or through another, otherwise '
-            . 'php-qa-ci is the one project in which its own rules never run.',
+            array_keys(self::DECLARED_GAPS),
+            array_values(array_unique(array_diff($shipped, $active))),
+            'qaConfig/phpstan.neon must register every bundled rule, otherwise php-qa-ci is the one project in '
+            . 'which that rule never runs. Only a gap declared in composer.json may be missing.',
         );
+    }
+
+    /** A rule left out is a claim the package makes about itself, so it is in the declaration. */
+    public function testEveryRuleLeftOutIsADeclaredGap(): void
+    {
+        $manifest = \Safe\file_get_contents(__DIR__ . '/../../composer.json');
+
+        foreach (self::DECLARED_GAPS as $name) {
+            self::assertStringContainsString('"toolchain 8.2: open — ' . $name . ' ', $manifest);
+        }
     }
 
     public function testTheSelfCheckAppliesEveryBundledArchitectureTier(): void
@@ -90,5 +117,36 @@ final class SelfCheckRunsBundledRulesTest extends TestCase
             $parameters,
             'qaConfig/phpstan.neon must not ignore any PHPStan error: fix the finding instead.',
         );
+    }
+
+    /**
+     * The rules a NEON file registers itself, by `rules:` or as a tagged service.
+     *
+     * @return list<string>
+     */
+    private function registeredRules(string $neon): array
+    {
+        $config = Neon::decode($neon);
+        self::assertIsArray($config);
+
+        $listed = $config['rules'] ?? [];
+        self::assertIsArray($listed);
+        $rules = array_values(array_filter($listed, is_string(...)));
+
+        $services = $config['services'] ?? [];
+        self::assertIsArray($services);
+        foreach ($services as $service) {
+            if (!\is_array($service)) {
+                continue;
+            }
+
+            $tags  = $service['tags']  ?? [];
+            $class = $service['class'] ?? null;
+            if (\is_array($tags) && \in_array('phpstan.rules.rule', $tags, true) && \is_string($class)) {
+                $rules[] = $class;
+            }
+        }
+
+        return $rules;
     }
 }
