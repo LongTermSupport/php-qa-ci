@@ -25,6 +25,8 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+## 85.24.0 — 2026-12-30
+
 ### Changed — breaking
 
 - **The `shellCheck`, `actionsQa` and `branchNamePolicy` lanes fail, rather than skip, when git will not read the repository, and can newly fail a run that passed.** A checkout owned by another user was reported as "not a git work tree" and nothing was checked. The lane now prints git's answer. The same applies where git is not installed or the `.git` is broken; a project in no repository still skips.
