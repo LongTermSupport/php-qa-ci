@@ -32,18 +32,17 @@ final class SelfCheckRunsBundledRulesTest extends TestCase
 {
     private const string SELF_CHECK_CONFIG = __DIR__ . '/../../qaConfig/phpstan.neon';
 
-    /** @var list<string> every rule set a consumer can receive from this package */
-    private const array BUNDLED_RULE_SETS = [
-        'rules-default.neon',
-        'rules-optional.neon',
-    ];
-
     public function testTheSelfCheckIncludesEveryBundledRuleSet(): void
     {
         $config = \Safe\file_get_contents(self::SELF_CHECK_CONFIG);
 
+        // Every rule set a consumer can receive, taken from the files shipped, so
+        // that a new one cannot be left out of the self-check unnoticed.
+        $ruleSets = array_map(basename(...), \Safe\glob(__DIR__ . '/../../rules-*.neon'));
+        self::assertNotSame([], $ruleSets);
+
         $missing = [];
-        foreach (self::BUNDLED_RULE_SETS as $ruleSet) {
+        foreach ($ruleSets as $ruleSet) {
             if (!str_contains($config, '../' . $ruleSet)) {
                 $missing[] = $ruleSet;
             }
