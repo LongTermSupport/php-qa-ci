@@ -1,5 +1,7 @@
 # PHP-QA-CI
 
+<img src="assets/favicon/qa-favicon.png" alt="" width="96">
+
 A comprehensive quality assurance and continuous integration pipeline for PHP 8.5+ projects (this is the `php8.5` branch; see [Branches and versions](#branches-and-versions) for the `php8.4` and `php8.3` lines). Runs tools in a logical order designed to fail as quickly as possible, suitable for both local development and CI.
 
 This package is written for and tested on Linux.

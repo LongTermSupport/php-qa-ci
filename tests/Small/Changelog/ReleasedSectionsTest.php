@@ -67,12 +67,12 @@ final class ReleasedSectionsTest extends TestCase
     #[Test]
     public function sinceIsAListWhereverTheNewSectionsSit(): void
     {
-        $markdown = self::RELEASED . "\n## 84.9.0 — 2026-09-30\n\n### Fixed\n\n- A backported fix.\n";
+        $markdown = self::RELEASED . "\n## 85.2.0 — 2026-10-16\n\n### Fixed\n\n- A later fix, written last.\n";
 
         $since = new ReleasedSections()->since($markdown, self::RELEASED);
 
         self::assertSame([0], array_keys($since));
-        self::assertSame('84.9.0 — 2026-09-30', $since[0]->title);
+        self::assertSame('85.2.0 — 2026-10-16', $since[0]->title);
     }
 
     #[Test]

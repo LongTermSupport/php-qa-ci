@@ -56,17 +56,18 @@ The section ends at the next `##` heading. Released sections below it are not ch
    - on a branch, or in a pull request build (`GITHUB_BASE_REF`), everything since the merge base
      of `HEAD` with the target branch (`origin/<branch>` when the clone has it);
    - on the default branch, including GitHub's checkout of a push to it, everything since the
-     newest release tag under the project's [versioning policy](#versioning-policies).
+     newest release tag under the project's [versioning policy](#versioning-policies) that is on
+     the history of `HEAD`; a tag on another line does not move it.
 
    The changed files are those that differ between that base and the working tree, plus untracked
    files, so a local run judges what a commit would ship. When any of them falls under a watched
    path, the record must have gained an entry since the base, or a commit in the range must carry
    the trailer `Changelog: none — <reason>`. The record is `## Unreleased` plus any version
-   section the base does not have: between a release being written and being tagged, its entries
+   section newer than all of the base's: between a release being written and being tagged, its entries
    are no longer under `## Unreleased`, but they still record the changes.
 
    On a branch or in a pull request build whose own range passes, the lane then judges the default
-   branch's range too: everything since the newest release tag, with the same coverage rule. A pull
+   branch's range too: everything since the newest release tag, with the same coverage and requirement rules. A pull
    request that touches nothing watched therefore fails when that range holds a watched change
    nobody recorded, so the failure shows where it can be fixed, not on the default branch after the
    merge. When the clone has no release tag, that range is reported as not judged, not failed.
