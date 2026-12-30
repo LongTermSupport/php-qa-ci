@@ -4,7 +4,8 @@
 # ships. tests/Small/SelfCheckRunsBundledRulesTest.php guards this list.
 includes:
     - ../rules-default.neon
-    - ../rules-optional.neon
+    # Includes rules-optional.neon, so every shipped set is on.
+    - ../rules-optional-symfony.neon
 
 parameters:
     # tests/assets is not listed: it is in qa.php's withIgnoredPaths(), which the

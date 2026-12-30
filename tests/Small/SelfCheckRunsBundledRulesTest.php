@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace LTS\PHPQA\Tests\Small;
 
+use LTS\PHPQA\PHPStan\ProjectRecord\Dto\NeonRecordFileDto;
+use LTS\PHPQA\PHPStan\ProjectRecord\NeonIncludeChain;
 use Nette\Neon\Neon;
 use PHPUnit\Framework\TestCase;
 
@@ -34,26 +36,41 @@ final class SelfCheckRunsBundledRulesTest extends TestCase
 
     public function testTheSelfCheckIncludesEveryBundledRuleSet(): void
     {
-        $config = \Safe\file_get_contents(self::SELF_CHECK_CONFIG);
+        $root     = \Safe\realpath(__DIR__ . '/../..');
+        $chain    = new NeonIncludeChain()->resolve(self::SELF_CHECK_CONFIG, $root);
+        $included = array_map(static fn (NeonRecordFileDto $file): string => $file->path, $chain->files);
 
         // Every rule set a consumer can receive, taken from the files shipped, so
         // that a new one cannot be left out of the self-check unnoticed.
-        $ruleSets = array_map(basename(...), \Safe\glob(__DIR__ . '/../../rules-*.neon'));
+        $ruleSets = \Safe\glob($root . '/rules-*.neon');
         self::assertNotSame([], $ruleSets);
-
-        $missing = [];
-        foreach ($ruleSets as $ruleSet) {
-            if (!str_contains($config, '../' . $ruleSet)) {
-                $missing[] = $ruleSet;
-            }
-        }
 
         self::assertSame(
             [],
-            $missing,
-            'qaConfig/phpstan.neon must include every bundled rule set, otherwise php-qa-ci is the one '
-            . 'project in which its own rules never run. Add each missing file under includes:.',
+            array_values(array_diff($ruleSets, $included)),
+            'qaConfig/phpstan.neon must include every bundled rule set, directly or through another, otherwise '
+            . 'php-qa-ci is the one project in which its own rules never run.',
         );
+    }
+
+    public function testTheSelfCheckAppliesEveryBundledArchitectureTier(): void
+    {
+        $config = \Safe\file_get_contents(__DIR__ . '/../../qaConfig/phparkitect.php');
+
+        $tiers = \Safe\glob(__DIR__ . '/../../configDefaults/generic/phparkitect-rules-*.php');
+        self::assertNotSame([], $tiers);
+
+        $missing = [];
+        foreach ($tiers as $tier) {
+            // phparkitect-rules-optional-symfony.php -> ..._RULES_OPTIONAL_SYMFONY
+            $name     = strtoupper(str_replace('-', '_', substr(basename($tier, '.php'), \strlen('phparkitect-'))));
+            $variable = 'PHPQACI_ARKITECT_' . $name;
+            if (!str_contains($config, \sprintf("...require \$read('%s')", $variable))) {
+                $missing[] = basename($tier);
+            }
+        }
+
+        self::assertSame([], $missing, 'qaConfig/phparkitect.php must apply every bundled rule tier.');
     }
 
     /**
