@@ -167,7 +167,7 @@ final readonly class DocumentSelfReferenceScanner
     private function scanParagraph(int $startsAt, string $file, string ...$paragraphLines): array
     {
         $collapsed = \Safe\preg_replace('/\s+/', ' ', implode(' ', $paragraphLines));
-        $flat = trim($collapsed);
+        $flat      = trim($collapsed);
         if ('' === $flat) {
             return [];
         }
