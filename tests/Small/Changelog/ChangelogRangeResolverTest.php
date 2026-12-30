@@ -106,7 +106,7 @@ final class ChangelogRangeResolverTest extends TestCase
 
         self::assertSame('85.1.0', $range->base);
         self::assertSame('since the last release tag 85.1.0', $range->description);
-        self::assertSame('git tag --list', $this->processes->lastSpec()->commandLine());
+        self::assertSame('git tag --list --merged HEAD', $this->processes->lastSpec()->commandLine());
     }
 
     #[Test]

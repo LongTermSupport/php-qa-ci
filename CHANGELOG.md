@@ -27,6 +27,12 @@ the release and its tag. The full rules are in
 
 ### Changed — breaking
 
+- **The changelog lane no longer passes a change nobody recorded** in these cases, so a green branch can now fail until the change is recorded: a project below its repository's root; a newer release tag on another line; an entry added under an older version; a new requirement merged without a breaking entry, seen from a pull request; a submodule at a watched directory. An empty `- ` entry under `## Unreleased` is now invalid.
+
+## 85.21.0 — 2026-12-30
+
+### Changed — breaking
+
 - **The base-gate check reads a quoted `needs` or `uses` key.** A job calling a reusable workflow with `"uses":` is now judged and fails when it does not depend on the gate (it passed unread), and a job listing the gate under `"needs":` is no longer reported.
 
 - **A Rector config of your own can now stop the Rector lane, or upgrade nothing.** This covers `qaConfig/rector.php`, `rector.php` and a copy of the shipped `rector-php85.php`. Rector 2.9 removed `SetList::EARLY_RETURN`, `SetList::IF`, `SetList::INSTANCEOF`, `SetList::NAMING`, `SetList::PHP_POLYFILLS` and every `SetList::PHP_52` to `SetList::PHP_86`, so a config naming one fails on an undefined constant: delete the line. Rector moved most `instanceof` rules and all early-return rules into `SetList::CODE_QUALITY`, moved the `if` rules into `CODE_QUALITY` and `CODING_STYLE` or deprecated them, and no longer applies the naming rules; the matching `withPreparedSets()` arguments are deprecated and add no set. The polyfill rules come with `withPhpSets()`. `LevelSetList::UP_TO_PHP_*` still exists but holds no rules, so such a config passes having upgraded nothing: delete it too. For the PHP upgrade rules, a config that is a closure taking `$rectorConfig` adds `RectorConfig::configure()->withPhpSets(php85: true)($rectorConfig);`, and one that returns `RectorConfig::configure()` chains `->withPhpSets(php85: true)` onto it. The copy shipped up to 85.20.0 names both `SetList::EARLY_RETURN`, whose rules are in `SetList::CODE_QUALITY`, and `LevelSetList::UP_TO_PHP_85`.

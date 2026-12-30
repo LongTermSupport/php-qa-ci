@@ -518,7 +518,7 @@ final class ChangelogCheckTest extends TestCase
         $result = $this->check(new WatchedPaths('src/'));
 
         self::assertSame([], $result->problems);
-        self::assertNotContains('git cat-file -e base1:CHANGELOG.md', $this->processes->commandLines());
+        self::assertNotContains('git cat-file -e base1:./CHANGELOG.md', $this->processes->commandLines());
     }
 
     #[Test]

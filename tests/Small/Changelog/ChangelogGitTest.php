@@ -133,7 +133,7 @@ final class ChangelogGitTest extends TestCase
 
         self::assertSame(['src/A.php', self::CHANGELOG_FILE, 'src/New.php'], $this->git->changedFiles(self::BASE));
         self::assertSame([
-            'git diff --name-only -z --no-renames abc123 --',
+            'git diff --relative --name-only -z --no-renames abc123 --',
             'git ls-files -z --others --exclude-standard',
         ], $this->processes->commandLines());
     }
@@ -154,9 +154,9 @@ final class ChangelogGitTest extends TestCase
         self::assertSame("# Changelog\n", $this->git->fileAt(self::BASE, self::CHANGELOG_FILE));
         self::assertNull($this->git->fileAt(self::BASE, self::CHANGELOG_FILE));
         self::assertSame([
-            'git cat-file -e abc123:CHANGELOG.md',
-            'git show abc123:CHANGELOG.md',
-            'git cat-file -e abc123:CHANGELOG.md',
+            'git cat-file -e abc123:./CHANGELOG.md',
+            'git show abc123:./CHANGELOG.md',
+            'git cat-file -e abc123:./CHANGELOG.md',
         ], $this->processes->commandLines());
     }
 

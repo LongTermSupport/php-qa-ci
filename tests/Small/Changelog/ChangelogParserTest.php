@@ -58,6 +58,15 @@ final class ChangelogParserTest extends TestCase
     }
 
     #[Test]
+    public function anEmptyListEntryIsInvalid(): void
+    {
+        $this->expectException(InvalidChangelogException::class);
+        $this->expectExceptionMessageIsOrContains('has an empty entry');
+
+        $this->parse("## Unreleased\n\n### Fixed\n\n- \n");
+    }
+
+    #[Test]
     public function fixesAndSecurityAloneArePatch(): void
     {
         $document = $this->parse("## Unreleased\n\n### Fixed\n\n- A fix.\n\n### Security\n\n- A patch.\n");
