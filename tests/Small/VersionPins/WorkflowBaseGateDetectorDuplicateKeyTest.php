@@ -29,6 +29,8 @@ final class WorkflowBaseGateDetectorDuplicateKeyTest extends TestCase
 {
     private const string TWICE = 'more than once';
 
+    private const string JOBS_NAMED = '`jobs`';
+
     private const string PULL_REQUEST = 'pull_request';
 
     private const string JOBS_LINE = "jobs:\n";
@@ -57,7 +59,7 @@ final class WorkflowBaseGateDetectorDuplicateKeyTest extends TestCase
 
             self::assertCount(1, $findings);
             self::assertStringContainsString(self::TWICE, $findings[0]);
-            self::assertStringContainsString('`jobs`', $findings[0]);
+            self::assertStringContainsString(self::JOBS_NAMED, $findings[0]);
         }
     }
 
@@ -79,7 +81,7 @@ final class WorkflowBaseGateDetectorDuplicateKeyTest extends TestCase
 
         self::assertCount(1, $findings);
         self::assertStringContainsString(self::TWICE, $findings[0]);
-        self::assertStringContainsString('`jobs`', $findings[0]);
+        self::assertStringContainsString(self::JOBS_NAMED, $findings[0]);
     }
 
     /** @return iterable<string, array{string}> */
@@ -94,6 +96,22 @@ final class WorkflowBaseGateDetectorDuplicateKeyTest extends TestCase
         yield 'an alias' => ["jobs: *second\n"];
 
         yield 'a spaced key with a flow mapping' => ["jobs : {deploy: {}}\n"];
+
+        yield 'a single-quoted key' => ["'jobs':\n" . self::GATELESS_JOB];
+
+        yield 'a tab before the colon' => ["jobs\t:\n" . self::GATELESS_JOB];
+
+        yield 'a tab after the colon' => ["jobs:\t{}\n"];
+    }
+
+    #[Test]
+    public function aSecondJobsKeyIsNamedEvenWhenTheFirstCannotBeRead(): void
+    {
+        $findings = $this->check($this->head(self::PULL_REQUEST) . "jobs: *first\njobs: {}\n");
+
+        self::assertCount(1, $findings);
+        self::assertStringContainsString(self::TWICE, $findings[0]);
+        self::assertStringContainsString(self::JOBS_NAMED, $findings[0]);
     }
 
     #[Test]
@@ -144,6 +162,12 @@ final class WorkflowBaseGateDetectorDuplicateKeyTest extends TestCase
         yield 'push first' => ["on:\n  push:\non:\n  pull_request:\n"];
 
         yield 'the second one quoted and spaced' => ["on:\n  pull_request:\n\"on\" :\n  push:\n"];
+
+        yield 'the second one single-quoted' => ["on:\n  pull_request:\n'on':\n  push:\n"];
+
+        yield 'a tab before the second colon' => ["on:\n  pull_request:\non\t:\n  push:\n"];
+
+        yield 'a tab after the second colon' => ["on:\n  pull_request:\non:\tpush\n"];
     }
 
     #[Test]
