@@ -43,6 +43,10 @@ the release and its tag. The full rules are in
 
 ### Fixed
 
+- **`phpqaci.plainPrettyPrinter` also reports a printer named by a constant expression or written in another letter case,** and reads the `PHPStan` namespace segment in any case.
+
+- **The markdown links lane enters linked directories inside a path named by `withMarkdownLinksPaths()`,** so a broken link there now fails.
+
 - **The markdown format lane honours the hooks daemon's `exclude_paths` in a monorepo.** It handed the daemon paths relative to the project, so a daemon config above the project was not found and files under an excluded directory could be rewritten. A file the lane names itself, such as `README.md`, is formatted whether excluded or not.
 
 - **A debug PHP is no longer reported as able to run PHPStan Turbo.** `phpstan.phar` loads no extension on one, so none is installed for it.
