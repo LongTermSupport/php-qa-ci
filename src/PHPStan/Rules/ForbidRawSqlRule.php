@@ -13,12 +13,14 @@ use PhpParser\NodeFinder;
 use PHPStan\Analyser\Scope;
 use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleErrorBuilder;
+use PHPStan\Type\ObjectType;
+use PHPStan\Type\TypeCombinator;
 
 /**
- * Bans string concatenation in DBAL method arguments that accept SQL.
+ * Bans string concatenation in the arguments of a database object's SQL methods.
  *
- * String concatenation in executeQuery(), executeStatement(), or prepare() calls
- * enables SQL injection (OWASP A03 Injection). Use parameterised queries instead.
+ * Concatenated SQL enables injection (OWASP A03 Injection). Use parameterised queries
+ * instead. The receiver's type decides, so another class's prepare() is not judged.
  *
  * See: docs/phpstan-rules/forbid-raw-sql.md for fix documentation.
  *
@@ -26,16 +28,33 @@ use PHPStan\Rules\RuleErrorBuilder;
  */
 final readonly class ForbidRawSqlRule implements Rule
 {
+    /** The identifier a finding carries and rule-doc resolves. */
     public const string IDENTIFIER = RuleIdentifierInterface::PREFIX . '.rawSql';
 
     /**
+     * The methods that take SQL, lower case, by the type that declares them. The types
+     * are strings because this package requires neither DBAL nor the database extensions.
+     *
+     * @var array<string, list<string>>
+     */
+    private const array SQL_METHODS = [
+        'PDO'                               => ['exec', 'prepare', 'query'],
+        'mysqli'                            => ['execute_query', 'multi_query', 'prepare', 'query', 'real_query'],
+        'Doctrine\DBAL\Connection'          => [
+            'executequery', 'executestatement', 'prepare',
+            'fetchallassociative', 'fetchallassociativeindexed', 'fetchallkeyvalue', 'fetchallnumeric',
+            'fetchassociative', 'fetchfirstcolumn', 'fetchnumeric', 'fetchone',
+            'iterateassociative', 'iterateassociativeindexed', 'iteratecolumn', 'iteratekeyvalue', 'iteratenumeric',
+        ],
+        'Doctrine\DBAL\Driver\Connection'   => ['exec', 'prepare', 'query'],
+    ];
+
+    /**
+     * What those methods call the parameter that is the statement.
+     *
      * @var list<string>
      */
-    private const array BANNED_METHODS = [
-        'executequery',
-        'executestatement',
-        'prepare',
-    ];
+    private const array SQL_PARAMETERS = ['query', 'sql', 'statement'];
 
     public function getNodeType(): string
     {
@@ -51,36 +70,68 @@ final readonly class ForbidRawSqlRule implements Rule
             return [];
         }
 
-        $methodName = strtolower($node->name->toString());
-
-        if (!\in_array($methodName, self::BANNED_METHODS, true)) {
+        if (!$this->takesSql($node, strtolower($node->name->toString()), $scope)) {
             return [];
         }
 
-        foreach ($node->args as $arg) {
+        $sql = $this->sqlArgument($node);
+        if (!$sql instanceof Arg || !$this->containsConcat($sql->value)) {
+            return [];
+        }
+
+        return [
+            RuleErrorBuilder::message(
+                \sprintf(
+                    'String concatenation in %s() argument is banned (OWASP A03 SQL Injection). '
+                    . 'Use parameterised queries with placeholders instead. '
+                    . 'See docs/phpstan-rules/forbid-raw-sql.md for safe alternatives.',
+                    $node->name->toString(),
+                ),
+            )->identifier(self::IDENTIFIER)->build(),
+        ];
+    }
+
+    /**
+     * The argument that is the statement: the first, or the one named as it. Every other
+     * argument is a bound value or an option, where concatenation is harmless.
+     */
+    private function sqlArgument(MethodCall $call): ?Arg
+    {
+        foreach ($call->args as $position => $arg) {
             // Narrow POSITIVELY to Arg. The placeholder a first-class callable
             // produces has been spelt more than one way across php-parser
             // versions, so excluding one name by instanceof leaves whichever
-            // other name is current unnarrowed — and ->value undefined on it.
+            // other name is current unnarrowed.
             if (!$arg instanceof Arg) {
                 continue;
             }
 
-            if ($this->containsConcat($arg->value)) {
-                return [
-                    RuleErrorBuilder::message(
-                        \sprintf(
-                            'String concatenation in %s() argument is banned (OWASP A03 SQL Injection). '
-                            . 'Use parameterised queries with placeholders instead. '
-                            . 'See docs/phpstan-rules/forbid-raw-sql.md for safe alternatives.',
-                            $node->name->toString(),
-                        ),
-                    )->identifier(self::IDENTIFIER)->build(),
-                ];
+            $name = $arg->name?->toString();
+            if (null === $name ? 0 === $position : \in_array($name, self::SQL_PARAMETERS, true)) {
+                return $arg;
             }
         }
 
-        return [];
+        return null;
+    }
+
+    private function takesSql(MethodCall $call, string $method, Scope $scope): bool
+    {
+        $types = [];
+        foreach (self::SQL_METHODS as $type => $methods) {
+            if (\in_array($method, $methods, true)) {
+                $types[] = new ObjectType($type);
+            }
+        }
+
+        if ([] === $types) {
+            return false;
+        }
+
+        // Without null and false, which a failed connection leaves in the type.
+        $receiver = TypeCombinator::removeFalsey($scope->getType($call->var));
+
+        return TypeCombinator::union(...$types)->isSuperTypeOf($receiver)->yes();
     }
 
     private function containsConcat(Node $node): bool
