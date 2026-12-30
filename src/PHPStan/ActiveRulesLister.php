@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace LTS\PHPQA\PHPStan;
 
 use InvalidArgumentException;
+use LTS\PHPQA\Arkitect\ActiveArkitectRules;
+use LTS\PHPQA\Arkitect\Dto\ActiveArkitectRuleDto;
+use LTS\PHPQA\Arkitect\Dto\ActiveArkitectRulesDto;
 use LTS\PHPQA\PHPStan\Dto\ActiveDefencesListingDto;
 use LTS\PHPQA\PHPStan\Dto\ActiveRuleEntryDto;
 use LTS\PHPQA\PHPStan\Dto\PipelineLaneDto;
@@ -35,7 +38,8 @@ use Throwable;
  * followed is an error), collects every class under `rules:`
  * and every `phpstan.rules.rule`-tagged service, resolves each rule's
  * identifier via RuleDocResolver where it declares one, and always lists the
- * php-qa-ci pipeline's always-on lanes alongside them.
+ * php-qa-ci pipeline's always-on lanes alongside them. The PHPArkitect rules
+ * come from {@see ActiveArkitectRules}.
  *
  * One lane is deliberately not surfaced in the pipeline-lanes listing: phpstan
  * itself, because the rules listing already covers it in far more detail, rule
@@ -50,6 +54,12 @@ final readonly class ActiveRulesLister
     private const string TAG = 'phpstan.rules.rule';
 
     private const string PIPELINE_LANE_NAME_TO_EXCLUDE = 'phpstan';
+
+    private const string IDENTIFIER_LINE = '      identifier: %s%s';
+
+    private const string DOC_LINE = '      doc:        %s%s';
+
+    private const string NO_PAGE = 'no documentation page';
 
     private RuleDocResolver $ruleDocResolver;
 
@@ -91,7 +101,13 @@ final readonly class ActiveRulesLister
             }
         }
 
-        return new ActiveDefencesListingDto($configPath, $rules, $this->pipelineLanes(), $ignoreErrorEntries);
+        return new ActiveDefencesListingDto(
+            $configPath,
+            $rules,
+            $this->pipelineLanes(),
+            $ignoreErrorEntries,
+            new ActiveArkitectRules($this->qaCiRoot)->list($projectRoot),
+        );
     }
 
     public function renderText(ActiveDefencesListingDto $listing): string
@@ -107,17 +123,19 @@ final readonly class ActiveRulesLister
             $identifier = $rule->identifier ?? 'not declared';
             $summary    = $rule->summary    ?? 'no summary (no IDENTIFIER constant declared)';
             $docRoute   = $rule->docPath    ?? (null === $rule->package
-                ? 'no documentation page'
+                ? self::NO_PAGE
                 : \sprintf('documented by %s; its findings carry PHPStan identifiers, which bin/rule-doc routes', $rule->package));
             $out .= \sprintf('  - %s%s', $rule->ruleClass, PHP_EOL);
             if (null !== $rule->package) {
                 $out .= \sprintf('      from:       %s (phpstan/extension-installer)%s', $rule->package, PHP_EOL);
             }
 
-            $out .= \sprintf('      identifier: %s%s', $identifier, PHP_EOL);
+            $out .= \sprintf(self::IDENTIFIER_LINE, $identifier, PHP_EOL);
             $out .= \sprintf('      summary:    %s%s', $summary, PHP_EOL);
-            $out .= \sprintf('      doc:        %s%s', $docRoute, PHP_EOL);
+            $out .= \sprintf(self::DOC_LINE, $docRoute, PHP_EOL);
         }
+
+        $out .= $this->arkitectText($listing->arkitect);
 
         $out .= "\nPipeline lanes (every lane bin/qa registers, minus phpstan — covered above):\n";
         foreach ($listing->pipelineLanes as $lane) {
@@ -126,8 +144,8 @@ final readonly class ActiveRulesLister
             // A phase runner is not a defence: it has no identifier and documents
             // nothing of its own, so the reader is not told to go looking for a page.
             if (null !== $lane->identifier) {
-                $out .= \sprintf('      identifier: %s%s', $lane->identifier, PHP_EOL);
-                $out .= \sprintf('      doc:        %s%s', $lane->docPath ?? 'no documentation page', PHP_EOL);
+                $out .= \sprintf(self::IDENTIFIER_LINE, $lane->identifier, PHP_EOL);
+                $out .= \sprintf(self::DOC_LINE, $lane->docPath ?? self::NO_PAGE, PHP_EOL);
             }
 
             if (null !== $lane->optInVariable) {
@@ -200,9 +218,40 @@ final readonly class ActiveRulesLister
         return \Safe\json_encode([
             'configPath'    => $listing->configPath,
             'rules'         => $rules,
+            'arkitect'      => [
+                'configPath' => $listing->arkitect->configPath,
+                'note'       => $listing->arkitect->note,
+                'rules'      => array_map(static fn (ActiveArkitectRuleDto $rule): array => [
+                    'identifier' => $rule->identifier,
+                    'summary'    => $rule->summary,
+                    'because'    => $rule->because,
+                    'docPath'    => $rule->docPath,
+                    'that'       => $rule->that,
+                    'should'     => $rule->should,
+                ], $listing->arkitect->rules),
+            ],
             'pipelineLanes' => $lanes,
             'projectRecord' => $projectRecord,
         ], \JSON_PRETTY_PRINT | \JSON_UNESCAPED_SLASHES);
+    }
+
+    private function arkitectText(ActiveArkitectRulesDto $arkitect): string
+    {
+        $from = null === $arkitect->configPath ? '' : " (from {$arkitect->configPath})";
+        $out  = "\nPHPArkitect rules{$from}:\n";
+        if ([] === $arkitect->rules) {
+            $out .= \sprintf('  (%s)%s', $arkitect->note ?? 'none', PHP_EOL);
+        }
+
+        foreach ($arkitect->rules as $rule) {
+            $out .= \sprintf('  - %s%s', $rule->because ?? $rule->summary, PHP_EOL);
+            $out .= \sprintf(self::IDENTIFIER_LINE, $rule->identifier ?? 'not declared', PHP_EOL);
+            $out .= \sprintf('      that:       %s%s', implode(' and ', $rule->that), PHP_EOL);
+            $out .= \sprintf('      should:     %s%s', implode(' and ', $rule->should), PHP_EOL);
+            $out .= \sprintf(self::DOC_LINE, $rule->docPath ?? self::NO_PAGE, PHP_EOL);
+        }
+
+        return $out;
     }
 
     private function resolveConfigPath(string $projectRoot): string

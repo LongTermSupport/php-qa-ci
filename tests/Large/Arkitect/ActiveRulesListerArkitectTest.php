@@ -92,6 +92,7 @@ final class ActiveRulesListerArkitectTest extends TestCase
     public function aDisabledLaneListsNoRuleAndSaysSo(): void
     {
         $this->project->write(self::ENTRY_CONFIG, self::PROJECT_CONFIG);
+        $this->project->write('composer.json', '{}');
         $this->project->write(
             'qaConfig/qa.php',
             "<?php\n\nuse LTS\\PHPQA\\Pipeline\\Config\\QaConfigBuilder;\n\n"
@@ -110,7 +111,7 @@ final class ActiveRulesListerArkitectTest extends TestCase
         $this->project->write(self::ENTRY_CONFIG, "<?php\n\nthrow new RuntimeException('broken entry config');\n");
 
         $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage('broken entry config');
+        $this->expectExceptionMessageIsOrContains('broken entry config');
 
         $this->listing();
     }
