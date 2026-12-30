@@ -49,10 +49,6 @@ the release and its tag. The full rules are in
 
 - **Bundled tool versions updated** by the dependency update: phpstan/phpstan (in rector.phar) 2.3.6 → 2.4.1; rector/rector 2.8.5 → 2.9.8.
 
-### Changed — breaking
-
-- **actions-qa-ci 0.4.0 → 0.6.1, so the actionsQa lane can turn red on a workflow that passed.** `actionsqaci.arm64Runner` asks every job that runs steps to run on arm64, or to have an exception naming its workflow and job in `.github/actions-qa-ci.yml`, and `actionsqaci.scopedRun` no longer counts a scope that is only read and not used.
-
 ## 85.20.0 — 2026-12-08
 
 ### Changed — breaking

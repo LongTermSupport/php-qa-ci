@@ -30,10 +30,10 @@ final readonly class ActionsQaBinary
     public const string IDENTIFIER = RuleIdentifierInterface::PREFIX . '.actionsQa';
 
     /** The pinned release: the tag of the install.sh the installer downloads and verifies. */
-    public const string VERSION = '0.6.1';
+    public const string VERSION = '0.4.0';
 
     /** The SHA-256 of the pinned release's install.sh, checked before it is run. */
-    public const string INSTALL_SCRIPT_SHA256 = '8c7096e2f490f96a8dca28e08a3502f01e8db23e718ca1227a942f431f657df8';
+    public const string INSTALL_SCRIPT_SHA256 = '1dcdc65c0703888aaafa070ed3bbe04eed17db0ef8582eceb216d83340a826c7';
 
     /** Install-prefix-relative: the record of the release the installer verified and installed there. */
     public const string RELEASE_FILE = '.phpqa-release';
