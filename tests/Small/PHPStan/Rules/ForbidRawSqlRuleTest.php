@@ -22,18 +22,23 @@ final class ForbidRawSqlRuleTest extends RuleTestCase
 {
     /** The method each flagged line of the fixture calls. */
     private const array FLAGGED = [
-        34 => 'prepare',
-        35 => 'query',
-        36 => 'exec',
+        36 => 'prepare',
         37 => 'query',
-        38 => 'query',
-        39 => 'prepare',
-        40 => 'real_query',
-        41 => 'multi_query',
-        42 => 'execute_query',
-        43 => 'executeQuery',
-        44 => 'ExecuteStatement',
-        45 => 'prepare',
+        38 => 'exec',
+        39 => 'query',
+        40 => 'query',
+        41 => 'prepare',
+        42 => 'real_query',
+        43 => 'multi_query',
+        44 => 'execute_query',
+        45 => 'executeQuery',
+        46 => 'ExecuteStatement',
+        47 => 'prepare',
+        48 => 'query',
+        49 => 'prepare',
+        50 => 'query',
+        51 => 'executeQuery',
+        52 => 'fetchOne',
     ];
 
     #[Test]
