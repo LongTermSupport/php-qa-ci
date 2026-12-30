@@ -234,6 +234,7 @@ result: HTTP status: 302, redirected to /200; update the link to the address it 
         $dir->write(self::README_FILE, "# Readme\n");
         $dir->write('AGENTS.md', "[file](missing-from-file.md)\n");
         $dir->write('notes/deep/page.md', "[dir](missing-from-directory.md)\n");
+        $dir->write('notes/JOURNAL/day.md', "[old](missing-from-journal.md)\n");
 
         \Safe\ob_start();
         $exit   = LinksChecker::main($dir->path, 'AGENTS.md', 'notes');
@@ -242,6 +243,7 @@ result: HTTP status: 302, redirected to /200; update the link to the address it 
         self::assertSame(1, $exit);
         self::assertStringContainsString('missing-from-file.md', $output);
         self::assertStringContainsString('missing-from-directory.md', $output);
+        self::assertStringNotContainsString('missing-from-journal.md', $output, 'a journal is append-only');
     }
 
     /**

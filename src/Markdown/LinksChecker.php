@@ -74,7 +74,12 @@ final readonly class LinksChecker
                 );
             }
 
-            $files = [...$files, ...self::getDocsFiles($path)];
+            // A plan journal is an append-only record, so a link in one cannot be repaired.
+            foreach (self::getDocsFiles($path) as $file) {
+                if (!str_contains(substr($file, \strlen($path)), '/JOURNAL/')) {
+                    $files[] = $file;
+                }
+            }
         }
 
         return array_values(array_unique($files));

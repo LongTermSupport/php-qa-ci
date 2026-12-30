@@ -186,7 +186,7 @@ OPcache codegen defect, each recompiling the whole codebase. **Decision**: one l
 const-comparison defect is its first assertion and the next one is another assertion in
 the same lane, over the same compile, under the same identifier. The general test for
 when a new tool IS justified is now written down in
-[CLAUDE/tool-boundaries.md](../../tool-boundaries.md), because the judgement is
+[CLAUDE/tool-boundaries.md](../../../tool-boundaries.md), because the judgement is
 reusable and was not recorded anywhere. **Date**: 2026-09-10
 
 ### Decision 4: Warn, do not fail, on the host setting

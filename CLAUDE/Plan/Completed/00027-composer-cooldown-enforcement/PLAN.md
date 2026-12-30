@@ -14,7 +14,7 @@ enforcement check.
 
 The check is an assertion inside the existing `composerChecks` lane, not a new tool: it reads
 `composer.json` and the installed Composer, the same input that lane already owns
-([tool-boundaries](../../tool-boundaries.md)). It prints findings first and fails later, behind a
+([tool-boundaries](../../../tool-boundaries.md)). It prints findings first and fails later, behind a
 setting, so adopting it does not turn every consumer red at once.
 
 ## Goals

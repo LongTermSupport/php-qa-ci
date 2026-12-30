@@ -69,7 +69,7 @@ All of them hold except D03:
 - **D03 is wrongly marked PRESENT.** The baseline (`636ea8dc:CLAUDE.md:26-31`) said two things
   that are now in no tracked file outside the plan:
 
-  - "Upstream grades us clause by clause in its [tools register](remote-docs/defence-before-fix.github.io/tools/php-qa-ci.md)."
+  - "Upstream grades us clause by clause in its [tools register](../../../../../remote-docs/defence-before-fix.github.io/tools/php-qa-ci.md)."
     A `git grep` for `tools/php-qa-ci.md` finds only `.claude/REMOTE-DOCS.md`.
   - "A gap found is closed, not accepted." A `git grep` finds nothing.
 
