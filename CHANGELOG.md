@@ -13,7 +13,11 @@ no consumer could notice says so instead, with the trailer
 `Changelog: none — <reason>`.
 
 `## Unreleased` takes these headings and no others, each once, and the release
-cut from it is decided by them: `### Changed — breaking`, `### Removed`,
+cut from it is decided by them: `### Changed
+
+- **The `php-qa-ci.yml` workflow template keeps its test-result and coverage artefacts 2 days, not 7.** A run's `test-results-*` and `coverage-*` downloads are gone after that. A workflow already copied from the template is not rewritten: set `retention-days: 2` on its two upload steps.
+
+### Changed — breaking`, `### Removed`,
 `### Added`, `### Changed` and `### Deprecated` release a new minor version;
 `### Fixed` and `### Security` alone release a patch. The major is the PHP line
 (`85` for the `php8.5` branch, the locked-major policy `qaConfig/qa.php`
