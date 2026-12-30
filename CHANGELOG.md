@@ -13,11 +13,7 @@ no consumer could notice says so instead, with the trailer
 `Changelog: none — <reason>`.
 
 `## Unreleased` takes these headings and no others, each once, and the release
-cut from it is decided by them: `### Changed
-
-- **The `php-qa-ci.yml` workflow template keeps its test-result and coverage artefacts 2 days, not 7.** A run's `test-results-*` and `coverage-*` downloads are gone after that. A workflow already copied from the template is not rewritten: set `retention-days: 2` on its two upload steps.
-
-### Changed — breaking`, `### Removed`,
+cut from it is decided by them: `### Changed — breaking`, `### Removed`,
 `### Added`, `### Changed` and `### Deprecated` release a new minor version;
 `### Fixed` and `### Security` alone release a patch. The major is the PHP line
 (`85` for the `php8.5` branch, the locked-major policy `qaConfig/qa.php`
@@ -48,6 +44,8 @@ the release and its tag. The full rules are in
 - **The PHP 8.5 Rector config no longer names `SetList::EARLY_RETURN`.** Rector 2.9 removed that constant, so a project on the new Rector failed the Rector lane before processing a file. The set had been empty since its rules moved into `SetList::CODE_QUALITY`, which the config already includes, so dropping it changes no result. A new test fails a shipped config that names any `SetList` constant the bundled Rector marks deprecated, one release before it is removed.
 
 ### Changed
+
+- **The `php-qa-ci.yml` workflow template keeps its test-result and coverage artefacts 2 days, not 7.** A run's `test-results-*` and `coverage-*` downloads are gone after that. A workflow already copied from the template is not rewritten: set `retention-days: 2` on its two upload steps.
 
 - **The shipped workflow templates pin newer actions:** setup-php 2.41.0, sticky-pull-request-comment 4.0.2 and create-pull-request 8.1.4. A workflow you already installed is never overwritten: copy the pins into it from `templates/github-actions/`.
 
