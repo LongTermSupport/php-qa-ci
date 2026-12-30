@@ -47,6 +47,11 @@ is false, with `BASE_REF` set from `github.event.pull_request.base.ref` and `HEA
 - a gate placed after PHP setup, `composer install` or a `qa` run in the same job;
 - a job that installs or runs anything without the gate job among its `needs:`, directly or through
   other jobs;
+- a job that needs the gate but whose `if` calls `always()`, `cancelled()` or `failure()` without
+  asking for `needs.<job>.result == 'success'`, so it runs after the gate has failed;
+- a gate whose step cannot stop a run: `continue-on-error: true`, `|| true` after the test, or an
+  `if` under which it never runs for a pull request. An `echo` of the command or a step's name is
+  no gate;
 - a workflow whose `on` trigger the check cannot reduce to event names, since whether it runs on
   `pull_request` or `pull_request_target` is then unknown: an alias, an anchor, a tag, a merge key, a null (`on: ~`, `on: null`), a list item
   written as a mapping (`- pull_request:`) or nothing under the key. The result would be a guess,
