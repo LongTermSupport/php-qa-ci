@@ -1,6 +1,8 @@
 # Plan 00026: infection full run sharding
 
-**Status**: Not Started
+**Status**: Dormant (design parked, nothing built; blocked on the two MAJOR findings of the
+[third review](./subagent-reports/261030-design-review-third-fresh-reviewer.md): the planned file set is not proven equal to
+a serial run's, and the zero-mutant evidence rule may be unsatisfiable)
 **Created**: 2026-10-27
 **Owner**: dev
 **Priority**: High
