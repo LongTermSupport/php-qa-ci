@@ -11,8 +11,8 @@ use LTS\PHPQA\Pipeline\Tool\ToolContext;
 use LTS\PHPQA\Pipeline\Tool\ToolInterface;
 
 /**
- * Every link in README.md and docs/ must resolve. A project without a
- * README.md fails: the check needs one to have anything to stand on.
+ * Every link in README.md, docs/ and the configured extra paths must resolve. A project
+ * without a README.md fails: the check needs one to have anything to stand on.
  *
  * @internal
  */
@@ -41,7 +41,8 @@ final readonly class MarkdownLinksTool implements ToolInterface
             return ToolResultDto::failed('no README.md in the project root');
         }
 
-        $exit = OutputCapture::run(static fn (): int => LinksChecker::main($root), $context->output);
+        $extra = $context->config->markdownLinksPaths;
+        $exit  = OutputCapture::run(static fn (): int => LinksChecker::main($root, ...$extra), $context->output);
         if (0 === $exit) {
             return ToolResultDto::passed();
         }

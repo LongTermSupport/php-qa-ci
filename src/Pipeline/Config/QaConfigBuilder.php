@@ -53,6 +53,7 @@ final readonly class QaConfigBuilder
      * @param list<string>             $changelogWatchedPaths
      * @param array<array-key, string> $unanalysedPaths                 project-relative path => reason; an int for a path in digits
      * @param list<string>             $markdownFormatPaths
+     * @param list<string>             $markdownLinksPaths
      * @param list<string>             $dependencyFreshnessPatterns
      * @param list<string>             $composerCooldownInternalVendors
      */
@@ -99,6 +100,7 @@ final readonly class QaConfigBuilder
         private ReleaseVersionPolicy $releaseVersionPolicy,
         private array $unanalysedPaths = [],
         private array $markdownFormatPaths = self::DEFAULT_MARKDOWN_FORMAT_PATHS,
+        private array $markdownLinksPaths = [],
         private array $dependencyFreshnessPatterns = [DependencyFreshnessPatterns::SELF_PACKAGE],
         private bool $enforceComposerCooldown = false,
         private array $composerCooldownInternalVendors = [],
@@ -343,6 +345,16 @@ final readonly class QaConfigBuilder
     }
 
     /**
+     * Project-relative markdown files and directories the markdownLinks lane
+     * checks as well as README.md and docs/. A directory is checked
+     * recursively, and a path that does not exist fails the lane.
+     */
+    public function withMarkdownLinksPaths(string ...$paths): self
+    {
+        return $this->with(markdownLinksPaths: array_values($paths));
+    }
+
+    /**
      * More locked packages for the dependencyFreshness lane to hold to what
      * `composer update` would install: exact `vendor/package` names, or globs
      * such as `acme/*`, added to lts/php-qa-ci. A pattern that cannot name a
@@ -569,6 +581,7 @@ final readonly class QaConfigBuilder
             unanalysedPaths: $this->unanalysedPaths,
             releaseVersionPolicy: $this->releaseVersionPolicy,
             markdownFormatPaths: $this->markdownFormatPaths,
+            markdownLinksPaths: $this->markdownLinksPaths,
             dependencyFreshnessPatterns: $this->dependencyFreshnessPatterns,
             enforceComposerCooldown: $this->enforceComposerCooldown,
             composerCooldownInternalVendors: $this->composerCooldownInternalVendors,
@@ -619,6 +632,7 @@ final readonly class QaConfigBuilder
      * @param list<string>|null             $changelogWatchedPaths
      * @param array<array-key, string>|null $unanalysedPaths
      * @param list<string>|null             $markdownFormatPaths
+     * @param list<string>|null             $markdownLinksPaths
      * @param list<string>|null             $dependencyFreshnessPatterns
      * @param list<string>|null             $composerCooldownInternalVendors
      */
@@ -650,6 +664,7 @@ final readonly class QaConfigBuilder
         ?array $unanalysedPaths = null,
         ?ReleaseVersionPolicy $releaseVersionPolicy = null,
         ?array $markdownFormatPaths = null,
+        ?array $markdownLinksPaths = null,
         ?array $dependencyFreshnessPatterns = null,
         ?bool $enforceComposerCooldown = null,
         ?array $composerCooldownInternalVendors = null,
@@ -701,6 +716,7 @@ final readonly class QaConfigBuilder
             releaseVersionPolicy: $releaseVersionPolicy                         ?? $this->releaseVersionPolicy,
             unanalysedPaths: $unanalysedPaths                                   ?? $this->unanalysedPaths,
             markdownFormatPaths: $markdownFormatPaths                           ?? $this->markdownFormatPaths,
+            markdownLinksPaths: $markdownLinksPaths                             ?? $this->markdownLinksPaths,
             dependencyFreshnessPatterns: $dependencyFreshnessPatterns           ?? $this->dependencyFreshnessPatterns,
             enforceComposerCooldown: $enforceComposerCooldown                   ?? $this->enforceComposerCooldown,
             composerCooldownInternalVendors: $composerCooldownInternalVendors   ?? $this->composerCooldownInternalVendors,

@@ -83,6 +83,13 @@ return static fn (QaConfigBuilder $qa): QaConfigBuilder => $qa
     // branch targets (`^8.5` is 85), so it never moves and a breaking change
     // releases the next minor. A new PHP line is a new branch, not a release.
     ->withReleaseVersionPolicy(ReleaseVersionPolicy::lockedMajorFromPhpRequirement())
+    // The agent documentation links into plan folders that move, so its links
+    // are checked too. CLAUDE/core/ is left out: the hooks daemon deploys it and
+    // overwrites any local fix.
+    ->withMarkdownLinksPaths('CLAUDE.md', 'CLAUDE/Plan', ...array_map(
+        static fn (string $file): string => 'CLAUDE/' . basename($file),
+        \Safe\glob(__DIR__ . '/../CLAUDE/*.md'),
+    ))
     // Dead-code detection, dogfooded here first. Every PHP script under bin/,
     // and scripts/issue-monitor, is an entry point the detector would otherwise
     // never see, and the lane fails on one missing from bin/; bin/phpunit,
