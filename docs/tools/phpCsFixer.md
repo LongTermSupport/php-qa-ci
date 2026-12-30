@@ -38,6 +38,10 @@ fix --config=<php_cs.php> <cache option> --allow-risky=yes \
 The output is streamed and also written to `var/qa/php-cs-fixer-output.log`, both passes' output
 when there are two.
 
+The shipped config gives each parallel worker 600 seconds rather than the fixer's default 120,
+because a healthy worker on a loaded host outlives two minutes and the run then fails. A project's
+own `qaConfig/php_cs.php` sets its own.
+
 ### The cache
 
 The fixer's cache (`var/qa/cache/php_cs.cache`) records each file a pass left as clean, and
