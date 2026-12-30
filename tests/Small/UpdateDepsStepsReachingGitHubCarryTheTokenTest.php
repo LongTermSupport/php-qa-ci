@@ -106,8 +106,6 @@ final class UpdateDepsStepsReachingGitHubCarryTheTokenTest extends TestCase
     private function reachesGitHub(string $step): bool
     {
         $code = \Safe\preg_replace('/^\s*#.*$/m', '', $step);
-        self::assertIsString($code);
-
         return str_contains($code, self::TOOL_INSTALL) || 1 === \Safe\preg_match(self::ROOT_COMPOSER_UPDATE, $code);
     }
 }
