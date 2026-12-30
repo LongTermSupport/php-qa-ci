@@ -29,12 +29,6 @@ the release and its tag. The full rules are in
 
 - **The base-gate check reads a quoted `needs` or `uses` key.** A job calling a reusable workflow with `"uses":` is now judged and fails when it does not depend on the gate (it passed unread), and a job listing the gate under `"needs":` is no longer reported.
 
-### Changed
-
-- **php-qa-ci no longer advises a `lint_on_edit` override for the hooks daemon**: not in the `vendor/bin/phpstan` stub, not at deploy time and not in the `<phpqaci>` block, which loses its lint integration section on the next `composer update`. An override you added keeps working.
-
-- **The `vendor/bin/phpstan`, `php-cs-fixer`, `infection` and `composer-require-checker` stubs exit 126, not 1.** They run nothing, and the hooks daemon (3.80.12 and later) reads 126 as "not checked", so an edit of a PHP file is no longer reported as a lint failure. Upgrade an older daemon.
-
 ### Added
 
 - **`phpqaci.plainPrettyPrinter`** flags `new PhpParser\PrettyPrinter\Standard` in a class under a `PHPStan` namespace: take `PHPStan\Node\Printer\Printer` by constructor injection, or a rule aborts the run once bleeding edge is on.
@@ -58,6 +52,10 @@ the release and its tag. The full rules are in
 - **The PHP 8.5 Rector config no longer names `SetList::EARLY_RETURN`.** Rector 2.9 removed that constant, so a project on the new Rector failed the Rector lane before processing a file. The set had been empty since its rules moved into `SetList::CODE_QUALITY`, which the config already includes, so dropping it changes no result. A new test fails a shipped config that names any `SetList` constant the bundled Rector marks deprecated, one release before it is removed.
 
 ### Changed
+
+- **php-qa-ci no longer advises a `lint_on_edit` override for the hooks daemon**: not in the `vendor/bin/phpstan` stub, not at deploy time and not in the `<phpqaci>` block, which loses its lint integration section on the next `composer update`. An override you added keeps working.
+
+- **The `vendor/bin/phpstan`, `php-cs-fixer`, `infection` and `composer-require-checker` stubs exit 126, not 1.** They run nothing, and the hooks daemon (3.80.12 and later) reads 126 as "not checked", so an edit of a PHP file is no longer reported as a lint failure. Upgrade an older daemon.
 
 - **The `php-qa-ci.yml` workflow template keeps its test-result and coverage artefacts 2 days, not 7.** A run's `test-results-*` and `coverage-*` downloads are gone after that. A workflow already copied from the template is not rewritten: set `retention-days: 2` on its two upload steps.
 

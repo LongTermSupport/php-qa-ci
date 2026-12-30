@@ -120,4 +120,5 @@ phase MUST use the deployed php-qa-ci machinery — never hand-rolled tool invoc
   back to the fixer, never shipped.
 - **Model economy**: runner agents are cheap models by design; keep them so. Do not
   route mechanical QA runs through top-tier models.
+
 </phpqaci>
