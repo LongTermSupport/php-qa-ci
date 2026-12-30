@@ -146,7 +146,7 @@ final readonly class PhpstanTool implements ToolInterface
         // PHPStan runs without Turbo silently when its binary is missing or stale. Whether a
         // missing Turbo also fails the lane is Plan 00020's decision D2; for now it is reported.
         $context->writeln($this->turbo->status($context, $wrapper)->line());
-        $stale = $this->freshness->problem($config->paths->pharDir);
+        $stale = $this->freshness->problem($config->paths->pharDir, $config->phpBinPath);
         if (null !== $stale) {
             $context->writeln($stale);
         }

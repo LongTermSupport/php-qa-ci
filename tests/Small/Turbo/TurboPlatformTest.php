@@ -12,6 +12,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Small;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 
 /**
  * The names here are upstream's: the directory and file names under phpstan/phpstan's
@@ -173,14 +174,29 @@ final class TurboPlatformTest extends TestCase
         }
     }
 
+    #[Test]
+    public function aPhpASignalKillsIsReportedByName(): void
+    {
+        $tmp = TempDir::create('turbo-platform-killed');
+        try {
+            $php = $tmp->write('php', "#!/bin/bash\nkill -KILL $$\n");
+            \Safe\chmod($php, 0o755);
+
+            $this->expectException(RuntimeException::class);
+            $this->expectExceptionMessageIsOrContains($php . ' was killed by signal 9');
+
+            TurboPlatform::ofPhp($php);
+        } finally {
+            $tmp->remove();
+        }
+    }
+
     /** @return iterable<string, array{string}> */
     public static function unanswering(): iterable
     {
         yield 'it fails' => ["#!/bin/bash\nexit 1\n"];
 
         yield 'it prints something else' => ["#!/bin/bash\necho hello\n"];
-
-        yield 'it is killed' => ["#!/bin/bash\nkill -KILL $$\n"];
     }
 
     #[Test]
