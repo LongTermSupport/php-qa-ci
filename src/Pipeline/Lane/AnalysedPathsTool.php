@@ -4,19 +4,15 @@ declare(strict_types=1);
 
 namespace LTS\PHPQA\Pipeline\Lane;
 
-use FilesystemIterator;
 use LTS\PHPQA\PHPStan\Rules\RuleIdentifierInterface;
 use LTS\PHPQA\Pipeline\Config\Dto\QaConfigDto;
 use LTS\PHPQA\Pipeline\Lane\AnalysedPaths\AnalysedPathsAudit;
 use LTS\PHPQA\Pipeline\Lane\AnalysedPaths\Dto\AnalysedPathsVerdictDto;
+use LTS\PHPQA\Pipeline\Process\Dto\ProcessResultDto;
 use LTS\PHPQA\Pipeline\Process\Dto\ProcessSpecDto;
 use LTS\PHPQA\Pipeline\Tool\Dto\ToolResultDto;
 use LTS\PHPQA\Pipeline\Tool\ToolContext;
 use LTS\PHPQA\Pipeline\Tool\ToolInterface;
-use RecursiveCallbackFilterIterator;
-use RecursiveDirectoryIterator;
-use RecursiveIteratorIterator;
-use SplFileInfo;
 
 /**
  * Every PHP file in the project is analysed, or declared unanalysed with a
@@ -64,10 +60,25 @@ final readonly class AnalysedPathsTool implements ToolInterface
             return ToolResultDto::skipped('a run narrowed with -p analyses that path alone, so the rest of the project would all read as unanalysed');
         }
 
-        $phpFiles = $this->phpFiles($context);
-        if (null === $phpFiles) {
-            return $this->unlisted($context);
+        $root       = rtrim($config->paths->projectRoot, self::SEPARATOR);
+        $repository = $this->repository($root);
+        $files      = $this->files->files($context);
+        if (null === $files) {
+            return $this->unlisted($context, $repository, $root);
         }
+
+        if (null !== $repository) {
+            $unreadable = [];
+            array_push($files, ...$this->submoduleFiles($context, $repository, $unreadable));
+            if ([] !== $unreadable) {
+                return $this->unlisted($context, $repository, ...$unreadable);
+            }
+        }
+
+        $phpFiles = array_values(array_filter(
+            $files,
+            static fn (string $file): bool => str_ends_with($file, self::PHP_EXTENSION),
+        ));
 
         $analysed      = $this->analysedPaths($config);
         $verdict       = new AnalysedPathsAudit($analysed, $config->pathsToIgnore, $config->unanalysedPaths)->audit(...$phpFiles);
@@ -133,91 +144,90 @@ final readonly class AnalysedPathsTool implements ToolInterface
     }
 
     /**
-     * The project's PHP files, tracked or untracked-but-not-ignored, that are
-     * on disk; null when git cannot answer.
-     *
-     * @return list<string>|null
+     * What to say when git does not list a directory. With no repository there is nothing to
+     * account for; a repository git will not read (another user's checkout, say) leaves the
+     * question open.
      */
-    private function phpFiles(ToolContext $context): ?array
+    private function unlisted(ToolContext $context, ?string $repository, string ...$directories): ToolResultDto
     {
-        $files = $this->files->files($context);
-        if (null === $files) {
-            return null;
-        }
-
-        return array_values(array_filter(
-            [...$files, ...$this->submoduleFiles($context->config->paths->projectRoot)],
-            static fn (string $file): bool => str_ends_with($file, self::PHP_EXTENSION),
-        ));
-    }
-
-    /**
-     * What to say when git lists nothing. With no repository there is nothing to account for;
-     * a repository git will not read (another user's checkout, say) leaves the question open.
-     */
-    private function unlisted(ToolContext $context): ToolResultDto
-    {
-        if (!$this->inRepository($context->config->paths->projectRoot)) {
+        if (null === $repository) {
             return ToolResultDto::skipped('the project is not a git work tree, so there is no file list to account for');
         }
 
-        $answer = $context->processes->run(new ProcessSpecDto(
-            ['git', 'rev-parse', '--is-inside-work-tree'],
-            $context->config->paths->projectRoot,
-            streamOutput: false,
-        ))->output;
+        foreach ($directories as $directory) {
+            $context->writeln(\sprintf('git cannot list the files of %s, so no PHP in it is accounted for:', $directory));
+            $context->writeln(trim($this->listing($context, $directory)->output));
+        }
 
-        $context->writeln('git cannot list the files of this repository, so no PHP in it is accounted for:');
-        $context->writeln(trim($answer));
         $context->writeIdentifier(self::IDENTIFIER);
 
         return ToolResultDto::failed('git could not list the project files');
     }
 
-    private function inRepository(string $directory): bool
+    /** The nearest of the directory and those above it holding a `.git`, or null. */
+    private function repository(string $directory): ?string
     {
         do {
             if (file_exists($directory . self::SEPARATOR . '.git')) {
-                return true;
+                return $directory;
             }
 
             $child     = $directory;
             $directory = \dirname($directory);
         } while ($child !== $directory);
 
-        return false;
+        return null;
+    }
+
+    private function listing(ToolContext $context, string $directory): ProcessResultDto
+    {
+        return $context->processes->run(new ProcessSpecDto(
+            ['git', 'ls-files', '-z', '--cached', '--others', '--exclude-standard'],
+            $directory,
+            streamOutput: false,
+        ));
     }
 
     /**
-     * The files of each submodule .gitmodules names, which git lists as one entry. A
-     * submodule's own `vendor/` is third-party code, as the project's is.
+     * The files of each checked-out submodule inside the project, which git lists as one
+     * entry: asked of git in the submodule, so its own ignore rules apply. A submodule's
+     * `vendor/` is third-party code, as the project's is.
+     *
+     * @param list<string> $unreadable receives each submodule directory git will not list
      *
      * @return list<string> project-relative
      */
-    private function submoduleFiles(string $projectRoot): array
+    private function submoduleFiles(ToolContext $context, string $repository, array &$unreadable): array
     {
-        $manifest = $projectRoot . self::SEPARATOR . '.gitmodules';
+        $manifest = $repository . self::SEPARATOR . '.gitmodules';
         if (!is_file($manifest)) {
             return [];
         }
 
+        $root  = rtrim($context->config->paths->projectRoot, self::SEPARATOR) . self::SEPARATOR;
         $files = [];
         foreach (explode("\n", \Safe\file_get_contents($manifest)) as $line) {
             [$key, $value] = [...explode('=', $line, 2), ''];
-            $directory     = $projectRoot . self::SEPARATOR . trim($value);
-            if ('path' !== trim($key) || !is_dir($directory)) {
+            $directory     = $repository . self::SEPARATOR . trim($value);
+            if ('path' !== trim($key) || !str_starts_with($directory, $root) || !file_exists($directory . self::SEPARATOR . '.git')) {
                 continue;
             }
 
-            $entries = new RecursiveIteratorIterator(new RecursiveCallbackFilterIterator(
-                new RecursiveDirectoryIterator($directory, FilesystemIterator::SKIP_DOTS),
-                static fn (SplFileInfo $entry): bool => !\in_array($entry->getFilename(), ['.git', 'vendor'], true),
-            ));
-            foreach ($entries as $entry) {
-                if ($entry instanceof SplFileInfo && $entry->isFile()) {
-                    $files[] = substr($entry->getPathname(), \strlen($projectRoot) + 1);
+            $listing = $this->listing($context, $directory);
+            if (!$listing->succeeded()) {
+                $unreadable[] = $directory;
+
+                continue;
+            }
+
+            foreach (explode("\0", $listing->output) as $file) {
+                $path = $directory . self::SEPARATOR . $file;
+                if (!str_contains(self::SEPARATOR . $file, '/vendor/') && is_file($path)) {
+                    $files[] = substr($path, \strlen($root));
                 }
             }
+
+            array_push($files, ...$this->submoduleFiles($context, $directory, $unreadable));
         }
 
         return $files;

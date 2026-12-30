@@ -21,8 +21,9 @@ the project's PHP and accounts for every file.
 ## What counts
 
 The lane lists the project's files through git (`git ls-files --cached --others --exclude-standard`): everything tracked, plus new files not yet committed, minus what
-`.gitignore` excludes. git lists a submodule as a single entry, so for each submodule named in
-`.gitmodules` the lane reads the files from disk, leaving out the submodule's own `vendor/`. Of all
+`.gitignore` excludes. git lists a submodule as a single entry, so for each checked-out submodule inside the project
+that `.gitmodules` names, the lane lists it the same way inside the submodule, whose own ignore
+rules then apply, and leaves out its `vendor/`. Of all
 those, every `.php` file still on disk must be under one of:
 
 - a **checked path**: analysed;

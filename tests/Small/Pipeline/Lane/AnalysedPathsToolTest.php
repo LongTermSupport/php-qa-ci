@@ -398,13 +398,13 @@ final class AnalysedPathsToolTest extends TestCase
         self::assertSame(ToolOutcomeEnum::Failed, $result->outcome);
         self::assertSame('git could not list the project files', $result->summary);
         self::assertSame(
-            "git cannot list the files of this repository, so no PHP in it is accounted for:\n"
+            'git cannot list the files of ' . $this->factory->project->path . ", so no PHP in it is accounted for:\n"
             . self::REFUSAL
             . self::IDENTIFIER_FOOTER,
             $this->factory->output->fetch(),
         );
         $asked = $this->factory->processes->lastSpec();
-        self::assertSame([self::GIT, 'rev-parse', '--is-inside-work-tree'], $asked->command);
+        self::assertSame([self::GIT, 'ls-files', '-z', '--cached', '--others', '--exclude-standard'], $asked->command);
         self::assertSame($this->factory->project->path, $asked->cwd);
         self::assertFalse($asked->streamOutput);
     }
@@ -436,19 +436,37 @@ final class AnalysedPathsToolTest extends TestCase
         self::assertSame(ToolOutcomeEnum::Failed, new AnalysedPathsTool()->run($this->factory->context($config))->outcome);
     }
 
-    /** git lists a submodule as one entry, so its PHP has to be read from the disk. */
+    /** git lists a submodule as one entry, so git is asked again inside it. */
     #[Test]
     public function phpInASubmoduleIsAccountedFor(): void
     {
-        $this->factory->project->write('.gitmodules', "[submodule \"gone\"]\n\tpath = modules/gone\n[submodule \"pay\"]\n\tpath = modules/pay\n\turl = ../pay\n");
-        $this->factory->project->write('modules/pay/src/Pay.php', self::PHP);
-        $this->factory->project->write('modules/pay/vendor/autoload.php', self::PHP);
+        $this->submodule('modules/pay');
         $this->tracked(self::SRC_FILE, '.gitmodules', 'modules/pay');
+        $this->tracked('src/Pay.php', 'vendor/autoload.php', 'ignored/Never.php');
+
+        $result  = new AnalysedPathsTool()->run($this->factory->context());
+        $printed = $this->factory->output->fetch();
+
+        self::assertSame(ToolOutcomeEnum::Failed, $result->outcome);
+        self::assertStringContainsString('modules/pay/src/ (1 PHP file(s))', $printed);
+        self::assertStringNotContainsString('modules/pay/vendor', $printed);
+        $asked = $this->factory->processes->lastSpec();
+        self::assertSame($this->factory->project->path . '/modules/pay', $asked->cwd);
+        self::assertContains('--exclude-standard', $asked->command);
+    }
+
+    #[Test]
+    public function aSubmoduleGitWillNotListFailsNamingIt(): void
+    {
+        $this->submodule('modules/pay');
+        $this->tracked(self::SRC_FILE);
+        $this->factory->processes->willFail(128, self::REFUSAL);
+        $this->factory->processes->willFail(128, self::REFUSAL);
 
         $result = new AnalysedPathsTool()->run($this->factory->context());
 
         self::assertSame(ToolOutcomeEnum::Failed, $result->outcome);
-        self::assertStringContainsString('modules/pay/src/ (1 PHP file(s))', $this->factory->output->fetch());
+        self::assertStringContainsString('/modules/pay, so no PHP in it', $this->factory->output->fetch());
     }
 
     /** `-p` replaces the checked paths for one run, so everything else would read as unanalysed. */
@@ -477,6 +495,17 @@ final class AnalysedPathsToolTest extends TestCase
     private function checkIgnore(string $path): array
     {
         return [self::GIT, ...['check-ignore', '--quiet', '--no-index', '--', $path]];
+    }
+
+    /** A checked-out submodule beside one .gitmodules names that is not. */
+    private function submodule(string $path): void
+    {
+        $this->factory->project->write('.git/HEAD', "ref: refs/heads/main\n");
+        $this->factory->project->write('.gitmodules', "[submodule \"gone\"]\n\tpath = modules/gone\n[submodule \"pay\"]\n\tpath = " . $path . "\n\turl = ../pay\n");
+        $this->factory->project->write($path . '/.git', "gitdir: ../../.git/modules/pay\n");
+        foreach (['src/Pay.php', 'vendor/autoload.php'] as $file) {
+            $this->factory->project->write($path . '/' . $file, self::PHP);
+        }
     }
 
     private function tracked(string ...$files): void
