@@ -20,7 +20,9 @@ the symbol silently. Explicit is better than implicit. If you use it, declare it
   root, as `check --config-file=<config> -- <project>/composer.json`.
 - The config is `composerRequireChecker.json`, the project's `qaConfig/` copy first, else the
   shipped `configDefaults/generic/` default. It carries the symbol whitelist, the list of PHP
-  core extensions, and the `scan-files` of `thecodingmachine/safe` generated function files.
+  core extensions, and the `scan-files` of `thecodingmachine/safe` generated function files. The
+  shipped entries name the version directory as `8.*`, because which one `safe` loads differs
+  between its releases and the checker skips a missing file without saying so.
 - A non-zero exit fails the lane and prints the HOW TO FIX guidance.
 - The `thecodingmachine/safe` `scan-files` entries are checked against the running PHP by the
   [Version Pins](versionPins.md) lane, which is handed the same resolved config.

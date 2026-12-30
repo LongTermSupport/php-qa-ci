@@ -22,14 +22,7 @@ use PHPUnit\Framework\TestCase;
 #[Small]
 final class ShippedSafeScanFilesTest extends TestCase
 {
-    private const string GENERATED = 'vendor/thecodingmachine/safe/generated/';
-
-    /** @return iterable<string, array{string}> */
-    public static function configs(): iterable
-    {
-        yield 'shipped to consumers' => ['configDefaults/generic/composerRequireChecker.json'];
-        yield 'this repository' => ['qaConfig/composerRequireChecker.json'];
-    }
+    private const string GENERATED = 'vendor/thecodingmachine/safe/generated';
 
     #[Test]
     #[DataProvider('configs')]
@@ -40,22 +33,23 @@ final class ShippedSafeScanFilesTest extends TestCase
         self::assertIsArray($decoded);
         self::assertIsArray($decoded['scan-files'] ?? null);
 
-        $detector = new SafeScanFilesDetector();
+        $detector  = new SafeScanFilesDetector();
         $unmatched = [];
         $judged    = 0;
         foreach ($decoded['scan-files'] as $entry) {
             self::assertIsString($entry);
-            if (!str_starts_with($entry, self::GENERATED)) {
+            // safe's entries are <generated>/<version>/<name>.php
+            if (\dirname($entry, 2) !== self::GENERATED) {
                 continue;
             }
 
             ++$judged;
             $name    = basename($entry);
             $version = $detector->loadedVersionDir(
-                \Safe\file_get_contents($root . '/' . self::GENERATED . $name),
+                \Safe\file_get_contents($root . '/' . self::GENERATED . '/' . $name),
                 \PHP_MAJOR_VERSION . '.' . \PHP_MINOR_VERSION,
             );
-            $loaded = self::GENERATED . $version . '/' . $name;
+            $loaded  = self::GENERATED . '/' . $version . '/' . $name;
             if (null === $version || !is_file($root . '/' . $loaded) || !fnmatch($entry, $loaded, \FNM_PATHNAME)) {
                 $unmatched[] = $entry . ' does not match ' . $loaded;
             }
@@ -63,5 +57,12 @@ final class ShippedSafeScanFilesTest extends TestCase
 
         self::assertGreaterThan(0, $judged);
         self::assertSame([], $unmatched);
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function configs(): iterable
+    {
+        yield 'shipped to consumers' => ['configDefaults/generic/composerRequireChecker.json'];
+        yield 'this repository' => ['qaConfig/composerRequireChecker.json'];
     }
 }
