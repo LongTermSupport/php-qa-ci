@@ -115,7 +115,7 @@ final readonly class LinksChecker
 
             $path = $dir . '/' . $entry;
             if (is_dir($path)) {
-                array_push($files, ...self::getFilesFollowingLinks($path, $seen));
+                array_push($files, ...self::getFilesFollowingLinks($path, $read));
             } elseif (1 === \Safe\preg_match('/^.+\.md$/i', $path)) {
                 $files[] = $path;
             }
