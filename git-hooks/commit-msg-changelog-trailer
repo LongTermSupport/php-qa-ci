@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# PHP-QA-CI-HOOK-SIGNATURE: commit-msg-changelog-trailer
+# DO NOT EDIT: This hook is managed by php-qa-ci and will be automatically updated
+#
+# Git commit-msg hook: stops a commit whose message holds a `Changelog:` line
+# outside its final paragraph, where git reads trailers. The `changelog` lane
+# fails such a line, but only once the commit is pushed. The judgement is
+# php-qa-ci's bin/check-commit-message.
+
+set -euo pipefail
+
+PROJECT_ROOT="$(git rev-parse --show-toplevel)"
+
+# Where Composer puts php-qa-ci, or this checkout when the project is php-qa-ci.
+PROGRAM="$PROJECT_ROOT/vendor/lts/php-qa-ci/bin/check-commit-message"
+if [[ ! -f "$PROGRAM" ]] && [[ -f "$PROJECT_ROOT/git-hooks/commit-msg-changelog-trailer" ]]; then
+    PROGRAM="$PROJECT_ROOT/bin/check-commit-message"
+fi
+
+if [[ ! -f "$PROGRAM" ]]; then
+    echo "NOTE: php-qa-ci's bin/check-commit-message was not found, so the commit-msg hook checks nothing." >&2
+    exit 0
+fi
+
+trailers="$(git interpret-trailers --parse --unfold --no-divider "$1")"
+XDEBUG_MODE=off php -d display_errors=stderr "$PROGRAM" "$PROJECT_ROOT" "$1" "$trailers"

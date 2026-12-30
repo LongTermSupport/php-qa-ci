@@ -54,6 +54,9 @@ The reason is mandatory and must say why in at least two words: a bare `Changelo
 with such a line ([docs/tools/changelog.md](../docs/tools/changelog.md#what-it-checks)). Do not use the trailer to skip an entry that is merely tedious: if a
 consumer's build, output or install can differ, it needs an entry.
 
+A clone of php-qa-ci itself gets the commit-msg hook that stops a misplaced line by copying it:
+`cp git-hooks/commit-msg-changelog-trailer .git/hooks/commit-msg` (it must stay executable).
+
 ## How a release happens
 
 This is the release pull request pattern of release-please and changesets. The difference is that

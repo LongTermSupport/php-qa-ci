@@ -25,6 +25,10 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+### Added
+
+- **A git commit-msg hook stops a `Changelog:` line that git would not read as a trailer**, before the commit is pushed. The skills deploy installs it at `.git/hooks/commit-msg`, unless another tool's hook is there; it does nothing in a project with no `## Unreleased` section.
+
 ### Changed — breaking
 
 - **A malformed setting refuses the run, and can newly fail one that passed.** `mutationScoreIndicator=85%` enforced the default, and `QA_READONLY=yes` left the run writable. A switch takes `1`, `true`, `0` or `false`, and a number takes digits; `CI` and `GITHUB_ACTIONS` are excepted.

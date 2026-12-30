@@ -97,6 +97,10 @@ The section ends at the next `##` heading. Released sections below it are not ch
    release tag, they are listed in the report and do not fail it, because history already merged
    is not rewritten.
 
+The git commit-msg hook the skills deploy installs (`git-hooks/commit-msg-changelog-trailer`)
+judges the message of a commit in the same way while it can still be edited, in any project whose
+`CHANGELOG.md` has a `## Unreleased` section.
+
 History the check cannot read fails it, with the fetch that supplies it: a shallow clone, a
 default branch the clone cannot name, a target branch or release tag it does not have, a missing
 merge base. A check that passed on no evidence would be indistinguishable from one that looked.
