@@ -29,11 +29,17 @@ the release and its tag. The full rules are in
 
 - **The base-gate check reads a quoted `needs` or `uses` key.** A job calling a reusable workflow with `"uses":` is now judged and fails when it does not depend on the gate (it passed unread), and a job listing the gate under `"needs":` is no longer reported.
 
+- **A Rector config of your own can now stop the Rector lane, or upgrade nothing.** This covers `qaConfig/rector.php`, `rector.php` and a copy of the shipped `rector-php85.php`. Rector 2.9 removed `SetList::EARLY_RETURN`, `SetList::IF`, `SetList::INSTANCEOF`, `SetList::NAMING`, `SetList::PHP_POLYFILLS` and every `SetList::PHP_52` to `SetList::PHP_86`, so a config naming one fails on an undefined constant: delete the line. For the rules of `IF`, `INSTANCEOF`, `NAMING` or `EARLY_RETURN`, Rector offers `withPreparedSets(if: true, instanceOf: true, naming: true, earlyReturn: true)`; there is no replacement for `PHP_POLYFILLS`. `LevelSetList::UP_TO_PHP_*` still exists but holds no rules, so such a config passes having upgraded nothing: delete it too. For the PHP upgrade rules, a config that is a closure taking `$rectorConfig` adds `RectorConfig::configure()->withPhpSets(php85: true)($rectorConfig);`, and one that returns `RectorConfig::configure()` chains `->withPhpSets(php85: true)` onto it. The copy shipped up to 85.20.0 names both `SetList::EARLY_RETURN`, whose rules are in `SetList::CODE_QUALITY`, and `LevelSetList::UP_TO_PHP_85`.
+
+- **A new always-on rule, `phpqaci.plainPrettyPrinter`,** flags `new PhpParser\PrettyPrinter\Standard` in a class under a `PHPStan` namespace: take `PHPStan\Node\Printer\Printer` by constructor injection, or a rule aborts the run once bleeding edge is on.
+
+- **The `vendor/bin/phpstan`, `php-cs-fixer`, `infection` and `composer-require-checker` stubs exit 126, not 1.** They run nothing, and the hooks daemon (3.80.12 and later) reads 126 as "not checked", so an edit of a PHP file is no longer reported as a lint failure. Upgrade an older daemon.
+
+- **A pull request is judged against the default branch's release range too.** The changelog lane now also checks everything since the newest release tag, so a watched change nobody recorded fails on the pull request that follows it, not only on the default branch. Add the missing entry, or the `Changelog: none` trailer. A clone with no release tag reports that range as not judged.
+
 ### Added
 
 - **`withMarkdownLinksPaths()` has the markdown links lane check more than `README.md` and `docs/`.** Nothing changes for a project that does not call it.
-
-- **`phpqaci.plainPrettyPrinter`** flags `new PhpParser\PrettyPrinter\Standard` in a class under a `PHPStan` namespace: take `PHPStan\Node\Printer\Printer` by constructor injection, or a rule aborts the run once bleeding edge is on.
 
 ### Fixed
 
@@ -45,7 +51,7 @@ the release and its tag. The full rules are in
 
 - **The shipped Composer Require Checker config finds the `Safe\` functions again on `thecodingmachine/safe` 3.5.** Three of its scan files are not in that release, and the checker skips a missing file without saying so. Those three entries now name `generated/8.*/`. A `qaConfig/composerRequireChecker.json` of your own keeps its paths; [Version Pins](docs/tools/versionPins.md) reports the stale ones.
 
-- **The PHP 8.5 Rector config applies the PHP upgrade sets again on Rector 2.9.** `LevelSetList::UP_TO_PHP_85` holds no rules there, so the run passed having upgraded nothing. The config now calls `withPhpSets(php85: true)`. If your `qaConfig/rector.php` names any `LevelSetList::UP_TO_PHP_*` constant, replace it with `RectorConfig::configure()->withPhpSets(php85: true)($rectorConfig);`.
+- **The PHP 8.5 Rector config applies the PHP upgrade sets again on Rector 2.9.** `LevelSetList::UP_TO_PHP_85` holds no rules there, so the run passed having upgraded nothing. The config now calls `withPhpSets(php85: true)`. A config of your own needs a change: see "Changed — breaking".
 
 - **The PHP 8.5 Rector config no longer rewrites string class names to `::class`.** Rector 2.9 also rewrites a name inside a longer string, naming classes PHPStan then cannot find, so `StringClassNameToClassConstantRector` is skipped.
 
@@ -61,13 +67,9 @@ the release and its tag. The full rules are in
 
 - **php-qa-ci no longer advises a `lint_on_edit` override for the hooks daemon**: not in the `vendor/bin/phpstan` stub, not at deploy time and not in the `<phpqaci>` block, which loses its lint integration section on the next `composer update`. An override you added keeps working.
 
-- **The `vendor/bin/phpstan`, `php-cs-fixer`, `infection` and `composer-require-checker` stubs exit 126, not 1.** They run nothing, and the hooks daemon (3.80.12 and later) reads 126 as "not checked", so an edit of a PHP file is no longer reported as a lint failure. Upgrade an older daemon.
-
 - **The `php-qa-ci.yml` workflow template keeps its test-result and coverage artefacts 2 days, not 7.** A run's `test-results-*` and `coverage-*` downloads are gone after that. A workflow already copied from the template is not rewritten: set `retention-days: 2` on its two upload steps.
 
 - **The shipped workflow templates pin newer actions:** setup-php 2.41.0, sticky-pull-request-comment 4.0.2 and create-pull-request 8.1.4. A workflow you already installed is never overwritten: copy the pins into it from `templates/github-actions/`.
-
-- **A pull request is judged against the default branch's release range too.** The changelog lane now also checks everything since the newest release tag, so a watched change nobody recorded fails on the pull request that follows it, not only on the default branch. A clone with no release tag reports that range as not judged.
 
 - **Bundled tool versions updated** by the dependency update: phpstan/phpstan (in rector.phar) 2.3.6 → 2.4.1; rector/rector 2.8.5 → 2.9.8.
 
