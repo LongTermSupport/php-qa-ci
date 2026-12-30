@@ -237,6 +237,24 @@ final class BranchNamePolicyToolTest extends TestCase
         self::assertStringContainsString('Detached HEAD', $this->factory->output->fetch());
     }
 
+    /** A repository git will not read is not a detached HEAD, and its branch is unjudged. */
+    #[Test]
+    public function aRepositoryGitRefusesToReadFailsWithItsAnswer(): void
+    {
+        $this->factory->project->write('.git/HEAD', "ref: refs/heads/main\n");
+        $this->factory->processes->willFail(128, "fatal: detected dubious ownership in repository\n");
+
+        $result = new BranchNamePolicyTool()->run($this->factory->context());
+
+        self::assertSame(ToolOutcomeEnum::Failed, $result->outcome);
+        self::assertSame('git could not read the repository', $result->summary);
+        self::assertStringStartsWith(
+            'git cannot read the repository at ' . $this->factory->project->path . ", so no branch name was judged:\n"
+            . "fatal: detected dubious ownership in repository\n",
+            $this->factory->output->fetch(),
+        );
+    }
+
     /**
      * What every run on a branch prints before its verdict, with `main` detected as the default branch.
      */

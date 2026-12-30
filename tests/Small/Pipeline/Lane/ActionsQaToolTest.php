@@ -172,6 +172,24 @@ final class ActionsQaToolTest extends TestCase
         self::assertStringContainsString('not a git work tree', $result->summary);
     }
 
+    /** A repository git will not read is no reason to say nothing was wrong. */
+    #[Test]
+    public function aRepositoryGitRefusesToReadFailsWithItsAnswer(): void
+    {
+        $this->factory->project->write('.git/HEAD', "ref: refs/heads/main\n");
+        $this->factory->processes->willFail(128, "fatal: detected dubious ownership in repository\n");
+
+        $result = $this->tool()->run($this->context());
+
+        self::assertSame(ToolOutcomeEnum::Failed, $result->outcome);
+        self::assertSame('git could not list the project files', $result->summary);
+        self::assertStringStartsWith(
+            'git cannot read the repository at ' . $this->factory->project->path . ", so no workflow was checked:\n"
+            . "fatal: detected dubious ownership in repository\n",
+            $this->factory->output->fetch(),
+        );
+    }
+
     /** A project with no workflows needs no bundle: it skips before the install is even looked at. */
     #[Test]
     public function aProjectWithNoTrackedWorkflowsSkipsWithAReasonWithoutTheBundle(): void
