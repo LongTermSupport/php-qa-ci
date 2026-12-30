@@ -55,7 +55,7 @@ guide.
 - The class set comes from
   [`phparkitect-class-set.php`](../../configDefaults/generic/phparkitect-class-set.php), a
   factory both the default entry config and the template call with the source directory. It
-  leaves out `Generated`, each `withArkitectExcludedPaths()` glob (matched anywhere below `src/`,
+  leaves out each directory named exactly `Generated`, each `withArkitectExcludedPaths()` glob (matched anywhere below `src/`,
   as arkitect matches it) and each `withIgnoredPaths()` path, anchored: ignoring `src/Legacy`
   drops `src/Legacy/` and keeps `src/Domain/Legacy/`.
 
