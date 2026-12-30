@@ -31,13 +31,13 @@ the release and its tag. The full rules are in
 
 - **The base-gate check no longer passes these workflows,** so a green `versionPins` lane can now fail: a job that runs after a failed gate through `always()`, `cancelled()` or `failure()`; a gate step that sets `continue-on-error`, ends `|| true` or never runs for a pull request; a gate that is only echoed; `composer -n install`, `composer i`, `composer run qa`, `bin/qa;`, `Shivammathur/setup-php`, and steps or commands taken through a YAML alias, in a job that does not need the gate.
 
-- **`phpqaci.plainPrettyPrinter` also reports a printer named by a constant expression or written in another letter case,** and reads the `PHPStan` namespace segment in any case.
+- **`phpqaci.plainPrettyPrinter` also reports a printer named by a constant expression or written in another letter case,** and reads the `PHPStan` namespace segment in any case, so a `phpstan` lane that passed can now fail.
 
-- **The markdown links lane enters linked directories inside a path named by `withMarkdownLinksPaths()`,** so a broken link there now fails.
+- **The markdown links lane enters linked directories inside a path named by `withMarkdownLinksPaths()`,** so a broken link there now fails a lane that passed.
 
 - **The `analysedPaths` lane fails where it passed or skipped unread.** A repository git will not read (a checkout owned by another user, say) now fails instead of skipping: fix the ownership, or name the directory in git's `safe.directory`. PHP inside a submodule named in `.gitmodules` is now counted: analyse it, declare it or ignore it.
 
-- **The justification check reads `ignoreErrors!:` and `parameters!:`.** Entries under a key with NEON's `!` suffix were not checked: justify each one.
+- **The justification check reads `ignoreErrors!:` and `parameters!:`.** Entries under a key with NEON's `!` suffix were not checked, so a lane that passed can now fail: justify each one.
 
 ### Fixed
 
