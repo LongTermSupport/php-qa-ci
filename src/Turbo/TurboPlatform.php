@@ -8,7 +8,7 @@ use Safe\Exceptions\FilesystemException;
 
 /**
  * The axes that pick PHPStan's Turbo binary for a host: operating system, CPU, C library, PHP
- * minor version and thread safety. It names the paths under `turbo-ext/` where phpstan.phar looks
+ * minor version, thread safety and debug build. It names the paths under `turbo-ext/` where phpstan.phar looks
  * for the host's binary and its core, as upstream spells them. A host upstream builds nothing for (Windows, an Intel Mac, an unknown CPU or libc) is
  * unsupported: PHPStan runs there without Turbo. So is a debug PHP, on which the phar loads no extension.
  *

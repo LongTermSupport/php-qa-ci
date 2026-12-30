@@ -74,7 +74,7 @@ final class TurboPlatformAgreesWithShippedPharTest extends TestCase
         foreach ($cases as $index => [$os, $machine, $maps, $alpine, $zts]) {
             self::assertSame(
                 $pharCores[$index],
-                TurboPlatform::fromProcess($os, $machine, $maps, $alpine, $zts)->corePath(),
+                TurboPlatform::fromProcess($os, $machine, $maps, $alpine, $zts, false)->corePath(),
                 'the phar and php-qa-ci disagree for ' . \Safe\json_encode($cases[$index]),
             );
         }
