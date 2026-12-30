@@ -105,7 +105,7 @@ final class WorkflowBaseGateDetectorDuplicateKeyTest extends TestCase
     #[Test]
     public function aSecondJobsKeyIsNamedEvenWhenTheFirstCannotBeRead(): void
     {
-        $findings = $this->check($this->head(self::PULL_REQUEST) . "jobs: *first\n" . self::JOBS_LINE . self::GATELESS_JOB);
+        $findings = $this->check($this->head(self::PULL_REQUEST) . "jobs: *first\njobs: {}\n");
 
         self::assertCount(1, $findings);
         self::assertStringContainsString(self::TWICE, $findings[0]);
