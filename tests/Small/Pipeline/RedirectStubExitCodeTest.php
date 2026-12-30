@@ -32,7 +32,7 @@ final class RedirectStubExitCodeTest extends TestCase
         $process->run();
 
         self::assertSame(126, $process->getExitCode());
-        self::assertStringContainsString('is managed by php-qa-ci. Run it via the QA pipeline', strtok($process->getOutput(), "\n") ?: '');
+        self::assertStringContainsString('is managed by php-qa-ci. Run it via the QA pipeline', explode("\n", $process->getOutput())[0]);
     }
 
     /** @return iterable<string, array{string}> */
