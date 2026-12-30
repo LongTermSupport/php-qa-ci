@@ -98,7 +98,7 @@ final readonly class TurboPlatform
      * extension when it runs PHPStan, and it need not be this one. Where it does not answer,
      * PHPStan does not run under it either, and the running PHP's platform stands.
      *
-     * @throws RuntimeException when a signal kills it, which is not an answer to pass over
+     * @throws RuntimeException when a signal kills it or it hangs, which is not an answer to pass over
      */
     public static function ofPhp(string $phpBinary): self
     {
@@ -111,8 +111,8 @@ final readonly class TurboPlatform
                 $phpBinary,
                 $signaled->getSignal(),
             ), 0, $signaled);
-        } catch (ProcessTimedOutException) {
-            return self::fromRuntime();
+        } catch (ProcessTimedOutException $timedOut) {
+            throw new RuntimeException($phpBinary . ' did not answer when asked for its platform', 0, $timedOut);
         }
 
         $said = $process->getOutput();

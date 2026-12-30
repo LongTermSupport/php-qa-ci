@@ -26,6 +26,9 @@ final class TurboPlatformTest extends TestCase
 {
     private const string PHP_MINOR = '8.5';
 
+    /** The file name of a stand-in PHP binary. */
+    private const string FAKE_PHP = 'php';
+
     private const string LINUX_GNU_X86_64 = 'linux-gnu-x86_64';
 
     private const string BINARY_85 = 'phpstan_turbo-8.5.so';
@@ -141,7 +144,7 @@ final class TurboPlatformTest extends TestCase
     {
         $tmp = TempDir::create('turbo-platform-of-php');
         try {
-            $php = $tmp->write('php', "#!/bin/bash\necho '"
+            $php = $tmp->write(self::FAKE_PHP, "#!/bin/bash\necho '"
                 . '{"os":"Linux","machine":"aarch64","musl":true,"alpine":false,"minor":"8.4","zts":true,"debug":false}'
                 . "'\n");
             \Safe\chmod($php, 0o755);
@@ -165,27 +168,10 @@ final class TurboPlatformTest extends TestCase
     {
         $tmp = TempDir::create('turbo-platform-no-answer');
         try {
-            $php = $tmp->write('php', $script);
+            $php = $tmp->write(self::FAKE_PHP, $script);
             \Safe\chmod($php, 0o755);
 
             self::assertSame(TurboPlatform::fromRuntime()->describe(), TurboPlatform::ofPhp($php)->describe());
-        } finally {
-            $tmp->remove();
-        }
-    }
-
-    #[Test]
-    public function aPhpASignalKillsIsReportedByName(): void
-    {
-        $tmp = TempDir::create('turbo-platform-killed');
-        try {
-            $php = $tmp->write('php', "#!/bin/bash\nkill -KILL $$\n");
-            \Safe\chmod($php, 0o755);
-
-            $this->expectException(RuntimeException::class);
-            $this->expectExceptionMessageIsOrContains($php . ' was killed by signal 9');
-
-            TurboPlatform::ofPhp($php);
         } finally {
             $tmp->remove();
         }
@@ -197,6 +183,23 @@ final class TurboPlatformTest extends TestCase
         yield 'it fails' => ["#!/bin/bash\nexit 1\n"];
 
         yield 'it prints something else' => ["#!/bin/bash\necho hello\n"];
+    }
+
+    #[Test]
+    public function aPhpASignalKillsIsReportedByName(): void
+    {
+        $tmp = TempDir::create('turbo-platform-killed');
+        try {
+            $php = $tmp->write(self::FAKE_PHP, "#!/bin/bash\nkill -KILL $$\n");
+            \Safe\chmod($php, 0o755);
+
+            $this->expectException(RuntimeException::class);
+            $this->expectExceptionMessageIsOrContains($php . ' was killed by signal 9');
+
+            TurboPlatform::ofPhp($php);
+        } finally {
+            $tmp->remove();
+        }
     }
 
     #[Test]
