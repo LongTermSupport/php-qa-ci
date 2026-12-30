@@ -6,7 +6,6 @@ namespace LTS\PHPQA\PHPStan;
 
 use InvalidArgumentException;
 use LTS\PHPQA\Arkitect\ActiveArkitectRules;
-use LTS\PHPQA\Arkitect\Dto\ActiveArkitectRuleDto;
 use LTS\PHPQA\Arkitect\Dto\ActiveArkitectRulesDto;
 use LTS\PHPQA\PHPStan\Dto\ActiveDefencesListingDto;
 use LTS\PHPQA\PHPStan\Dto\ActiveRuleEntryDto;
@@ -221,14 +220,7 @@ final readonly class ActiveRulesLister
             'arkitect'      => [
                 'configPath' => $listing->arkitect->configPath,
                 'note'       => $listing->arkitect->note,
-                'rules'      => array_map(static fn (ActiveArkitectRuleDto $rule): array => [
-                    'identifier' => $rule->identifier,
-                    'summary'    => $rule->summary,
-                    'because'    => $rule->because,
-                    'docPath'    => $rule->docPath,
-                    'that'       => $rule->that,
-                    'should'     => $rule->should,
-                ], $listing->arkitect->rules),
+                'rules'      => $listing->arkitect->rules,
             ],
             'pipelineLanes' => $lanes,
             'projectRecord' => $projectRecord,
