@@ -26,7 +26,6 @@ final class TurboPlatformTest extends TestCase
 {
     private const string PHP_MINOR = '8.5';
 
-    /** The file name of a stand-in PHP binary. */
     private const string FAKE_PHP = 'php';
 
     private const string LINUX_GNU_X86_64 = 'linux-gnu-x86_64';

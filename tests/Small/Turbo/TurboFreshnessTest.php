@@ -174,11 +174,6 @@ final class TurboFreshnessTest extends TestCase
         self::assertStringContainsString($binary . self::MISSING, (string)new TurboFreshness()->problem($this->pharDir->path));
     }
 
-    private function freshness(): TurboFreshness
-    {
-        return new TurboFreshness(new TurboPlatform('Linux', 'x86_64', 'gnu', '8.5', false));
-    }
-
     /** The PHP a lane names is the one whose binary is judged, here a musl ZTS one. */
     #[Test]
     public function theNamedPhpsBinaryIsTheOneJudged(): void
@@ -193,6 +188,11 @@ final class TurboFreshnessTest extends TestCase
         $this->pharDir->write(self::MANIFEST, new TurboManifest(self::VERSION, $pins)->toJson());
 
         self::assertStringContainsString($binary . self::MISSING, (string)new TurboFreshness()->problem($this->pharDir->path, $php));
+    }
+
+    private function freshness(): TurboFreshness
+    {
+        return new TurboFreshness(new TurboPlatform('Linux', 'x86_64', 'gnu', '8.5', false));
     }
 
     private function pin(): void
