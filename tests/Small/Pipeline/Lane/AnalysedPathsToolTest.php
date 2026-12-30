@@ -66,6 +66,10 @@ final class AnalysedPathsToolTest extends TestCase
 
     private const string ROOT_SCRIPT = 'rector.php';
 
+    private const string GIT = 'git';
+
+    private const string REFUSAL = "fatal: detected dubious ownership in repository\n";
+
     private const string IDENTIFIER_FOOTER = "\n🪪  phpqaci.analysedPaths  (vendor/bin/rule-doc phpqaci.analysedPaths)\n";
 
     private ContextFactory $factory;
@@ -365,7 +369,7 @@ final class AnalysedPathsToolTest extends TestCase
         new AnalysedPathsTool()->run($this->factory->context());
 
         $probe = $this->factory->processes->lastSpec();
-        self::assertSame(['git', 'ls-files', '-z', '--cached', '--others', '--exclude-standard'], $probe->command);
+        self::assertSame([self::GIT, 'ls-files', '-z', '--cached', '--others', '--exclude-standard'], $probe->command);
         self::assertSame($this->factory->project->path, $probe->cwd);
         self::assertFalse($probe->streamOutput);
     }
@@ -386,8 +390,8 @@ final class AnalysedPathsToolTest extends TestCase
     public function aRepositoryGitRefusesToReadFailsWithItsAnswer(): void
     {
         $this->factory->project->write('.git/HEAD', "ref: refs/heads/main\n");
-        $this->factory->processes->willFail(128, "fatal: detected dubious ownership in repository\n");
-        $this->factory->processes->willFail(128, "fatal: detected dubious ownership in repository\n");
+        $this->factory->processes->willFail(128, self::REFUSAL);
+        $this->factory->processes->willFail(128, self::REFUSAL);
 
         $result = new AnalysedPathsTool()->run($this->factory->context());
 
@@ -395,12 +399,12 @@ final class AnalysedPathsToolTest extends TestCase
         self::assertSame('git could not list the project files', $result->summary);
         self::assertSame(
             "git cannot list the files of this repository, so no PHP in it is accounted for:\n"
-            . "fatal: detected dubious ownership in repository\n"
+            . self::REFUSAL
             . self::IDENTIFIER_FOOTER,
             $this->factory->output->fetch(),
         );
         $asked = $this->factory->processes->lastSpec();
-        self::assertSame(['git', 'rev-parse', '--is-inside-work-tree'], $asked->command);
+        self::assertSame([self::GIT, 'rev-parse', '--is-inside-work-tree'], $asked->command);
         self::assertSame($this->factory->project->path, $asked->cwd);
         self::assertFalse($asked->streamOutput);
     }
@@ -472,7 +476,7 @@ final class AnalysedPathsToolTest extends TestCase
     /** @return list<string> the argv that asks git whether it ignores the path */
     private function checkIgnore(string $path): array
     {
-        return ['git', ...['check-ignore', '--quiet', '--no-index', '--', $path]];
+        return [self::GIT, ...['check-ignore', '--quiet', '--no-index', '--', $path]];
     }
 
     private function tracked(string ...$files): void
