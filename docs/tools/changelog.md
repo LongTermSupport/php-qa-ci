@@ -98,8 +98,9 @@ The section ends at the next `##` heading. Released sections below it are not ch
    is not rewritten.
 
 The git commit-msg hook the skills deploy installs (`git-hooks/commit-msg-changelog-trailer`)
-judges the message of a commit in the same way while it can still be edited, in any project whose
-`CHANGELOG.md` has a `## Unreleased` section.
+stops a commit whose misplaced line starts `Changelog: none`, while the message can still be
+edited, in any project whose `CHANGELOG.md` has a `## Unreleased` section. Where no `php` can run
+the check it prints a `NOTE` and lets the commit through; the lane still judges it.
 
 History the check cannot read fails it, with the fetch that supplies it: a shallow clone, a
 default branch the clone cannot name, a target branch or release tag it does not have, a missing

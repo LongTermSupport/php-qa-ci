@@ -16,6 +16,12 @@ use Symfony\Component\Console\Output\OutputInterface;
  */
 final readonly class CommitMessageTrailerCheck
 {
+    /**
+     * The exit code that blocks the commit. Its own, so the hook can tell it from a PHP that
+     * could not run the check at all, which must not stop anyone committing.
+     */
+    public const int BLOCKED = 3;
+
     private const string CHANGELOG = '/CHANGELOG.md';
 
     /** Git's `commit -v` line, below which nothing is part of the message. */
@@ -29,7 +35,11 @@ final readonly class CommitMessageTrailerCheck
         }
 
         $changelogTrailers = implode("\n", \Safe\preg_grep('/^Changelog[ \t]*:/i', explode("\n", $trailers)));
-        $misplaced         = new ChangelogTrailers()->misplaced(self::body(\Safe\file_get_contents($messageFile)), $changelogTrailers);
+        $misplaced         = \Safe\preg_grep(
+            // Only a line meant as a declaration: prose about a changelog is not one.
+            '/^Changelog[ \t]*:\s*none\b/i',
+            new ChangelogTrailers()->misplaced(self::body(\Safe\file_get_contents($messageFile)), $changelogTrailers),
+        );
         if ([] === $misplaced) {
             return 0;
         }
@@ -41,7 +51,7 @@ final readonly class CommitMessageTrailerCheck
 
         $errors->writeln('Move it into the last paragraph, with Co-Authored-By: and the other trailers, with no blank line between them.', OutputInterface::OUTPUT_RAW);
 
-        return 1;
+        return self::BLOCKED;
     }
 
     private static function keepsAChangelog(string $projectRoot): bool
