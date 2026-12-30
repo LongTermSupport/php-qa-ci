@@ -168,7 +168,7 @@ final readonly class QaConfigBuilder
             minCoveredMsi: $env->int('coveredCodeMSI', 80),
             infectionDiffMode: $diffMode,
             infectionDiffBase: InfectionDiffModeEnum::Ref === $diffMode ? $diffBase : null,
-            infectionDiffCoveredMsi: $env->intOrNull('infectionDiffCoveredMsi'),
+            infectionDiffCoveredMsi: $env->optionalInt('infectionDiffCoveredMsi'),
             useComposerAudit: $env->bool('useComposerAudit', true),
             typeCoverage: new TypeCoverageOptionsDto(),
             useArkitect: $env->bool('useArkitect', true),

@@ -71,7 +71,7 @@ final readonly class TerseReporter
         $this->stdout->writeln('No analysis ran and no report was written; a report already on disk is from an earlier run.');
     }
 
-    /** The tool died.The report records it too, so the agent has one place to look. */
+    /** The tool died. The report records it too, so the agent has one place to look. */
     public function crashed(string $tool, string $reason, string $reportPath): void
     {
         $this->stdout->writeln(\sprintf('%s: %s — %s', $this->heading($tool), AgentStatusEnum::Crashed->value, $reason));

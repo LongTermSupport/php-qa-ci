@@ -623,7 +623,7 @@ final class QaApplicationTest extends TestCase
     #[Test]
     public function aRefusedSettingInAgentModeByEnvironmentIsSaidOnStdout(): void
     {
-        self::assertSame(1, $this->qa(['QA_AGENT_MODE' => '1', 'coveredCodeMSI' => '90.5'], self::DASH_T, self::PROBE));
+        self::assertSame(1, $this->qa(['PHPQACI_AGENT_MODE' => '1', 'coveredCodeMSI' => '90.5'], self::DASH_T, self::PROBE));
 
         self::assertStringContainsString('coveredCodeMSI="90.5" is not a whole number', $this->stdout);
     }

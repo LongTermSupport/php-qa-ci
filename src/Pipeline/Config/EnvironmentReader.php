@@ -76,9 +76,15 @@ final readonly class EnvironmentReader
     /** The whole number, or the default when absent. Anything else is refused. */
     public function int(string $name, int $default): int
     {
+        return $this->optionalInt($name) ?? $default;
+    }
+
+    /** The whole number, or null when absent. Anything else is refused. */
+    public function optionalInt(string $name): ?int
+    {
         $value = $this->string($name);
         if (null === $value) {
-            return $default;
+            return null;
         }
 
         return $this->intOrNull($name) ?? $this->refuse($name, $value, 'a whole number');
