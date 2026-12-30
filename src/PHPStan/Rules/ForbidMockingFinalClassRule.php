@@ -12,6 +12,7 @@ use PHPStan\Analyser\Scope;
 use PHPStan\Reflection\ReflectionProvider;
 use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleErrorBuilder;
+use PHPUnit\Framework\TestCase;
 
 /**
  * Forbids createStub() and createMock() on final classes in PHPUnit tests.
@@ -59,6 +60,10 @@ final readonly class ForbidMockingFinalClassRule implements Rule
     public function processNode(Node $node, Scope $scope): array
     {
         if (!$node instanceof MethodCall && !$node instanceof StaticCall) {
+            return [];
+        }
+
+        if ($node instanceof StaticCall && !$this->isPhpunitCall($node, $scope)) {
             return [];
         }
 
@@ -131,5 +136,25 @@ final readonly class ForbidMockingFinalClassRule implements Rule
                 ->identifier(self::IDENTIFIER)
                 ->build(),
         ];
+    }
+
+    /**
+     * Whether a static call reaches PHPUnit's method: written `self::`, `static::` or `parent::`,
+     * or naming a TestCase. Another class's `createStub()` is its own.
+     */
+    private function isPhpunitCall(StaticCall $call, Scope $scope): bool
+    {
+        if (!$call->class instanceof Node\Name) {
+            return false;
+        }
+
+        if (\in_array($call->class->toLowerString(), ['self', 'static', 'parent'], true)) {
+            return true;
+        }
+
+        $name = $scope->resolveName($call->class);
+
+        return $this->reflectionProvider->hasClass($name)
+            && $this->reflectionProvider->getClass($name)->is(TestCase::class);
     }
 }
