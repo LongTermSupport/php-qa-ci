@@ -35,7 +35,7 @@ the release and its tag. The full rules are in
 
 ### Fixed
 
-- **The markdown format lane honours the hooks daemon's `exclude_paths` in a monorepo.** It handed the daemon paths relative to the project, so a daemon config above the project was not found and an excluded file could be rewritten.
+- **The markdown format lane honours the hooks daemon's `exclude_paths` in a monorepo.** It handed the daemon paths relative to the project, so a daemon config above the project was not found and files under an excluded directory could be rewritten. A file the lane names itself, such as `README.md`, is formatted whether excluded or not.
 
 - **A loaded host no longer fails the PHP CS Fixer lane with a worker timeout.** The shipped `php_cs.php` gives each worker 600 seconds, not 120. A `qaConfig/php_cs.php` of your own keeps its setting: pass `ParallelConfigFactory::detect(null, 600)`.
 
