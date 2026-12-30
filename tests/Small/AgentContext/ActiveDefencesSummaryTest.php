@@ -26,6 +26,7 @@ use PHPUnit\Framework\TestCase;
 #[UsesClass(ActiveDefencesListingDto::class)]
 #[UsesClass(ActiveRuleEntryDto::class)]
 #[UsesClass(PipelineLaneDto::class)]
+#[UsesClass(\LTS\PHPQA\Arkitect\Dto\ActiveArkitectRulesDto::class)]
 #[Small]
 final class ActiveDefencesSummaryTest extends TestCase
 {

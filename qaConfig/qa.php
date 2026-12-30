@@ -99,6 +99,7 @@ return static fn (QaConfigBuilder $qa): QaConfigBuilder => $qa
     ->withDeadCodeEntryPoints(
         'bin/actions-qa-install',
         'bin/arkitect-rule',
+        'bin/arkitect-rules-dump',
         'bin/autoload-included-files',
         'bin/bootstrap.php',
         'bin/changelog-release',

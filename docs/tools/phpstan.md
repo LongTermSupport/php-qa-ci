@@ -350,7 +350,8 @@ Two commands ship for working with a single rule:
   green full run.
 
 To list every defence active in the project — without running PHPStan — use
-`vendor/bin/rules [project-root] [--json]`. See the [identifier index](../phpstan-rules/README.md)
+`vendor/bin/rules [project-root] [--json]`. It also lists each
+[PHPArkitect rule](phpArkitect.md#which-rules-are-active). See the [identifier index](../phpstan-rules/README.md)
 for the full description.
 
 See the README "Configuring RequireSensitiveParameterAttributeRule" section for the full config keys and defaults.

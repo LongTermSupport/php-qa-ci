@@ -28,6 +28,7 @@ use Symfony\Component\Console\Output\NullOutput;
 #[\PHPUnit\Framework\Attributes\UsesClass(PipelineLaneDto::class)]
 #[\PHPUnit\Framework\Attributes\UsesClass(ProjectRecordEntryDto::class)]
 #[\PHPUnit\Framework\Attributes\UsesClass(\LTS\PHPQA\PHPStan\RuleDocResolver::class)]
+#[\PHPUnit\Framework\Attributes\UsesClass(\LTS\PHPQA\Arkitect\Dto\ActiveArkitectRulesDto::class)]
 #[\PHPUnit\Framework\Attributes\Small]
 final class ActiveRulesListerRenderTest extends TestCase
 {
@@ -60,6 +61,9 @@ final class ActiveRulesListerRenderTest extends TestCase
                   summary:    no summary (no IDENTIFIER constant declared)
                   doc:        documented by vendor/rules; its findings carry PHPStan identifiers, which bin/rule-doc routes
 
+            PHPArkitect rules:
+              (none)
+
             Pipeline lanes (every lane bin/qa registers, minus phpstan — covered above):
               - laneWithPhaseAndOptIn [staticAnalysis]: Lane summary one.
                   identifier: phpqaci.laneWithPhaseAndOptIn
@@ -87,6 +91,9 @@ final class ActiveRulesListerRenderTest extends TestCase
             Active defences (from /fixture/qaConfig/phpstan.neon)
 
             PHPStan rules:
+              (none)
+
+            PHPArkitect rules:
               (none)
 
             Pipeline lanes (every lane bin/qa registers, minus phpstan — covered above):
@@ -139,6 +146,11 @@ final class ActiveRulesListerRenderTest extends TestCase
                         'docPath'    => null,
                         'package'    => 'vendor/rules',
                     ],
+                ],
+                'arkitect'      => [
+                    'configPath' => null,
+                    'note'       => null,
+                    'rules'      => [],
                 ],
                 'pipelineLanes' => [
                     [
