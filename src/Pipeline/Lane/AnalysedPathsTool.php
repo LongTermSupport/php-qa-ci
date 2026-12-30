@@ -222,7 +222,7 @@ final readonly class AnalysedPathsTool implements ToolInterface
 
             foreach (explode("\0", $listing->output) as $file) {
                 $path = $directory . self::SEPARATOR . $file;
-                if (!str_starts_with($file, 'vendor/') && is_file($path)) {
+                if (!str_starts_with($path, $directory . '/vendor/') && is_file($path)) {
                     $files[] = substr($path, \strlen($root));
                 }
             }
