@@ -70,7 +70,7 @@ The pipeline runs three Rector configurations in order:
 
 1. **rector-safe.php** -- Converts standard PHP functions to `thecodingmachine/safe` equivalents
 2. **rector-phpunit.php** -- Applies PHPUnit modernisation rules to the test directory
-3. **rector-php85.php** -- Applies PHP 8.5 migration rules, `LevelSetList::UP_TO_PHP_85` (skipped if a project-specific `rector.php` exists)
+3. **rector-php85.php** -- Applies PHP 8.5 migration rules, `withPhpSets(php85: true)` (skipped if a project-specific `rector.php` exists)
 
 ### Project-Specific Rector Configuration
 
