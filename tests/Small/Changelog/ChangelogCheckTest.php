@@ -440,6 +440,18 @@ final class ChangelogCheckTest extends TestCase
     }
 
     #[Test]
+    public function theDefaultBranchRunFailsOnAPolicyThePhpRequirementCannotResolve(): void
+    {
+        $this->project->write(ChangelogCheck::CHANGELOG, self::BASE_CHANGELOG);
+        $this->project->write(self::COMPOSER_JSON, '{"require": {"php": "^8.4 || ^8.5"}}');
+        $this->processes->willSucceed(self::NOT_SHALLOW)->willSucceed(self::ORIGIN_HEAD)->willSucceed(self::DEFAULT_BRANCH);
+
+        $result = $this->check(policy: ReleaseVersionPolicy::lockedMajorFromPhpRequirement());
+
+        self::assertSame(['composer.json require.php must be a single "^X.Y" constraint to name the release line; found "^8.4 || ^8.5"'], $result->problems);
+    }
+
+    #[Test]
     public function aHistoryProblemFailsTheCheck(): void
     {
         $this->project->write(ChangelogCheck::CHANGELOG, self::BASE_CHANGELOG);
