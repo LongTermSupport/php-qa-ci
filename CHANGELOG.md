@@ -43,7 +43,7 @@ the release and its tag. The full rules are in
 
 ### Changed
 
-- **The shipped workflow templates pin newer actions:** setup-php 2.41.0, sticky-pull-request-comment 4.0.2 and create-pull-request 8.1.4. Re-run `scripts/install-github-actions.bash` to take them.
+- **The shipped workflow templates pin newer actions:** setup-php 2.41.0, sticky-pull-request-comment 4.0.2 and create-pull-request 8.1.4. A workflow you already installed is never overwritten: copy the pins into it from `templates/github-actions/`.
 
 - **A pull request is judged against the default branch's release range too.** The changelog lane now also checks everything since the newest release tag, so a watched change nobody recorded fails on the pull request that follows it, not only on the default branch. A clone with no release tag reports that range as not judged.
 
