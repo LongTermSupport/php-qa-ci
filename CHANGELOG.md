@@ -25,6 +25,12 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+### Changed — breaking
+
+- **The `analysedPaths` lane fails where it passed or skipped unread.** A repository git will not read (a checkout owned by another user, say) now fails instead of skipping: fix the ownership, or name the directory in git's `safe.directory`. PHP inside a submodule named in `.gitmodules` is now counted: analyse it, declare it or ignore it.
+
+- **The justification check reads `ignoreErrors!:` and `parameters!:`.** Entries under a key with NEON's `!` suffix were not checked: justify each one.
+
 ## 85.21.0 — 2026-12-30
 
 ### Changed — breaking
@@ -38,10 +44,6 @@ the release and its tag. The full rules are in
 - **The `vendor/bin/phpstan`, `php-cs-fixer`, `infection` and `composer-require-checker` stubs exit 126, not 1.** They run nothing, and the hooks daemon (3.80.12 and later) reads 126 as "not checked", so an edit of a PHP file is no longer reported as a lint failure. Upgrade an older daemon.
 
 - **A pull request is judged against the default branch's release range too.** The changelog lane now also checks everything since the newest release tag, so a watched change nobody recorded fails on the pull request that follows it, not only on the default branch. Add the missing entry, or the `Changelog: none` trailer. A clone with no release tag reports that range as not judged.
-
-- **The `analysedPaths` lane fails where it passed or skipped unread.** A repository git will not read (a checkout owned by another user, say) now fails instead of skipping: fix the ownership, or name the directory in git's `safe.directory`. PHP inside a submodule named in `.gitmodules` is now counted: analyse it, declare it or ignore it.
-
-- **The justification check reads `ignoreErrors!:` and `parameters!:`.** Entries under a key with NEON's `!` suffix were not checked: justify each one.
 
 ### Added
 
