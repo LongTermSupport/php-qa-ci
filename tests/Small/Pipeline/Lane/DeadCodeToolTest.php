@@ -67,6 +67,7 @@ use Symfony\Component\Console\Output\NullOutput;
 #[UsesClass(\LTS\PHPQA\Filesystem\DirectoryTree::class)]
 #[Small]
 #[UsesClass(\LTS\PHPQA\ComposerPlugin\ChildExit::class)]
+#[UsesClass(\LTS\PHPQA\ManagedSource\ManagedSourceGenerator::class)]
 final class DeadCodeToolTest extends TestCase
 {
     private const string WRAPPER = 'var/qa/' . DeadCodeTool::LOG_DIR . '/' . DeadCodeTool::WRAPPER_NEON;
@@ -314,6 +315,21 @@ final class DeadCodeToolTest extends TestCase
         $this->factory->project->write(self::COMPOSER_JSON, self::LIBRARY_TYPE);
         $this->factory->project->write(self::THING, "<?php\n\n/** @internal */\nfinal class Thing {}\n");
         $this->factory->project->write('src/README.md', "Mark the public classes @api.\n");
+
+        $config = $this->factory->builder()->withDeadCodeDetection(true)->withoutDeadCodeEntryPoints()->build();
+
+        $result = $this->tool()->run($this->factory->context($config));
+
+        self::assertSame(ToolOutcomeEnum::Failed, $result->outcome);
+        self::assertSame([], $this->factory->processes->specs);
+    }
+
+    /** #540: the generated attribute says `@api` in every project, so it declares nothing. */
+    #[Test]
+    public function theManagedSourceDoesNotDeclareALibrarysSurface(): void
+    {
+        $this->factory->project->write(self::COMPOSER_JSON, '{"type": "library", "autoload": {"psr-4": {"Acme\\\App\\\": "src/"}}}');
+        new \LTS\PHPQA\ManagedSource\ManagedSourceGenerator()->generate($this->factory->project->path);
 
         $config = $this->factory->builder()->withDeadCodeDetection(true)->withoutDeadCodeEntryPoints()->build();
 

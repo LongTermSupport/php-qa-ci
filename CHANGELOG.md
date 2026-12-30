@@ -37,6 +37,8 @@ the release and its tag. The full rules are in
 
 - **The PHPStan lane no longer aborts with bleedingEdge on.** Three shipped collectors and a helper printed expressions with a plain php-parser printer, which cannot print the node types PHPStan adds once its bleeding-edge toggles are on; they now use PHPStan's own printer.
 
+- The dead-code lane no longer reports the generated, uneditable `FactorySealedBy` attribute: its constructor and property are tagged `@api`, and the file is still analysed. Run `composer update` to regenerate it, and commit the change.
+
 - The changelog check no longer fails every branch run when the release-version policy cannot be resolved from composer.json (for example a require.php of ^8.4 || ^8.5 under the locked-major policy); a branch run reports the release range as not judged, and the default-branch run still fails on it.
 
 - **The PHP 8.5 Rector config no longer names `SetList::EARLY_RETURN`.** Rector 2.9 removed that constant, so a project on the new Rector failed the Rector lane before processing a file. The set had been empty since its rules moved into `SetList::CODE_QUALITY`, which the config already includes, so dropping it changes no result. A new test fails a shipped config that names any `SetList` constant the bundled Rector marks deprecated, one release before it is removed.
