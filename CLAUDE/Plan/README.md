@@ -68,6 +68,8 @@ CLAUDE/Plan/mkplan.bash "descriptive-kebab-name"
 
 Abandoned or shelved plans move to [Cancelled/](Cancelled/) with a matching row here.
 
+- [00028: self check explicit DI gap](Cancelled/00028-self-check-explicit-di-gap/PLAN.md) - Cancelled — the Owner's ruling: rules specific to Symfony are not run on this package, which is not a Symfony application, so there is no gap to declare (#646)
+
 - [00024: Mago alongside PHPStan](Cancelled/00024-mago-alongside-phpstan/PLAN.md) - Cancelled — shelved until Mago 2.0 (D13): Phase 0 facts kept (default-off config impossible, silent exit-0 path cases, a debugged segfault, the 211 analyser disagreements classified, edit-time PHPStan cost #219); Mago cannot carry DBF defences on its 1.x extension API; revisit tracked by #208, blocked on [carthage-software/mago#1931](https://github.com/carthage-software/mago/issues/1931)
 
 ## Legacy loose docs
