@@ -74,11 +74,6 @@ final readonly class WorkflowBaseGateDetector
 
     private const string GATE_BASE_REF = 'github.event.pull_request.base.ref';
 
-    /**
-     * A step that installs or runs code: PHP setup in any case, composer installing or running QA
-     * whatever options come first, a `qa` script, and steps or a command taken through a YAML
-     * alias, which cannot be read here.
-     */
     private const array EXPENSIVE_PATTERNS = [
         '~shivammathur/setup-php~i',
         '~\bcomposer(?:[ \t]+-{1,2}[A-Za-z][\w=-]*)*[ \t]+(?:install(?!\w)|qa(?!\w)|run(?:-script)?[ \t]+qa(?!\w)|i(?![\w-]))~',
@@ -87,7 +82,6 @@ final readonly class WorkflowBaseGateDetector
         '~^[ \t]*-[ \t]+\*[\w-]+[ \t]*$~m',
     ];
 
-    /** A line that runs the gate's test: not a step's name, and not an `echo` of the command. */
     private const string GATE_LINE = '~^(?![ \t]*(?:-[ \t]+)?name[ \t]*:)(?![^\n]*\becho\b[^\n;&|]*merge-base)[^\n]*\bgit\b[^\n]*merge-base --is-ancestor[^\n]*$~m';
 
     private const string SWALLOWED_FAILURE = '~merge-base --is-ancestor[^\n;&]*\|\|[ \t]*(?:true\b|:)~';
@@ -320,7 +314,8 @@ final readonly class WorkflowBaseGateDetector
     }
 
     /**
-     * Whether some gate step of the job fails the run when the branch is behind, on this event.
+     * Whether some gate step of the job fails the run when the branch is behind, on this event. A
+     * step's name and an `echo` of the command are no gate.
      *
      * @param array{id: string, body: string, indent: int} $job
      */
@@ -377,7 +372,7 @@ final readonly class WorkflowBaseGateDetector
             return false;
         }
 
-        if (1 === \Safe\preg_match(\sprintf('~github\.event_name[ \t]*!=[ \t]*\'%s\'~', $event), $condition)) {
+        if (1 === \Safe\preg_match('~github\.event_name[ \t]*!=[ \t]*\'' . preg_quote($event, '~') . '\'~', $condition)) {
             return true;
         }
 
@@ -409,9 +404,7 @@ final readonly class WorkflowBaseGateDetector
     {
         $first = \PHP_INT_MAX;
         foreach (self::EXPENSIVE_PATTERNS as $pattern) {
-            if (1 === \Safe\preg_match($pattern, $job['body'], $match, \PREG_OFFSET_CAPTURE) && isset($match[0][1])) {
-                $first = min($first, $match[0][1]);
-            }
+            $first = min($first, $this->matchPosition($pattern, $job['body']));
         }
 
         $offset = 0;
@@ -428,11 +421,23 @@ final readonly class WorkflowBaseGateDetector
 
     private function gatePosition(string $jobBody): int
     {
-        if (1 !== \Safe\preg_match(self::GATE_LINE, $jobBody, $match, \PREG_OFFSET_CAPTURE) || !isset($match[0][1])) {
+        return $this->matchPosition(self::GATE_LINE, $jobBody);
+    }
+
+    /**
+     * Where the text a pattern matches begins, or PHP_INT_MAX when it matches nothing.
+     *
+     * @param literal-string $pattern
+     */
+    private function matchPosition(string $pattern, string $text): int
+    {
+        if (1 !== \Safe\preg_match($pattern, $text, $match) || !isset($match[0])) {
             return \PHP_INT_MAX;
         }
 
-        return $match[0][1];
+        $position = strpos($text, $match[0]);
+
+        return false === $position ? \PHP_INT_MAX : $position;
     }
 
     /**
