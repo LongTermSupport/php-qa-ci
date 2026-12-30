@@ -75,6 +75,12 @@ final class WorkflowBaseGateDetectorFalsePassTest extends TestCase
             yield $command => [self::GATE_JOB . self::UNGATED . '      - run: ' . $command . "\n"];
         }
 
+        yield 'a folded always() after a failed gate' => [self::GATE_JOB . self::NEEDING . "    if: >-\n      always()\n" . $steps];
+
+        yield 'the gate runs on push only, folded' => $inOneJob("      - if: >-\n          github.event_name == 'push'\n" . self::ENV . self::RUN);
+
+        yield 'the gate failure is only echoed' => $inOneJob("      - name: Gate\n" . self::ENV . "        run: git merge-base --is-ancestor \"origin/\${BASE_REF}\" HEAD || echo behind\n");
+
         yield 'setup-php in capitals' => [self::GATE_JOB . self::UNGATED . "      - uses: Shivammathur/setup-php@v2\n"];
 
         yield 'steps through an alias' => [self::GATE_JOB . self::NEEDING . "    steps: &work\n" . self::INSTALL . "  again:\n    steps: *work\n"];
@@ -97,6 +103,8 @@ final class WorkflowBaseGateDetectorFalsePassTest extends TestCase
         $steps = "    steps:\n" . self::INSTALL;
 
         yield 'always() that asks for the gate result' => [self::GATE_JOB . self::NEEDING . "    if: always() && needs.gate.result == 'success'\n" . $steps];
+
+        yield 'a folded condition that rejects a failed gate' => [self::GATE_JOB . self::NEEDING . "    if: >-\n      !cancelled() &&\n      needs.gate.result != 'failure'\n" . $steps];
 
         yield 'a gate for pull requests only' => [self::UNGATED . "      - if: github.event_name == 'pull_request'\n" . self::ENV . self::RUN . self::INSTALL];
 

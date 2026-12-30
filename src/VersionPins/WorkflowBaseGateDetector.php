@@ -84,11 +84,13 @@ final readonly class WorkflowBaseGateDetector
 
     private const string GATE_LINE = '~^(?![ \t]*(?:-[ \t]+)?name[ \t]*:)(?![^\n]*\becho\b[^\n;&|]*merge-base)[^\n]*\bgit\b[^\n]*merge-base --is-ancestor[^\n]*$~m';
 
-    private const string SWALLOWED_FAILURE = '~merge-base --is-ancestor[^\n;&]*\|\|[ \t]*(?:true\b|:)~';
+    private const string SWALLOWED_FAILURE = '~merge-base --is-ancestor[^\n;&]*\|\|[ \t]*(?:true\b|:|echo\b(?![^\n]*\bexit\b))~';
 
     private const string CONTINUES_ON_ERROR = '~^[ \t]*(?:-[ \t]+)?continue-on-error[ \t]*:[ \t]*true\b~m';
 
-    private const string CONDITION = '~^[ \t]*(?:-[ \t]+)?if[ \t]*:[ \t]*(.+)$~m';
+    private const string CONDITION = '~^([ \t]*(?:-[ \t]+)?)if[ \t]*:(.*)$~';
+
+    private const string BLOCK_INDICATOR = '~^[>|][+-]?$~';
 
     private const string SWITCHED_OFF = '~^(?:false|\$\{\{[ \t]*false[ \t]*\}\})$~';
 
@@ -96,7 +98,7 @@ final readonly class WorkflowBaseGateDetector
 
     private const string RUNS_AFTER_FAILURE = '~\b(?:always|cancelled|failure)\(\)~';
 
-    private const string ASKS_FOR_SUCCESS = '~needs\.[\w-]+\.result[ \t]*==[ \t]*\'success\'~';
+    private const string ASKS_FOR_SUCCESS = '~needs\.[\w-]+\.result[ \t]*(?:==[ \t]*\'success\'|!=[ \t]*\'failure\')~';
 
     private const string GATE_CANNOT_STOP = 'its up-to-date-with-base gate cannot stop a run: the step sets `continue-on-error`, discards the failure with `|| true`, or has an `if` under which it never runs for a pull request';
 
@@ -359,11 +361,11 @@ final readonly class WorkflowBaseGateDetector
 
     private function neverRuns(string $step, string $event): bool
     {
-        if (1 !== \Safe\preg_match(self::CONDITION, $step, $match) || !isset($match[1])) {
+        $condition = $this->conditions($step)[0] ?? null;
+        if (null === $condition) {
             return false;
         }
 
-        $condition = trim($match[1]);
         if (1 === \Safe\preg_match(self::SWITCHED_OFF, $condition)) {
             return true;
         }
@@ -385,12 +387,51 @@ final readonly class WorkflowBaseGateDetector
     private function runsAfterAFailedGate(array $job): bool
     {
         return array_any(
-            explode("\n", $job['body']),
-            fn (string $line): bool => $this->text->indentOf($line) === $job['indent']
-                && str_starts_with(ltrim($line), 'if')
-                && 1 === \Safe\preg_match(self::RUNS_AFTER_FAILURE, $line)
-                && 1 !== \Safe\preg_match(self::ASKS_FOR_SUCCESS, $line),
+            $this->conditions($job['body'], $job['indent']),
+            static fn (string $condition): bool => 1 === \Safe\preg_match(self::RUNS_AFTER_FAILURE, $condition)
+                && 1 !== \Safe\preg_match(self::ASKS_FOR_SUCCESS, $condition),
         );
+    }
+
+    /**
+     * The value of each `if` key, with the more deeply indented lines that continue it, as a
+     * folded or plain multiline scalar does, joined to it.
+     *
+     * @param int|null $keyIndent only the keys at this indentation; every one when null
+     *
+     * @return list<string>
+     */
+    private function conditions(string $text, ?int $keyIndent = null): array
+    {
+        $lines      = explode("\n", $text);
+        $conditions = [];
+        foreach ($lines as $index => $line) {
+            if (1 !== \Safe\preg_match(self::CONDITION, $line, $match) || !isset($match[1], $match[2])) {
+                continue;
+            }
+
+            $column = \strlen($match[1]);
+            if (null !== $keyIndent && $column !== $keyIndent) {
+                continue;
+            }
+
+            $value = trim($match[2]);
+            if (1 === \Safe\preg_match(self::BLOCK_INDICATOR, $value)) {
+                $value = '';
+            }
+
+            foreach (\array_slice($lines, $index + 1) as $next) {
+                if ('' !== trim($next) && $this->text->indentOf($next) <= $column) {
+                    break;
+                }
+
+                $value = trim($value . ' ' . trim($next));
+            }
+
+            $conditions[] = $value;
+        }
+
+        return $conditions;
     }
 
     /** @param array{id: string, body: string, indent: int} $job */
