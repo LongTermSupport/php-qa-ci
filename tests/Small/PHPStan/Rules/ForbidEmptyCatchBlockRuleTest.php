@@ -63,10 +63,18 @@ final class ForbidEmptyCatchBlockRuleTest extends TestCase
     }
 
     #[Test]
-    public function catchContainingOnlyANopStatementIsNotFlaggedBecauseItHasAStatement(): void
+    public function catchHoldingOnlyACommentIsFlagged(): void
     {
-        // A Nop (from a lone comment) is still an AST statement, so count > 0.
+        // The parser represents a lone comment as a Nop statement.
         $catch = new Catch_([new Name(self::THROWABLE)], new Variable('e'), [new Nop()]);
+
+        self::assertCount(1, $this->rule->processNode($catch, $this->scope()));
+    }
+
+    #[Test]
+    public function catchWithACommentAndAStatementIsNotFlagged(): void
+    {
+        $catch = new Catch_([new Name(self::THROWABLE)], new Variable('e'), [new Return_(), new Nop()]);
 
         self::assertSame([], $this->rule->processNode($catch, $this->scope()));
     }
