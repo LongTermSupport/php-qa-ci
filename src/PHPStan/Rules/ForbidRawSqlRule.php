@@ -13,6 +13,7 @@ use PhpParser\NodeFinder;
 use PHPStan\Analyser\Scope;
 use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleErrorBuilder;
+use PHPStan\Type\Constant\ConstantBooleanType;
 use PHPStan\Type\ObjectType;
 use PHPStan\Type\TypeCombinator;
 
@@ -39,9 +40,17 @@ final readonly class ForbidRawSqlRule implements Rule
     private const array SQL_METHODS = [
         \PDO::class                         => ['exec', 'prepare', 'query'],
         \mysqli::class                      => ['execute_query', 'multi_query', 'prepare', 'query', 'real_query'],
-        'Doctrine\DBAL\Connection'          => ['executequery', 'executestatement', 'prepare'],
+        'Doctrine\DBAL\Connection'          => [
+            'executequery', 'executestatement', 'prepare',
+            'fetchallassociative', 'fetchallassociativeindexed', 'fetchallkeyvalue', 'fetchallnumeric',
+            'fetchassociative', 'fetchfirstcolumn', 'fetchnumeric', 'fetchone',
+            'iterateassociative', 'iterateassociativeindexed', 'iteratecolumn', 'iteratekeyvalue', 'iteratenumeric',
+        ],
         'Doctrine\DBAL\Driver\Connection'   => ['exec', 'prepare', 'query'],
     ];
+
+    /** @var list<string> what those methods call the parameter that is the statement */
+    private const array SQL_PARAMETERS = ['query', 'sql', 'statement'];
 
     public function getNodeType(): string
     {
@@ -61,47 +70,67 @@ final readonly class ForbidRawSqlRule implements Rule
             return [];
         }
 
-        foreach ($node->args as $arg) {
+        $sql = $this->sqlArgument($node);
+        if (!$sql instanceof Arg || !$this->containsConcat($sql->value)) {
+            return [];
+        }
+
+        return [
+            RuleErrorBuilder::message(
+                \sprintf(
+                    'String concatenation in %s() argument is banned (OWASP A03 SQL Injection). '
+                    . 'Use parameterised queries with placeholders instead. '
+                    . 'See docs/phpstan-rules/forbid-raw-sql.md for safe alternatives.',
+                    $node->name->toString(),
+                ),
+            )->identifier(self::IDENTIFIER)->build(),
+        ];
+    }
+
+    /**
+     * The argument that is the statement: the first, or the one named as it. Every other
+     * argument is a bound value or an option, where concatenation is harmless.
+     */
+    private function sqlArgument(MethodCall $call): ?Arg
+    {
+        foreach ($call->args as $position => $arg) {
             // Narrow POSITIVELY to Arg. The placeholder a first-class callable
             // produces has been spelt more than one way across php-parser
             // versions, so excluding one name by instanceof leaves whichever
-            // other name is current unnarrowed — and ->value undefined on it.
+            // other name is current unnarrowed.
             if (!$arg instanceof Arg) {
                 continue;
             }
 
-            if ($this->containsConcat($arg->value)) {
-                return [
-                    RuleErrorBuilder::message(
-                        \sprintf(
-                            'String concatenation in %s() argument is banned (OWASP A03 SQL Injection). '
-                            . 'Use parameterised queries with placeholders instead. '
-                            . 'See docs/phpstan-rules/forbid-raw-sql.md for safe alternatives.',
-                            $node->name->toString(),
-                        ),
-                    )->identifier(self::IDENTIFIER)->build(),
-                ];
+            $name = $arg->name?->toString();
+            if (null === $name ? 0 === $position : \in_array($name, self::SQL_PARAMETERS, true)) {
+                return $arg;
             }
         }
 
-        return [];
+        return null;
     }
 
     private function takesSql(MethodCall $call, string $method, Scope $scope): bool
     {
-        $receiver = null;
+        $types = [];
         foreach (self::SQL_METHODS as $type => $methods) {
-            if (!\in_array($method, $methods, true)) {
-                continue;
-            }
-
-            $receiver ??= TypeCombinator::removeNull($scope->getType($call->var));
-            if (new ObjectType($type)->isSuperTypeOf($receiver)->yes()) {
-                return true;
+            if (\in_array($method, $methods, true)) {
+                $types[] = new ObjectType($type);
             }
         }
 
-        return false;
+        if ([] === $types) {
+            return false;
+        }
+
+        // Without null and false, which a failed connection leaves in the type.
+        $receiver = TypeCombinator::remove(
+            TypeCombinator::removeNull($scope->getType($call->var)),
+            new ConstantBooleanType(false),
+        );
+
+        return TypeCombinator::union(...$types)->isSuperTypeOf($receiver)->yes();
     }
 
     private function containsConcat(Node $node): bool
