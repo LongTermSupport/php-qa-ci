@@ -339,6 +339,75 @@ final class ChangelogCheckGitTest extends TestCase
         self::assertStringContainsString('no 85.N.N release tag is in this clone', $this->check()->problems[0]);
     }
 
+    #[Test]
+    public function aProjectBelowTheRepositoryRootIsJudgedByItsOwnPaths(): void
+    {
+        $sandbox = GitSandbox::create([
+            'pkg/composer.json'             => self::COMPOSER,
+            'pkg/' . self::CHANGELOG_FILE   => self::CHANGELOG,
+            'pkg/' . self::SOURCE           => self::PHP_FILE,
+        ]);
+        try {
+            $sandbox->git('tag', '85.0.0');
+            $sandbox->git(self::CHECKOUT, '-b', self::FEATURE);
+            $sandbox->commit('pkg/' . self::SOURCE, "<?php\n// changed\n");
+
+            $failed = $this->check($sandbox->work . '/pkg');
+            self::assertCount(1, $failed->problems, implode("\n", $failed->report));
+            self::assertStringContainsString('    ' . self::SOURCE, $failed->problems[0]);
+
+            $sandbox->commit('pkg/' . self::CHANGELOG_FILE, self::WITH_FIX);
+            self::assertTrue($this->check($sandbox->work . '/pkg')->passed());
+        } finally {
+            $sandbox->remove();
+        }
+    }
+
+    #[Test]
+    public function aNewerReleaseTagOnAnotherLineDoesNotMoveTheRange(): void
+    {
+        $this->sandbox->commit(self::TEST_FILE, "<?php\n// the other line\n");
+        $this->sandbox->git('tag', '85.5.0');
+        $this->sandbox->git(self::CHECKOUT, GitSandbox::DEFAULT_BRANCH);
+        $this->sandbox->commit(self::CHANGELOG_FILE, self::CHANGELOG . "## 85.0.1 — 2026-01-02\n\n### Fixed\n\n- Released.\n");
+        $this->sandbox->git('tag', '85.0.1');
+        $this->sandbox->commit(self::SOURCE, "<?php\n// unrecorded\n");
+
+        $failed = $this->check();
+
+        self::assertFalse($failed->passed(), implode("\n", $failed->report));
+        self::assertSame('Range: since the last release tag 85.0.1.', $failed->report[1]);
+    }
+
+    #[Test]
+    public function anEntryAddedUnderAnOlderVersionRecordsNothing(): void
+    {
+        $released = self::CHANGELOG . "## 85.0.0 — 2026-01-01\n\n### Fixed\n\n- First.\n";
+        $this->sandbox->git(self::CHECKOUT, GitSandbox::DEFAULT_BRANCH);
+        $this->sandbox->commit(self::CHANGELOG_FILE, $released);
+        $this->sandbox->git('push', 'origin', GitSandbox::DEFAULT_BRANCH);
+        $this->sandbox->git(self::CHECKOUT, '-b', 'feature/y');
+        $this->sandbox->commit(self::SOURCE, "<?php\n// changed\n");
+        $this->sandbox->commit(self::CHANGELOG_FILE, $released . "\n## 84.0.0 — 2025-01-01\n\n### Fixed\n\n- Too late.\n");
+
+        self::assertFalse($this->check()->passed());
+    }
+
+    #[Test]
+    public function aBranchFailsOnAnUnrecordedRequirementInTheDefaultBranchsReleaseRange(): void
+    {
+        $this->sandbox->git(self::CHECKOUT, GitSandbox::DEFAULT_BRANCH);
+        $this->sandbox->commit('composer.json', str_replace('"php": "^8.5"', "\"php\": \"^8.5\",\n    \"ext-intl\": \"*\"", self::COMPOSER));
+        $this->sandbox->commit(self::CHANGELOG_FILE, self::WITH_FIX);
+        $this->sandbox->git('push', 'origin', GitSandbox::DEFAULT_BRANCH);
+        $this->sandbox->git(self::CHECKOUT, '-b', 'feature/y');
+        $this->sandbox->commit(self::TEST_FILE, "<?php\n// tests only\n");
+
+        $failed = $this->check();
+
+        self::assertStringContainsString('(ext-intl * added)', implode("\n", $failed->problems));
+    }
+
     private function onlyProblem(): string
     {
         $problems = $this->check()->problems;
