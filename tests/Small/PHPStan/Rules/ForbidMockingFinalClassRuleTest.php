@@ -8,8 +8,10 @@ use LTS\PHPQA\PHPStan\Rules\ForbidLooseComparisonRule;
 use LTS\PHPQA\PHPStan\Rules\ForbidMockingFinalClassRule;
 use LTS\PHPQA\PHPStan\Rules\VendoredCodeDetector;
 use PhpParser\Node\Arg;
+use PhpParser\Node\Expr\CallLike;
 use PhpParser\Node\Expr\ClassConstFetch;
 use PhpParser\Node\Expr\MethodCall;
+use PhpParser\Node\Expr\StaticCall;
 use PhpParser\Node\Expr\Variable;
 use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
@@ -22,6 +24,7 @@ use PHPStan\Testing\RuleTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Medium;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
 
 /**
  * Drives the rule directly with a real ReflectionProvider (over real, already
@@ -49,9 +52,24 @@ final class ForbidMockingFinalClassRuleTest extends RuleTestCase
     private const string PROJECT_FINAL = ForbidLooseComparisonRule::class;
 
     #[Test]
-    public function getNodeTypeIsMethodCall(): void
+    public function getNodeTypeCoversEveryKindOfCall(): void
     {
-        self::assertSame(MethodCall::class, $this->getRule()->getNodeType());
+        self::assertSame(CallLike::class, $this->getRule()->getNodeType());
+    }
+
+    /** PHPUnit declares createStub() static, so both forms are ordinary ways to write it. */
+    #[Test]
+    #[TestWith(['self'])]
+    #[TestWith(['static'])]
+    public function aStaticCreateStubOnAProjectFinalClassIsFlagged(string $on): void
+    {
+        $fetch = new ClassConstFetch(new Name('\\' . self::PROJECT_FINAL), new Identifier('class'));
+        $call  = new StaticCall(new Name($on), new Identifier('createStub'), [new Arg($fetch)]);
+
+        $errors = $this->getRule()->processNode($call, $this->scopeResolvingTo(self::PROJECT_FINAL));
+
+        self::assertCount(1, $errors);
+        self::assertStringContainsString('Do not createStub() final class ' . self::PROJECT_FINAL, $errors[0]->getMessage());
     }
 
     #[Test]
