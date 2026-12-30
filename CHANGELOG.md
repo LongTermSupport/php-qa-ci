@@ -47,6 +47,8 @@ the release and its tag. The full rules are in
 
 ### Changed
 
+- **The `php-qa-ci.yml` workflow template keeps its test-result and coverage artefacts 2 days, not 7.** A run's `test-results-*` and `coverage-*` downloads are gone after that. A workflow already copied from the template is not rewritten: set `retention-days: 2` on its two upload steps.
+
 - **The shipped workflow templates pin newer actions:** setup-php 2.41.0, sticky-pull-request-comment 4.0.2 and create-pull-request 8.1.4. A workflow you already installed is never overwritten: copy the pins into it from `templates/github-actions/`.
 
 - **A pull request is judged against the default branch's release range too.** The changelog lane now also checks everything since the newest release tag, so a watched change nobody recorded fails on the pull request that follows it, not only on the default branch. A clone with no release tag reports that range as not judged.
