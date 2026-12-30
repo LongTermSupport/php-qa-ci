@@ -103,6 +103,25 @@ final class ActiveArkitectRulesTest extends TestCase
         $this->rules()->list($this->project->path);
     }
 
+    /** The child runs in the project root, so a relative one would resolve twice. */
+    #[Test]
+    public function aRelativeProjectRootReachesTheChildAsAbsolutePaths(): void
+    {
+        $this->processes->willSucceed($this->answer());
+        $cwd = \Safe\getcwd();
+        \Safe\chdir(\dirname($this->project->path));
+
+        try {
+            $this->rules()->list(basename($this->project->path));
+        } finally {
+            \Safe\chdir($cwd);
+        }
+
+        $root = \Safe\realpath($this->project->path);
+        self::assertSame($root, $this->processes->lastSpec()->cwd);
+        self::assertStringContainsString($root . '/vendor/autoload.php', $this->processes->lastSpec()->commandLine());
+    }
+
     private function rules(): ActiveArkitectRules
     {
         return new ActiveArkitectRules(\Safe\realpath(self::ROOT), $this->processes);
