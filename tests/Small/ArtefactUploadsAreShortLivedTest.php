@@ -30,12 +30,8 @@ final class ArtefactUploadsAreShortLivedTest extends TestCase
         // Workflows, and the composite actions beside them.
         $patterns = ['.github/workflows/*', 'templates/github-actions/*', '.github/actions/*/action', 'templates/github-actions/*/action'];
         foreach ($patterns as $pattern) {
-            foreach (\Safe\glob($root . '/' . $pattern . '{,.yml,.yaml}', \GLOB_BRACE) as $file) {
+            foreach (\Safe\glob($root . '/' . $pattern . '.{yml,yaml}', \GLOB_BRACE) as $file) {
                 self::assertIsString($file);
-                if (!is_file($file)) {
-                    continue;
-                }
-
                 $parsed = Yaml::parseFile($file);
                 self::assertIsArray($parsed);
                 $jobs = $parsed['jobs'] ?? [$parsed['runs'] ?? null];
