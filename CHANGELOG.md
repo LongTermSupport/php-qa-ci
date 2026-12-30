@@ -31,6 +31,8 @@ the release and its tag. The full rules are in
 
 ### Fixed
 
+- **The shipped Composer Require Checker config finds the `Safe\` functions again on `thecodingmachine/safe` 3.5.** Three of its scan files are not in that release, and the checker skips a missing file without saying so. Those three entries now name `generated/8.*/`. A `qaConfig/composerRequireChecker.json` of your own keeps its paths; [Version Pins](docs/tools/versionPins.md) reports the stale ones.
+
 - **The PHP 8.5 Rector config applies the PHP upgrade sets again on Rector 2.9.** `LevelSetList::UP_TO_PHP_85` holds no rules there, so the run passed having upgraded nothing. The config now calls `withPhpSets(php85: true)`. If your `qaConfig/rector.php` names any `LevelSetList::UP_TO_PHP_*` constant, replace it with `RectorConfig::configure()->withPhpSets(php85: true)($rectorConfig);`.
 
 - **The PHP 8.5 Rector config no longer rewrites string class names to `::class`.** Rector 2.9 also rewrites a name inside a longer string, naming classes PHPStan then cannot find, so `StringClassNameToClassConstantRector` is skipped.
