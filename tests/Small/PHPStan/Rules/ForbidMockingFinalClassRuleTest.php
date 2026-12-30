@@ -72,6 +72,19 @@ final class ForbidMockingFinalClassRuleTest extends RuleTestCase
         self::assertStringContainsString('Do not createStub() final class ' . self::PROJECT_FINAL, $errors[0]->getMessage());
     }
 
+    /** A factory of the project's own that happens to share the name builds no PHPUnit double. */
+    #[Test]
+    public function aStaticCreateStubOnAClassThatIsNoTestCaseIsIgnored(): void
+    {
+        $fetch = new ClassConstFetch(new Name('\\' . self::PROJECT_FINAL), new Identifier('class'));
+        $call  = new StaticCall(new Name(\PhpParser\Comment::class), new Identifier('createStub'), [new Arg($fetch)]);
+
+        $scope = self::scopeStub();
+        $scope->method('resolveName')->willReturnCallback(static fn (Name $name): string => $name->toString());
+
+        self::assertSame([], $this->getRule()->processNode($call, $scope));
+    }
+
     #[Test]
     public function createMockOnAProjectFinalClassIsFlagged(): void
     {
