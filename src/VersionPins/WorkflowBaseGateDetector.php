@@ -372,7 +372,7 @@ final readonly class WorkflowBaseGateDetector
             return false;
         }
 
-        if (1 === \Safe\preg_match('~github\.event_name[ \t]*!=[ \t]*\'' . preg_quote($event, '~') . '\'~', $condition)) {
+        if (1 === \Safe\preg_match('~github\.event_name[ \t]*!=[ \t]*\'' . preg_quote($event, '~') . "'~", $condition)) {
             return true;
         }
 
