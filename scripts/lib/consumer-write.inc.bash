@@ -59,7 +59,7 @@ install_owned_tree() {
         echo "  ℹ️  Overwriting existing $label (php-qa-ci-owned — customise via qaConfig/, do not edit these files): $dst"
     fi
     rm -rf "${dst:?install_owned_tree: refusing to remove an empty destination}"
-    cp -r "$src" "$dst"
+    cp -R "$src" "$dst"
 }
 
 # install_signed <src> <dst> <marker> [label]
