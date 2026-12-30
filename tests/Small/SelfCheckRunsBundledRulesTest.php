@@ -54,7 +54,10 @@ final class SelfCheckRunsBundledRulesTest extends TestCase
         $shipped = [];
         foreach ($ruleSets as $ruleSet) {
             self::assertIsString($ruleSet);
-            $shipped = [...$shipped, ...$this->registeredRules(\Safe\file_get_contents($ruleSet))];
+            // What a set includes is part of it, wherever the included file lives.
+            foreach (new NeonIncludeChain()->resolve($ruleSet, $root)->files as $file) {
+                $shipped = [...$shipped, ...$this->registeredRules($file->neon)];
+            }
         }
 
         $active = array_merge(...array_map(
@@ -82,7 +85,8 @@ final class SelfCheckRunsBundledRulesTest extends TestCase
 
     public function testTheSelfCheckAppliesEveryBundledArchitectureTier(): void
     {
-        $config = \Safe\file_get_contents(__DIR__ . '/../../qaConfig/phparkitect.php');
+        // Read without its comments, so that a tier commented out counts as missing.
+        $config = php_strip_whitespace(__DIR__ . '/../../qaConfig/phparkitect.php');
 
         $tiers = \Safe\glob(__DIR__ . '/../../configDefaults/generic/phparkitect-rules-*.php');
         self::assertNotSame([], $tiers);

@@ -9,10 +9,10 @@
 
 Toolchain specification 8.2 has a toolchain run its own bundled defences on its own source.
 Every shipped rule set and architecture tier runs here except one rule,
-`RequireExplicitDIAttributeRule`. It asks every class for a Symfony DI attribute
-(`#[Autoconfigure]` or `#[Exclude]`), and this package is not a Symfony application: it has no
-container for the attributes to instruct, and meeting it would add them to nearly every class
-and a Symfony dependency to the package (issue 646).
+`RequireExplicitDIAttributeRule`. It asks each class it does not exempt for a Symfony DI
+attribute (`#[Autoconfigure]` or `#[Exclude]`), and this package is not a Symfony application:
+it has no container for the attributes to instruct, and meeting it would add them to nearly
+every class and a Symfony dependency to the package (issue 646).
 
 The gap is declared as open in `composer.json`. Consumers' runs are unaffected.
 
