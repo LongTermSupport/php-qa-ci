@@ -258,7 +258,7 @@ result: HTTP status: 302, redirected to /200; update the link to the address it 
         $dir->write(self::README_FILE, "# Readme\n");
 
         $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage('gone.md');
+        $this->expectExceptionMessageIsOrContains('gone.md');
 
         LinksChecker::main($dir->path, 'gone.md');
     }
