@@ -5,16 +5,17 @@
 
 ## What fires
 
-String concatenation anywhere inside an argument to a method that takes SQL:
+String concatenation anywhere inside the SQL argument of a method that takes SQL. That is the first
+argument, or the one named `sql`, `query` or `statement`; bound values and options are not judged.
 
-| Receiver type                     | Methods                                                          |
-| --------------------------------- | ---------------------------------------------------------------- |
-| `PDO`                             | `exec`, `prepare`, `query`                                       |
-| `mysqli`                          | `execute_query`, `multi_query`, `prepare`, `query`, `real_query` |
-| `Doctrine\DBAL\Connection`        | `executeQuery`, `executeStatement`, `prepare`                    |
-| `Doctrine\DBAL\Driver\Connection` | `exec`, `prepare`, `query`                                       |
+| Receiver type                     | Methods                                                             |
+| --------------------------------- | ------------------------------------------------------------------- |
+| `PDO`                             | `exec`, `prepare`, `query`                                          |
+| `mysqli`                          | `execute_query`, `multi_query`, `prepare`, `query`, `real_query`    |
+| `Doctrine\DBAL\Connection`        | `executeQuery`, `executeStatement`, `prepare`, `fetch*`, `iterate*` |
+| `Doctrine\DBAL\Driver\Connection` | `exec`, `prepare`, `query`                                          |
 
-Subclasses count, and so does a nullable receiver. The receiver's type decides: another class's
+Subclasses count, and so does a receiver that may also be `null` or `false`. The receiver's type decides: another class's
 `prepare()` is not judged, nor is a receiver PHPStan cannot type. The rule walks the whole argument
 expression, so concatenation nested inside a ternary, a function call or a further concatenation is
 found too.

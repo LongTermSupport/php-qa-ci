@@ -383,7 +383,7 @@ includes:
     - ../vendor/lts/php-qa-ci/rules-optional-symfony.neon
 ```
 
-This includes all generic rules plus `ForbidHeaderInjectionRule`, `ForbidRawSqlRule`, `RequireCronIntervalInDescriptionRule`, and `RequireExplicitDIAttributeRule`. When new rules are added you get them automatically on upgrade.
+This includes all generic rules plus `ForbidHeaderInjectionRule`, `RequireCronIntervalInDescriptionRule`, and `RequireExplicitDIAttributeRule`. When new rules are added you get them automatically on upgrade.
 
 ### Generic PHP projects: include the generic set
 
@@ -417,8 +417,6 @@ rules:
     - LTS\PHPQA\PHPStan\Rules\RequireEnumOverLiteralUnionRule
     # Symfony: blocks user input passed directly into HTTP response headers
     - LTS\PHPQA\PHPStan\Rules\ForbidHeaderInjectionRule
-    # Symfony/Doctrine: requires Doctrine DQL/ORM — bans raw SQL strings
-    - LTS\PHPQA\PHPStan\Rules\ForbidRawSqlRule
     # Symfony Console: cron commands must include interval in description
     - LTS\PHPQA\PHPStan\Rules\RequireCronIntervalInDescriptionRule
     # Symfony DI: services must declare DI attributes explicitly (#[Autowire] etc.)
@@ -453,7 +451,6 @@ rules:
 | `ForbidDeprecatedPhpunitMethodRule`       | `rules-optional.neon` (service) | Calls to a method deprecated by the installed PHPUnit                                                |
 | `ForbidUnautoloadableClassReferenceRule`  | `rules-optional.neon` (service) | A reference from another file to a class not declared where its autoloader looks for it              |
 | `ForbidHeaderInjectionRule`               | `rules-optional-symfony.neon`   | User input passed directly to HTTP headers                                                           |
-| `ForbidRawSqlRule`                        | `rules-optional-symfony.neon`   | Raw SQL strings instead of Doctrine DQL/ORM                                                          |
 | `RequireCronIntervalInDescriptionRule`    | `rules-optional-symfony.neon`   | Symfony cron commands missing interval in description                                                |
 | `RequireExplicitDIAttributeRule`          | `rules-optional-symfony.neon`   | Symfony services without explicit DI attributes                                                      |
 
