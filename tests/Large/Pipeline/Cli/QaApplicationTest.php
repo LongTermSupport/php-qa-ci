@@ -596,7 +596,7 @@ final class QaApplicationTest extends TestCase
     #[Test]
     public function aLockWaitThatIsNotAWholeNumberIsWarnedAboutNotSilentlyIgnored(): void
     {
-        $this->qa(['QA_LOCK_WAIT_SECONDS' => '-5'], self::DASH_T, self::PROBE);
+        self::assertSame(0, $this->qa(['QA_LOCK_WAIT_SECONDS' => '-5'], self::DASH_T, self::PROBE));
 
         self::assertStringContainsString('qa: ignoring QA_LOCK_WAIT_SECONDS="-5": not a whole number of seconds; using the default wait.', $this->stderr);
     }
@@ -609,6 +609,23 @@ final class QaApplicationTest extends TestCase
 
         self::assertStringContainsString('mutationScoreIndicator="85%" is not a whole number', $this->stderr);
         self::assertStringNotContainsString('[probe', $this->stdout);
+    }
+
+    #[Test]
+    public function aMalformedOptionalNumberIsRefusedToo(): void
+    {
+        self::assertSame(1, $this->qa(['infectionDiffCoveredMsi' => '95%'], self::DASH_T, self::PROBE));
+
+        self::assertStringContainsString('infectionDiffCoveredMsi="95%" is not a whole number', $this->stderr);
+    }
+
+    /** Agent mode's caller reads stdout only, however agent mode was asked for. */
+    #[Test]
+    public function aRefusedSettingInAgentModeByEnvironmentIsSaidOnStdout(): void
+    {
+        self::assertSame(1, $this->qa(['QA_AGENT_MODE' => '1', 'coveredCodeMSI' => '90.5'], self::DASH_T, self::PROBE));
+
+        self::assertStringContainsString('coveredCodeMSI="90.5" is not a whole number', $this->stdout);
     }
 
     /** --json keeps stdout for the structured output, so every line of decoration goes to stderr. */
