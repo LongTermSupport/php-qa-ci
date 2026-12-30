@@ -261,6 +261,9 @@ vendor/bin/qa -t fixer -p src/Domain
 vendor/bin/qa -p tests/Unit
 ```
 
+The path is taken from the project root (or given absolute under it) and has to exist: a typo is
+refused rather than run over no files.
+
 When a tool needs something the pipeline does not offer:
 
 - for a lasting change, put it in the tool's config file under `qaConfig/` or in `qaConfig/qa.php`
