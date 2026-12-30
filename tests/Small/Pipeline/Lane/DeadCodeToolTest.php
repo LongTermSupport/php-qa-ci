@@ -328,7 +328,7 @@ final class DeadCodeToolTest extends TestCase
     #[Test]
     public function theManagedSourceDoesNotDeclareALibrarysSurface(): void
     {
-        $this->factory->project->write(self::COMPOSER_JSON, '{"type": "library", "autoload": {"psr-4": {"Acme\\\\App\\\\": "src/"}}}');
+        $this->factory->project->write(self::COMPOSER_JSON, '{"type": "library", "autoload": {"psr-4": {"Acme\\\App\\\": "src/"}}}');
         new \LTS\PHPQA\ManagedSource\ManagedSourceGenerator()->generate($this->factory->project->path);
 
         $config = $this->factory->builder()->withDeadCodeDetection(true)->withoutDeadCodeEntryPoints()->build();
