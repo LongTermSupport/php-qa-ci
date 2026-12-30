@@ -381,6 +381,34 @@ final class AnalysedPathsToolTest extends TestCase
         self::assertStringContainsString('not a git work tree', $result->summary);
     }
 
+    /** A repository git will not read is no reason to say nothing was wrong. */
+    #[Test]
+    public function aRepositoryGitRefusesToReadFailsWithItsAnswer(): void
+    {
+        $this->factory->project->write('.git/HEAD', "ref: refs/heads/main\n");
+        $this->factory->processes->willFail(128, "fatal: detected dubious ownership in repository\n");
+
+        $result = new AnalysedPathsTool()->run($this->factory->context());
+
+        self::assertSame(ToolOutcomeEnum::Failed, $result->outcome);
+        self::assertStringContainsString('detected dubious ownership', $this->factory->output->fetch());
+    }
+
+    /** git lists a submodule as one entry, so its PHP has to be read from the disk. */
+    #[Test]
+    public function phpInASubmoduleIsAccountedFor(): void
+    {
+        $this->factory->project->write('.gitmodules', "[submodule \"pay\"]\n\tpath = modules/pay\n\turl = ../pay\n");
+        $this->factory->project->write('modules/pay/src/Pay.php', self::PHP);
+        $this->factory->project->write('modules/pay/vendor/autoload.php', self::PHP);
+        $this->tracked(self::SRC_FILE, '.gitmodules', 'modules/pay');
+
+        $result = new AnalysedPathsTool()->run($this->factory->context());
+
+        self::assertSame(ToolOutcomeEnum::Failed, $result->outcome);
+        self::assertStringContainsString('modules/pay/src/ (1 PHP file(s))', $this->factory->output->fetch());
+    }
+
     /** `-p` replaces the checked paths for one run, so everything else would read as unanalysed. */
     #[Test]
     public function aRunNarrowedToOnePathSkipsWithoutListingFiles(): void
