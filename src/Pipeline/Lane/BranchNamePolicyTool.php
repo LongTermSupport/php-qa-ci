@@ -8,6 +8,7 @@ use LTS\PHPQA\PHPStan\Rules\RuleIdentifierInterface;
 use LTS\PHPQA\Pipeline\Lane\BranchNamePolicy\BranchNamePolicyConfig;
 use LTS\PHPQA\Pipeline\Lane\BranchNamePolicy\BranchNamePolicyDecision;
 use LTS\PHPQA\Pipeline\Lane\BranchNamePolicy\GitBranches;
+use LTS\PHPQA\Pipeline\Lane\Git\GitRepository;
 use LTS\PHPQA\Pipeline\Tool\Dto\ToolResultDto;
 use LTS\PHPQA\Pipeline\Tool\ToolContext;
 use LTS\PHPQA\Pipeline\Tool\ToolInterface;
@@ -48,6 +49,11 @@ final readonly class BranchNamePolicyTool implements ToolInterface
         $git  = new GitBranches($context->processes, $root);
 
         if (!$git->isWorkTree()) {
+            $refused = $this->refused($context, $git);
+            if ($refused instanceof ToolResultDto) {
+                return $refused;
+            }
+
             $context->writeln(\sprintf('[branchNamePolicy] No git repository detected at %s — skipping check.', $root));
 
             return ToolResultDto::skipped('not a git work tree');
@@ -55,6 +61,12 @@ final readonly class BranchNamePolicyTool implements ToolInterface
 
         $branch = $git->currentBranch();
         if (null === $branch) {
+            // git answers HEAD on a detached checkout; no answer may be a repository it will not read.
+            $refused = $this->refused($context, $git);
+            if ($refused instanceof ToolResultDto) {
+                return $refused;
+            }
+
             $context->writeln('[branchNamePolicy] Detached HEAD or no branch detected — skipping check.');
 
             return ToolResultDto::skipped('detached HEAD');
@@ -92,6 +104,17 @@ final readonly class BranchNamePolicyTool implements ToolInterface
         $context->writeIdentifier(self::IDENTIFIER);
 
         return ToolResultDto::failed(\sprintf("branch '%s' matches no allowed prefix", $branch));
+    }
+
+    /** The failure for a repository git will not read, or null when it reads it or there is none. */
+    private function refused(ToolContext $context, GitBranches $git): ?ToolResultDto
+    {
+        $probe = $git->workTreeProbe();
+        if ($probe->succeeded()) {
+            return null;
+        }
+
+        return new GitRepository()->refusal($context, self::IDENTIFIER, 'no branch name was judged', $probe->output, 'git could not read the repository');
     }
 
     private function failureGuidance(ToolContext $context, string $branch, bool $isPlanBranch, string ...$prefixes): void

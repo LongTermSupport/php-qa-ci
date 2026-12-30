@@ -105,8 +105,9 @@ root, and whatever the project record includes. A path given with `-p` does not 
 rules are cross-file (a record entry is judged against every workflow), so the lane always checks
 the whole project.
 
-A project that is not a git work tree, or that tracks nothing under `.github/workflows`, is
-skipped with the reason.
+A project in no git repository, or that tracks nothing under `.github/workflows`, is skipped
+with the reason. A repository git will not read (another user's checkout, say) fails with git's
+answer.
 
 ## How to fix a failure
 
