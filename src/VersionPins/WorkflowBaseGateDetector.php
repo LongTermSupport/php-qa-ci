@@ -72,13 +72,39 @@ final readonly class WorkflowBaseGateDetector
 
     private const string USES_LINE = '/^(?:uses|"uses"|\'uses\')[ \t]*:/';
 
-    private const string QA_AT_END_OF_LINE = '/qa';
-
     private const string GATE_BASE_REF = 'github.event.pull_request.base.ref';
 
-    private const string GATE_TEST = 'merge-base --is-ancestor';
+    /**
+     * A step that installs or runs code: PHP setup in any case, composer installing or running QA
+     * whatever options come first, a `qa` script, and steps or a command taken through a YAML
+     * alias, which cannot be read here.
+     */
+    private const array EXPENSIVE_PATTERNS = [
+        '~shivammathur/setup-php~i',
+        '~\bcomposer(?:[ \t]+-{1,2}[A-Za-z][\w=-]*)*[ \t]+(?:install(?!\w)|qa(?!\w)|run(?:-script)?[ \t]+qa(?!\w)|i(?![\w-]))~',
+        '~/qa(?=$|[\s"\';&|)])~m',
+        '~^[ \t]*(?:-[ \t]+)?(?:steps|run)[ \t]*:[ \t]*\*[\w-]+~m',
+        '~^[ \t]*-[ \t]+\*[\w-]+[ \t]*$~m',
+    ];
 
-    private const array EXPENSIVE_MARKERS = ['shivammathur/setup-php', 'composer install', 'composer qa', '/qa"', "/qa'", '/qa '];
+    /** A line that runs the gate's test: not a step's name, and not an `echo` of the command. */
+    private const string GATE_LINE = '~^(?![ \t]*(?:-[ \t]+)?name[ \t]*:)(?![^\n]*\becho\b[^\n;&|]*merge-base)[^\n]*\bgit\b[^\n]*merge-base --is-ancestor[^\n]*$~m';
+
+    private const string SWALLOWED_FAILURE = '~merge-base --is-ancestor[^\n;&]*\|\|[ \t]*(?:true\b|:)~';
+
+    private const string CONTINUES_ON_ERROR = '~^[ \t]*(?:-[ \t]+)?continue-on-error[ \t]*:[ \t]*true\b~m';
+
+    private const string CONDITION = '~^[ \t]*(?:-[ \t]+)?if[ \t]*:[ \t]*(.+)$~m';
+
+    private const string SWITCHED_OFF = '~^(?:false|\$\{\{[ \t]*false[ \t]*\}\})$~';
+
+    private const string EVENT_EQUALS = '~github\.event_name[ \t]*==[ \t]*\'([a-z_]+)\'~';
+
+    private const string RUNS_AFTER_FAILURE = '~\b(?:always|cancelled|failure)\(\)~';
+
+    private const string ASKS_FOR_SUCCESS = '~needs\.[\w-]+\.result[ \t]*==[ \t]*\'success\'~';
+
+    private const string GATE_CANNOT_STOP = 'its up-to-date-with-base gate cannot stop a run: the step sets `continue-on-error`, discards the failure with `|| true`, or has an `if` under which it never runs for a pull request';
 
     public function __construct(
         private WorkflowYamlText $text = new WorkflowYamlText(),
@@ -126,9 +152,15 @@ final readonly class WorkflowBaseGateDetector
             return [\sprintf(self::DUPLICATE_JOB, $repeated)];
         }
 
-        $gates   = array_values(array_filter($jobs, $this->hasGate(...)));
+        $event   = $onPullRequest ? self::EVENT_PULL_REQUEST : self::EVENT_PULL_REQUEST_TARGET;
+        $written = array_values(array_filter($jobs, $this->hasGate(...)));
+        $gates   = array_values(array_filter($written, fn (array $job): bool => $this->canStop($job, $event)));
         $gateIds = array_map(static fn (array $job): string => $job['id'], $gates);
         if ([] === $gates) {
+            if ([] !== $written) {
+                return [self::GATE_CANNOT_STOP];
+            }
+
             if ($onPullRequest) {
                 return [self::NO_GATE];
             }
@@ -136,7 +168,6 @@ final readonly class WorkflowBaseGateDetector
             return array_any($jobs, $this->isExpensive(...)) ? [self::NO_GATE_TARGET] : [];
         }
 
-        $event    = $onPullRequest ? self::EVENT_PULL_REQUEST : self::EVENT_PULL_REQUEST_TARGET;
         $needs    = $this->needsMap(...$jobs);
         $problems = [];
         foreach ($jobs as $job) {
@@ -154,6 +185,8 @@ final readonly class WorkflowBaseGateDetector
 
             if (!$this->needsAny($job['id'], $needs, ...$gateIds)) {
                 $problems[] = \sprintf('job "%s" runs on %s without depending on the up-to-date-with-base gate; add the gate job (%s) to its needs', $job['id'], $event, implode(', ', $gateIds));
+            } elseif ($this->runsAfterAFailedGate($job)) {
+                $problems[] = \sprintf('job "%s" runs even when the up-to-date-with-base gate fails, through `always()`, `cancelled()` or `failure()` in its `if`; drop that, or add `needs.<gate job>.result == \'success\'`', $job['id']);
             }
         }
 
@@ -283,7 +316,86 @@ final readonly class WorkflowBaseGateDetector
     /** @param array{id: string, body: string, indent: int} $job */
     private function hasGate(array $job): bool
     {
-        return str_contains($job['body'], self::GATE_BASE_REF) && str_contains($job['body'], self::GATE_TEST);
+        return str_contains($job['body'], self::GATE_BASE_REF) && 1 === \Safe\preg_match(self::GATE_LINE, $job['body']);
+    }
+
+    /**
+     * Whether some gate step of the job fails the run when the branch is behind, on this event.
+     *
+     * @param array{id: string, body: string, indent: int} $job
+     */
+    private function canStop(array $job, string $event): bool
+    {
+        return array_any(
+            $this->steps($job['body']),
+            fn (string $step): bool => 1 === \Safe\preg_match(self::GATE_LINE, $step)
+                && 1 !== \Safe\preg_match(self::SWALLOWED_FAILURE, $step)
+                && 1 !== \Safe\preg_match(self::CONTINUES_ON_ERROR, $step)
+                && !$this->neverRuns($step, $event),
+        );
+    }
+
+    /**
+     * The job's text cut at each of its steps' list items, which are those at the indentation of
+     * the first item after `steps:`.
+     *
+     * @return list<string>
+     */
+    private function steps(string $body): array
+    {
+        $steps  = [''];
+        $indent = null;
+        $inside = false;
+        foreach (explode("\n", $body) as $line) {
+            if (str_starts_with(ltrim($line), 'steps:')) {
+                $inside = true;
+            } elseif ($inside && str_starts_with(ltrim($line), '-')) {
+                $indent ??= $this->text->indentOf($line);
+                if ($this->text->indentOf($line) === $indent) {
+                    $steps[] = '';
+                }
+            }
+
+            $steps[array_key_last($steps)] .= $line . "\n";
+        }
+
+        return $steps;
+    }
+
+    private function neverRuns(string $step, string $event): bool
+    {
+        if (1 !== \Safe\preg_match(self::CONDITION, $step, $match) || !isset($match[1])) {
+            return false;
+        }
+
+        $condition = trim($match[1]);
+        if (1 === \Safe\preg_match(self::SWITCHED_OFF, $condition)) {
+            return true;
+        }
+
+        if (str_contains($condition, '||')) {
+            return false;
+        }
+
+        if (1 === \Safe\preg_match(\sprintf('~github\.event_name[ \t]*!=[ \t]*\'%s\'~', $event), $condition)) {
+            return true;
+        }
+
+        return 1 === \Safe\preg_match(self::EVENT_EQUALS, $condition, $equals)
+            && isset($equals[1])
+            && !str_starts_with($equals[1], self::EVENT_PULL_REQUEST);
+    }
+
+    /** @param array{id: string, body: string, indent: int} $job */
+    private function runsAfterAFailedGate(array $job): bool
+    {
+        return array_any(
+            explode("\n", $job['body']),
+            fn (string $line): bool => $this->text->indentOf($line) === $job['indent']
+                && str_starts_with(ltrim($line), 'if')
+                && 1 === \Safe\preg_match(self::RUNS_AFTER_FAILURE, $line)
+                && 1 !== \Safe\preg_match(self::ASKS_FOR_SUCCESS, $line),
+        );
     }
 
     /** @param array{id: string, body: string, indent: int} $job */
@@ -296,10 +408,9 @@ final readonly class WorkflowBaseGateDetector
     private function firstExpensivePosition(array $job): int
     {
         $first = \PHP_INT_MAX;
-        foreach (self::EXPENSIVE_MARKERS as $marker) {
-            $position = strpos($job['body'], $marker);
-            if (false !== $position) {
-                $first = min($first, $position);
+        foreach (self::EXPENSIVE_PATTERNS as $pattern) {
+            if (1 === \Safe\preg_match($pattern, $job['body'], $match, \PREG_OFFSET_CAPTURE) && isset($match[0][1])) {
+                $first = min($first, $match[0][1]);
             }
         }
 
@@ -307,10 +418,6 @@ final readonly class WorkflowBaseGateDetector
         foreach (explode("\n", $job['body']) as $line) {
             if ($this->text->indentOf($line) === $job['indent'] && 1 === \Safe\preg_match(self::USES_LINE, ltrim($line))) {
                 $first = min($first, $offset);
-            }
-
-            if (str_ends_with($line, self::QA_AT_END_OF_LINE)) {
-                $first = min($first, $offset + \strlen($line) - \strlen(self::QA_AT_END_OF_LINE));
             }
 
             $offset += \strlen($line) + 1;
@@ -321,9 +428,11 @@ final readonly class WorkflowBaseGateDetector
 
     private function gatePosition(string $jobBody): int
     {
-        $position = strpos($jobBody, self::GATE_TEST);
+        if (1 !== \Safe\preg_match(self::GATE_LINE, $jobBody, $match, \PREG_OFFSET_CAPTURE) || !isset($match[0][1])) {
+            return \PHP_INT_MAX;
+        }
 
-        return false === $position ? \PHP_INT_MAX : $position;
+        return $match[0][1];
     }
 
     /**

@@ -43,6 +43,8 @@ the release and its tag. The full rules are in
 
 ### Fixed
 
+- **The base-gate check no longer passes these workflows,** so a green `versionPins` lane can now fail: a job that runs after a failed gate through `always()`, `cancelled()` or `failure()`; a gate step that sets `continue-on-error`, ends `|| true` or never runs for a pull request; a gate that is only echoed; `composer -n install`, `composer i`, `composer run qa`, `bin/qa;`, `Shivammathur/setup-php`, and steps or commands taken through a YAML alias, in a job that does not need the gate.
+
 - **The markdown format lane honours the hooks daemon's `exclude_paths` in a monorepo.** It handed the daemon paths relative to the project, so a daemon config above the project was not found and files under an excluded directory could be rewritten. A file the lane names itself, such as `README.md`, is formatted whether excluded or not.
 
 - **A debug PHP is no longer reported as able to run PHPStan Turbo.** `phpstan.phar` loads no extension on one, so none is installed for it.
