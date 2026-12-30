@@ -30,8 +30,8 @@ final class QaAutofixTemplateNamesItsGateTest extends TestCase
     #[Test]
     public function theHeaderNamesTheCheckTheGateJobReports(): void
     {
-        // The gate is a matrix whose legs each name their check; the first, x86_64 leg's is the one to require.
-        $name = WorkflowNode::ofFile(self::TEMPLATE)->child('jobs', 'gate', 'strategy', 'matrix', 'include', 0, 'check')->string();
+        // The x86_64 leg is the job `gate`, whose constant name is the one to require.
+        $name = WorkflowNode::ofFile(self::TEMPLATE)->child('jobs', 'gate', 'name')->string();
 
         self::assertNotNull($name, 'the gate job has no name, so its check is reported by its id');
         self::assertStringContainsString(

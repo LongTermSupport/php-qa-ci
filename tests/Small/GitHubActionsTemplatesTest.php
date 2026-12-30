@@ -102,8 +102,12 @@ final class GitHubActionsTemplatesTest extends TestCase
     {
         $coverage = $this->executedLinesIn(self::PIPELINE_TEMPLATE, '#^\s*coverage:\s#');
 
-        self::assertCount(1, $coverage);
-        self::assertStringEndsWith(': coverage: pcov', $coverage[0]);
+        // One setup step per leg: the x86_64 job and the arm64 job.
+        self::assertCount(2, $coverage);
+        foreach ($coverage as $line) {
+            self::assertStringEndsWith(': coverage: pcov', $line);
+        }
+
         self::assertSame([], $this->executedLinesIn(self::PIPELINE_TEMPLATE, '#xdebug#i'), 'No Xdebug setting is needed once pcov collects the coverage.');
     }
 

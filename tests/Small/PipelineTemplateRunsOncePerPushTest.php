@@ -36,6 +36,9 @@ final class PipelineTemplateRunsOncePerPushTest extends TestCase
 
     private const string REPOSITORY = __DIR__ . '/../..';
 
+    // The x86_64 runner: the repository variable's label, for a private repository's run that is not a fork pull request only.
+    private const string X86_RUNNER = "\${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && github.event.repository.private && vars.CI_RUNNER_LABEL || 'ubuntu-24.04' }}";
+
     private const string QA_JOB_NAME = 'QA Pipeline';
 
     private const string QA_JOB = 'qa';
@@ -112,21 +115,16 @@ final class PipelineTemplateRunsOncePerPushTest extends TestCase
         $jobs = $this->template()->child(self::JOBS);
         $qa   = $jobs->child(self::QA_JOB);
 
-        self::assertSame([self::SCOPE_JOB, self::QA_JOB, self::COVERAGE_JOB], $jobs->keys(), 'The scope gate runs first, then the QA job: a job of its own for the PHP version costs a runner and a check name.');
+        self::assertSame([self::SCOPE_JOB, self::QA_JOB, 'qa-arm64', self::COVERAGE_JOB], $jobs->keys(), 'The scope gate runs first, then one QA job per architecture: a job of its own for the PHP version costs a runner and a check name.');
         self::assertSame(self::SCOPE_JOB, $qa->child('needs')->string());
         self::assertFalse($qa->has('outputs'));
 
-        // Each leg's check name is a constant of its matrix entry: one that followed the PHP
+        // Each leg's check name is a constant of its job: one that followed the PHP
         // version would leave branch protection waiting for a check that never arrives.
-        self::assertSame('${{ matrix.check }}', $qa->child(self::NAME)->string());
-        self::assertSame('${{ matrix.runner }}', $qa->child('runs-on')->string());
-        $legs = [];
-        foreach ($qa->child('strategy', 'matrix', 'include')->items() as $leg) {
-            $legs[$leg->child('runner')->text()] = $leg->child('check')->string();
-        }
-
-        self::assertSame(['ubuntu-24.04' => self::QA_JOB_NAME, 'ubuntu-24.04-arm' => self::QA_JOB_NAME . ' on arm64'], $legs, 'The pipeline runs on x86_64 and arm64 by default, each leg under a constant check name.');
-        self::assertFalse($qa->child('strategy', 'fail-fast')->boolean(), 'A failing leg must not cancel the other, or an arm64-only failure hides an x86_64 result.');
+        self::assertSame(self::QA_JOB_NAME, $qa->child(self::NAME)->string());
+        self::assertSame(self::X86_RUNNER, $qa->child('runs-on')->string(), 'The x86_64 runner is ubuntu-24.04 unless CI_RUNNER_LABEL names another.');
+        self::assertFalse($qa->has('strategy'));
+        self::assertSame('${{ !cancelled() }}', $qa->child('if')->string(), 'The x86_64 leg always reports.');
 
         $setupPhp = array_values(array_filter(
             $qa->child(self::STEPS)->items(),
