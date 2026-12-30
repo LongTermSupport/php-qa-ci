@@ -35,6 +35,10 @@ the release and its tag. The full rules are in
 
 - **The markdown links lane enters linked directories inside a path named by `withMarkdownLinksPaths()`,** so a broken link there now fails.
 
+### Fixed
+
+- **PHPStan Turbo is chosen for the PHP that runs PHPStan.** The install and the lanes decided it from their own PHP, so a different `PHP_QA_CI_PHP_EXECUTABLE` (another thread safety, libc or PHP minor) got the wrong binary and a wrong status.
+
 ## 85.21.0 — 2026-12-30
 
 ### Changed — breaking

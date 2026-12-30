@@ -133,6 +133,9 @@ expects; `php vendor-phar/phpstan.phar diagnose` reports one that is not as `ina
   (see [PHAR verification](../pipeline.md#2-preparation)).
 - **Hosts without a build** (Windows, an Intel Mac, a ZTS PHP on macOS, a debug PHP) run PHPStan without
   Turbo, as before. The install says so.
+- **Chosen for the PHP that runs PHPStan.** The install and the lanes ask that PHP for its platform:
+  `PHP_QA_CI_PHP_EXECUTABLE`, or else `php` on the `PATH`. Set the variable for `composer install`
+  too when it names another PHP.
 
 **Effect, measured on this repository** (PHPStan 2.3.0, PHP 8.5, Linux x86_64, cold result
 cache, three interleaved runs each way): wall time about 20 s without Turbo and about 9 s with
