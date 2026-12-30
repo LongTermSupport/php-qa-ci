@@ -27,26 +27,38 @@ final class ArtefactUploadsAreShortLivedTest extends TestCase
         $root   = \dirname(__DIR__, 2);
         $judged = 0;
         $kept   = [];
-        foreach (['.github/workflows', 'templates/github-actions'] as $directory) {
-            foreach (\Safe\glob($root . '/' . $directory . '/*.{yml,yaml}', \GLOB_BRACE) as $file) {
+        // Workflows, and the composite actions beside them.
+        $patterns = ['.github/workflows/*', 'templates/github-actions/*', '.github/actions/*/action', 'templates/github-actions/*/action'];
+        foreach ($patterns as $pattern) {
+            foreach (\Safe\glob($root . '/' . $pattern . '{,.yml,.yaml}', \GLOB_BRACE) as $file) {
                 self::assertIsString($file);
-                $workflow = Yaml::parseFile($file);
-                self::assertIsArray($workflow);
-                self::assertIsArray($workflow['jobs'] ?? null);
-                foreach ($workflow['jobs'] as $job) {
+                if (!is_file($file)) {
+                    continue;
+                }
+
+                $parsed = Yaml::parseFile($file);
+                self::assertIsArray($parsed);
+                $jobs = $parsed['jobs'] ?? [$parsed['runs'] ?? null];
+                self::assertIsArray($jobs);
+                foreach ($jobs as $job) {
                     self::assertIsArray($job);
                     $steps = $job['steps'] ?? [];
                     self::assertIsArray($steps);
                     foreach ($steps as $step) {
                         self::assertIsArray($step);
                         $uses = $step['uses'] ?? null;
-                        if (!\is_string($uses) || !str_starts_with($uses, 'actions/upload-artifact')) {
+                        if (!\is_string($uses) || !str_starts_with($uses, 'actions/upload-')) {
                             continue;
                         }
 
                         ++$judged;
                         $with = $step['with'] ?? null;
                         $days = \is_array($with) ? ($with['retention-days'] ?? null) : null;
+                        // The Pages action keeps an artefact one day unless told otherwise.
+                        if (null === $days && str_starts_with($uses, 'actions/upload-pages-artifact')) {
+                            continue;
+                        }
+
                         if (1 !== $days && 2 !== $days) {
                             $kept[] = substr($file, \strlen($root) + 1) . ': ' . $uses;
                         }
