@@ -28,8 +28,8 @@ use LTS\PHPQA\Pipeline\Lane\BranchNamePolicy\GitBranches;
  *  4. No commit in the range carries a `Changelog:` line git does not read
  *     as a trailer; on the default branch this is reported, not failed.
  *
- * The record is `## Unreleased` plus any version section the range base does
- * not have (ReleasedSections::since()), so the merged release pull request
+ * The record is `## Unreleased` plus any version section newer than all of the
+ * range base's (ReleasedSections::since()), so the merged release pull request
  * passes before its tag exists.
  *
  * History it cannot read fails the check with the fetch that would supply it;
@@ -222,7 +222,7 @@ final readonly class ChangelogCheck
 
     /**
      * The blocks that record the range's changes: `## Unreleased`, plus every
-     * version section the base does not have (released, not yet tagged).
+     * version section newer than all of the base's (released, not yet tagged).
      *
      * @return list<ChangelogHeadingBlockDto>
      */
