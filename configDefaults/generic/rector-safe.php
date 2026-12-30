@@ -103,11 +103,17 @@ return static function (RectorConfig $rectorConfig): void {
     foreach ($paths as $path) {
         if (file_exists($path)) {
             $safeFunction = require $path;
+            // Safe's dispatch file has no branch for PHP 8.6 and returns nothing there, though
+            // it ships the generated list for it.
+            $generated = \dirname($path) . '/generated/' . PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION . '/rector-migrate.php';
+            if (!is_callable($safeFunction) && file_exists($generated)) {
+                $safeFunction = require $generated;
+            }
             break;
         }
     }
-    if (!isset($safeFunction)) {
-        throw new \RuntimeException('Could not find safe function rector-migrate.php. Ensure thecodingmachine/safe or shish/safe is installed via composer.');
+    if (!isset($safeFunction) || !is_callable($safeFunction)) {
+        throw new \RuntimeException('Could not load a rector-migrate.php for PHP ' . PHP_VERSION . '. Ensure thecodingmachine/safe or shish/safe is installed via composer.');
     }
     $safeFunction($rectorConfig);
     if (isset($_SERVER['rectorIgnorePaths'])) {

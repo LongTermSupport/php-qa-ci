@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace LTS\PHPQA\Filesystem;
 
 use FilesystemIterator;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
 use SplFileInfo;
 use UnexpectedValueException;
 
@@ -48,13 +50,16 @@ final readonly class DirectoryTree
             return;
         }
 
-        foreach (self::entries($path) as $entry) {
+        $entries = new RecursiveIteratorIterator(
+            self::iterator($path),
+            RecursiveIteratorIterator::CHILD_FIRST,
+        );
+        foreach ($entries as $entry) {
             if (!$entry instanceof SplFileInfo) {
                 continue;
             }
 
             if ($entry->isDir() && !$entry->isLink()) {
-                self::empty($entry->getPathname());
                 \Safe\rmdir($entry->getPathname());
             } else {
                 \Safe\unlink($entry->getPathname());
@@ -64,18 +69,23 @@ final readonly class DirectoryTree
 
     /**
      * PHP leaves a function's arguments out of its error messages unless error_include_args
-     * is on, so the directory that cannot be opened is named here.
+     * is on, so a directory below this one that cannot be opened is named here.
      */
-    private static function entries(string $path): FilesystemIterator
+    private static function iterator(string $path): RecursiveDirectoryIterator
     {
-        try {
-            return new FilesystemIterator($path, FilesystemIterator::SKIP_DOTS);
-        } catch (UnexpectedValueException $unexpectedValueException) {
-            throw new UnexpectedValueException(
-                $path . ': ' . $unexpectedValueException->getMessage(),
-                0,
-                $unexpectedValueException,
-            );
-        }
+        return new class($path, FilesystemIterator::SKIP_DOTS) extends RecursiveDirectoryIterator {
+            public function getChildren(): RecursiveDirectoryIterator
+            {
+                try {
+                    return parent::getChildren();
+                } catch (UnexpectedValueException $unexpectedValueException) {
+                    throw new UnexpectedValueException(
+                        $this->getPathname() . ': ' . $unexpectedValueException->getMessage(),
+                        0,
+                        $unexpectedValueException,
+                    );
+                }
+            }
+        };
     }
 }
