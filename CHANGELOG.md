@@ -35,6 +35,10 @@ the release and its tag. The full rules are in
 
 - **The markdown links lane enters linked directories inside a path named by `withMarkdownLinksPaths()`,** so a broken link there now fails.
 
+### Fixed
+
+- **PHPStan Turbo is chosen for the PHP that runs PHPStan.** The install and the lanes decided it from their own PHP, so a different `PHP_QA_CI_PHP_EXECUTABLE` (another thread safety, libc or PHP minor) got the wrong binary and a wrong status.
+
 ## 85.21.0 — 2026-12-30
 
 ### Changed — breaking
@@ -56,8 +60,6 @@ the release and its tag. The full rules are in
 ### Fixed
 
 - **The markdown format lane honours the hooks daemon's `exclude_paths` in a monorepo.** It handed the daemon paths relative to the project, so a daemon config above the project was not found and files under an excluded directory could be rewritten. A file the lane names itself, such as `README.md`, is formatted whether excluded or not.
-
-- **PHPStan Turbo is chosen for the PHP that runs PHPStan.** The install and the lanes decided it from their own PHP, so a different `PHP_QA_CI_PHP_EXECUTABLE` (another thread safety, libc or PHP minor) got the wrong binary and a wrong status.
 
 - **A debug PHP is no longer reported as able to run PHPStan Turbo.** `phpstan.phar` loads no extension on one, so none is installed for it.
 
