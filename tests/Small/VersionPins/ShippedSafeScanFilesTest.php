@@ -39,7 +39,7 @@ final class ShippedSafeScanFilesTest extends TestCase
         foreach ($decoded['scan-files'] as $entry) {
             self::assertIsString($entry);
             // safe's entries are <generated>/<version>/<name>.php
-            if (\dirname($entry, 2) !== self::GENERATED) {
+            if (self::GENERATED !== \dirname($entry, 2)) {
                 continue;
             }
 
