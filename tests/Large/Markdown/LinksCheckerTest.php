@@ -374,6 +374,27 @@ Bad link for "gone" to "nothere.md"
     /**
      * @throws Exception
      */
+    public function testALinkedDirectoryInsideAnExtraPathIsCheckedAndALoopEnds(): void
+    {
+        $dir              = TempDir::create('linksCheckerLinked');
+        $this->tempDirs[] = $dir;
+        $dir->write('README.md', "fine\n");
+        $dir->write('elsewhere/page.md', "[gone](nothere.md)\n");
+        $dir->write('notes/index.md', "fine\n");
+        \Safe\symlink('../elsewhere', $dir->path . '/notes/linked');
+        \Safe\symlink('.', $dir->path . '/notes/self');
+
+        \Safe\ob_start();
+        $exitCode = LinksChecker::main($dir->path, 'notes');
+        $output   = (string)\Safe\ob_get_clean();
+
+        self::assertSame(1, $exitCode);
+        self::assertStringContainsString('Bad link for "gone" to "nothere.md"', $output);
+    }
+
+    /**
+     * @throws Exception
+     */
     protected function assertResult(string $pathToProject, int $expectedExitCode, string $expectedOutput): void
     {
         \Safe\ob_start();
