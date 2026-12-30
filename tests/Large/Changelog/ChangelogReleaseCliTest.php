@@ -39,7 +39,7 @@ final class ChangelogReleaseCliTest extends TestCase
 
     // php-qa-ci's own release policy: the major is the PHP line, so a breaking change moves the minor.
     private const string LOCKED_MAJOR = '<?php
-return static fn (\\' . \LTS\PHPQA\Pipeline\Config\QaConfigBuilder::class . ' $qa) => $qa->withReleaseVersionPolicy(' . \LTS\PHPQA\Changelog\ReleaseVersionPolicy::class . '::lockedMajorFromPhpRequirement());
+return static fn (\LTS\PHPQA\Pipeline\Config\QaConfigBuilder $qa) => $qa->withReleaseVersionPolicy(' . \LTS\PHPQA\Changelog\ReleaseVersionPolicy::class . '::lockedMajorFromPhpRequirement());
 ';
 
     private const string CHANGELOG = <<<'MD'

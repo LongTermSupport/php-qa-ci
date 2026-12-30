@@ -75,7 +75,7 @@ final readonly class ForbidPlainPrettyPrinterRule implements Rule
 
         return [
             RuleErrorBuilder::message(
-                'Print nodes with ' . \PHPStan\Node\Printer\Printer::class . ', not ' . \PhpParser\PrettyPrinter\Standard::class . ': '
+                'Print nodes with PHPStan\Node\Printer\Printer, not PhpParser\PrettyPrinter\Standard: '
                 . 'PHPStan puts node types of its own into the expressions it rewrites, and a plain printer '
                 . 'stops the whole run with an internal error when it meets one.',
             )->identifier(self::IDENTIFIER)->build(),

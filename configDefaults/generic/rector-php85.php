@@ -84,7 +84,12 @@ return static function (RectorConfig $rectorConfig): void {
     // run and PHPStan then fails it, so the file can never be green. PHPStan wins: the rule is skipped
     // and the ternary stays as written. ShippedRectorOutputPassesPhpstanTest runs the shipped configs
     // over tests/assets/RectorVersusPhpstan/ and fails on any such clash.
+    // StringClassNameToClassConstantRector (php55 set) rewrites a class name anywhere inside a string
+    // into `::class`, resolved against whatever Rector can load, its own bundled classes included, so
+    // PHPStan reports class.notFound on what it wrote. It offers no option to leave embedded names
+    // alone, so the whole rule is skipped. ShippedRectorOutputPassesPhpstanTest holds this.
     $rectorConfig->skip([
+        Rector\Php55\Rector\String_\StringClassNameToClassConstantRector::class,
         Rector\Php80\Rector\Ternary\TernaryToNullsafeCoalesceRector::class,
         Rector\Php70\Rector\Ternary\TernaryToNullCoalescingRector::class,
         Rector\CodingStyle\Rector\ClassConst\SplitGroupedClassConstantsRector::class,

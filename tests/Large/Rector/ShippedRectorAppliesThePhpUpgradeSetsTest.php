@@ -28,6 +28,7 @@ final class ShippedRectorAppliesThePhpUpgradeSetsTest extends TestCase
     /** The php-qa-ci checkout whose shipped config and phar are under test. */
     private const string REPO_ROOT = __DIR__ . '/../../..';
 
+    /** The probe file, inside the project. */
     private const string PROBE = 'src/Probe.php';
 
     /** An implicitly nullable parameter, which the PHP 8.4 set declares. */
