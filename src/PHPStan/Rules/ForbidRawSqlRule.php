@@ -6,9 +6,13 @@ namespace LTS\PHPQA\PHPStan\Rules;
 
 use PhpParser\Node;
 use PhpParser\Node\Arg;
+use PhpParser\Node\Expr\AssignOp\Concat as AppendAssign;
 use PhpParser\Node\Expr\BinaryOp\Concat;
+use PhpParser\Node\Expr\FuncCall;
 use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Identifier;
+use PhpParser\Node\Name;
+use PhpParser\Node\Scalar\InterpolatedString;
 use PhpParser\NodeFinder;
 use PHPStan\Analyser\Scope;
 use PHPStan\Rules\Rule;
@@ -17,9 +21,9 @@ use PHPStan\Type\ObjectType;
 use PHPStan\Type\TypeCombinator;
 
 /**
- * Bans string concatenation in the arguments of a database object's SQL methods.
+ * Bans SQL built from strings in the arguments of a database object's SQL methods.
  *
- * Concatenated SQL enables injection (OWASP A03 Injection). Use parameterised queries
+ * Built SQL enables injection (OWASP A03 Injection). Use parameterised queries
  * instead. The receiver's type decides, so another class's prepare() is not judged.
  *
  * See: docs/phpstan-rules/forbid-raw-sql.md for fix documentation.
@@ -56,6 +60,13 @@ final readonly class ForbidRawSqlRule implements Rule
      */
     private const array SQL_PARAMETERS = ['query', 'sql', 'statement'];
 
+    /**
+     * The functions that format a string, by their last name part, so Safe's count too.
+     *
+     * @var list<string>
+     */
+    private const array FORMATTERS = ['sprintf', 'vsprintf'];
+
     public function getNodeType(): string
     {
         return MethodCall::class;
@@ -75,14 +86,14 @@ final readonly class ForbidRawSqlRule implements Rule
         }
 
         $sql = $this->sqlArgument($node);
-        if (!$sql instanceof Arg || !$this->containsConcat($sql->value)) {
+        if (!$sql instanceof Arg || !$this->buildsSql($sql->value)) {
             return [];
         }
 
         return [
             RuleErrorBuilder::message(
                 \sprintf(
-                    'String concatenation in %s() argument is banned (OWASP A03 SQL Injection). '
+                    'SQL built from strings in %s() argument is banned (OWASP A03 SQL Injection). '
                     . 'Use parameterised queries with placeholders instead. '
                     . 'See docs/phpstan-rules/forbid-raw-sql.md for safe alternatives.',
                     $node->name->toString(),
@@ -134,14 +145,17 @@ final readonly class ForbidRawSqlRule implements Rule
         return TypeCombinator::union(...$types)->isSuperTypeOf($receiver)->yes();
     }
 
-    private function containsConcat(Node $node): bool
+    /** Whether the expression puts a statement together out of strings, at any depth. */
+    private function buildsSql(Node $node): bool
     {
-        if ($node instanceof Concat) {
-            return true;
-        }
-
-        $finder = new NodeFinder();
-
-        return $finder->findFirst($node, static fn (Node $n): bool => $n instanceof Concat) instanceof Node;
+        return new NodeFinder()->findFirst(
+            $node,
+            static fn (Node $n): bool => $n instanceof Concat
+                || $n instanceof AppendAssign
+                ||$n instanceof InterpolatedString
+                || ($n instanceof FuncCall
+                    && $n->name instanceof Name
+                    && \in_array(strtolower($n->name->getLast()), self::FORMATTERS, true)),
+        ) instanceof Node;
     }
 }

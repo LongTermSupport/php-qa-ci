@@ -50,8 +50,18 @@ namespace LTS\PHPQA\Tests\Assets\PHPStan\RawSql {
         $doubled->query('SELECT ' . $id);
         $dbal->executeQuery(params: [$id], sql: 'SELECT ' . $id);
         $dbal->fetchOne('SELECT ' . $id);
+        $pdo->query("SELECT * FROM t WHERE id = {$id}");
+        $mysqli->query("SELECT * FROM $id");
+        $pdo->query(sprintf('SELECT * FROM %s', $id));
+        $pdo->query(\sprintf('SELECT * FROM %s', $id));
+        $dbal->executeQuery(\Safe\sprintf('SELECT * FROM %s', $id));
+        $pdo->prepare(vsprintf('SELECT * FROM %s', [$id]));
+        $pdo->query($id .= ' LIMIT 1');
 
         // None of these fires.
+        $pdo->query("SELECT 1");
+        $other->prepare("SELECT {$id}");
+        $dbal->executeQuery($id, ["%{$id}%", sprintf('%s', $id)]);
         $dbal->executeQuery($id, ['q' => '%' . $id . '%']);
         $mysqli->execute_query($id, ['%' . $id]);
         $dbal->executeQuery(params: ['%' . $id], sql: $id);

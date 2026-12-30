@@ -1,11 +1,12 @@
-# `phpqaci.rawSql` — no concatenation in a database SQL argument
+# `phpqaci.rawSql` — no SQL built from strings
 
 **Rule**: `ForbidRawSqlRule`
 **Bundle**: [`rules-default.neon`](../../rules-default.neon) (always on)
 
 ## What fires
 
-String concatenation anywhere inside the SQL argument of a method that takes SQL. That is the first
+String concatenation, an interpolated string, `sprintf()` or `vsprintf()` anywhere inside the SQL
+argument of a method that takes SQL. That is the first
 argument, or the one named `sql`, `query` or `statement`; bound values and options are not judged.
 
 | Receiver type                     | Methods                                                             |
@@ -17,8 +18,11 @@ argument, or the one named `sql`, `query` or `statement`; bound values and optio
 
 Subclasses count, and so does a receiver that may also be `null` or `false`. The receiver's type decides: another class's
 `prepare()` is not judged, nor is a receiver PHPStan cannot type. The rule walks the whole argument
-expression, so concatenation nested inside a ternary, a function call or a further concatenation is
+expression, so any of these nested inside a ternary, a function call or a further concatenation is
 found too.
+
+A statement put together in a variable beforehand (`$sql .= $id;`) is not traced yet, and is just as
+unsafe ([issue 656](https://github.com/LongTermSupport/php-qa-ci/issues/656)).
 
 ```php
 $conn->executeQuery('SELECT * FROM orders WHERE customer_id = ' . $customerId);

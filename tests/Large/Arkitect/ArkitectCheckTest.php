@@ -38,6 +38,8 @@ final class ArkitectCheckTest extends TestCase
 
     private const string IGNORED_PATHS_FIXTURE = '/projectIgnoredPaths';
 
+    private const string SRC = '/src';
+
     public function testValidProjectPasses(): void
     {
         [$exitCode, $output] = $this->runCheck(self::ASSETS . '/projectValid');
@@ -215,7 +217,7 @@ final class ArkitectCheckTest extends TestCase
     {
         $project = self::ASSETS . self::IGNORED_PATHS_FIXTURE;
 
-        $this->assertLegacyIsDroppedAndTheDeeperLegacyKept($project . '/src', $project, null, '');
+        $this->assertLegacyIsDroppedAndTheDeeperLegacyKept($project . self::SRC, $project, null, '');
     }
 
     /**
@@ -261,7 +263,7 @@ final class ArkitectCheckTest extends TestCase
                 self::ENTRY_CONFIG,
                 $project->path . self::AUTOLOAD,
                 [
-                    'PHPQACI_ARKITECT_SRC_DIR'       => $project->path . '/src',
+                    'PHPQACI_ARKITECT_SRC_DIR'       => $project->path . self::SRC,
                     'PHPQACI_ARKITECT_RULES_DEFAULT' => self::DEFAULT_RULES,
                     'PHPQACI_ARKITECT_CLASS_SET'     => self::CLASS_SET,
                     'PHPQACI_ARKITECT_IGNORED_PATHS' => $project->path . '/src/Linked',
@@ -298,7 +300,7 @@ final class ArkitectCheckTest extends TestCase
                 self::ENTRY_CONFIG,
                 $project->path . self::AUTOLOAD,
                 [
-                    'PHPQACI_ARKITECT_SRC_DIR'       => $project->path . '/src',
+                    'PHPQACI_ARKITECT_SRC_DIR'       => $project->path . self::SRC,
                     'PHPQACI_ARKITECT_RULES_DEFAULT' => self::DEFAULT_RULES,
                     'PHPQACI_ARKITECT_CLASS_SET'     => self::CLASS_SET,
                 ],
