@@ -66,6 +66,14 @@ final class AnalysedPathsToolTest extends TestCase
 
     private const string ROOT_SCRIPT = 'rector.php';
 
+    private const string GIT = 'git';
+
+    private const string SUBMODULE = 'modules/pay';
+
+    private const string IGNORES = '--exclude-standard';
+
+    private const string REFUSAL = "fatal: detected dubious ownership in repository\n";
+
     private const string IDENTIFIER_FOOTER = "\n🪪  phpqaci.analysedPaths  (vendor/bin/rule-doc phpqaci.analysedPaths)\n";
 
     private ContextFactory $factory;
@@ -365,7 +373,7 @@ final class AnalysedPathsToolTest extends TestCase
         new AnalysedPathsTool()->run($this->factory->context());
 
         $probe = $this->factory->processes->lastSpec();
-        self::assertSame(['git', 'ls-files', '-z', '--cached', '--others', '--exclude-standard'], $probe->command);
+        self::assertSame([self::GIT, 'ls-files', '-z', '--cached', '--others', self::IGNORES], $probe->command);
         self::assertSame($this->factory->project->path, $probe->cwd);
         self::assertFalse($probe->streamOutput);
     }
@@ -379,6 +387,90 @@ final class AnalysedPathsToolTest extends TestCase
 
         self::assertSame(ToolOutcomeEnum::Skipped, $result->outcome);
         self::assertStringContainsString('not a git work tree', $result->summary);
+    }
+
+    /** A repository git will not read is no reason to say nothing was wrong. */
+    #[Test]
+    public function aRepositoryGitRefusesToReadFailsWithItsAnswer(): void
+    {
+        $this->factory->project->write('.git/HEAD', "ref: refs/heads/main\n");
+        $this->factory->processes->willFail(128, self::REFUSAL);
+        $this->factory->processes->willFail(128, self::REFUSAL);
+
+        $result = new AnalysedPathsTool()->run($this->factory->context());
+
+        self::assertSame(ToolOutcomeEnum::Failed, $result->outcome);
+        self::assertSame('git could not list the project files', $result->summary);
+        self::assertSame(
+            'git cannot list the files of ' . $this->factory->project->path . ", so no PHP in it is accounted for:\n"
+            . self::REFUSAL
+            . self::IDENTIFIER_FOOTER,
+            $this->factory->output->fetch(),
+        );
+        $asked = $this->factory->processes->lastSpec();
+        self::assertSame([self::GIT, 'ls-files', '-z', '--cached', '--others', self::IGNORES], $asked->command);
+        self::assertSame($this->factory->project->path, $asked->cwd);
+        self::assertFalse($asked->streamOutput);
+    }
+
+    /** The repository may start above the project, and `.git` there is a file in a linked work tree. */
+    #[Test]
+    public function aRefusedRepositoryAboveTheProjectFailsToo(): void
+    {
+        $root = $this->factory->project->path;
+        $this->factory->project->write('app/.gitkeep', '');
+        $this->factory->project->write('.git', "gitdir: ../elsewhere\n");
+        $this->factory->processes->willFail(128);
+        $this->factory->processes->willFail(128);
+
+        $paths  = $this->factory->paths();
+        $config = $this->factory->builder(paths: new \LTS\PHPQA\Pipeline\Config\Dto\ProjectPathsDto(
+            projectRoot: $root . '/app',
+            libraryRoot: $paths->libraryRoot,
+            binDir: $paths->binDir,
+            srcDir: $paths->srcDir,
+            testsDir: $paths->testsDir,
+            projectConfigDir: $paths->projectConfigDir,
+            varDir: $paths->varDir,
+            cacheDir: $paths->cacheDir,
+            pharDir: $paths->pharDir,
+            configDefaultsDir: $paths->configDefaultsDir,
+        ))->build();
+
+        self::assertSame(ToolOutcomeEnum::Failed, new AnalysedPathsTool()->run($this->factory->context($config))->outcome);
+    }
+
+    /** git lists a submodule as one entry, so git is asked again inside it. */
+    #[Test]
+    public function phpInASubmoduleIsAccountedFor(): void
+    {
+        $this->submodule(self::SUBMODULE);
+        $this->tracked(self::SRC_FILE, '.gitmodules', self::SUBMODULE);
+        $this->tracked('src/Pay.php', 'vendor/autoload.php', 'ignored/Never.php');
+
+        $result  = new AnalysedPathsTool()->run($this->factory->context());
+        $printed = $this->factory->output->fetch();
+
+        self::assertSame(ToolOutcomeEnum::Failed, $result->outcome);
+        self::assertStringContainsString('modules/pay/src/ (1 PHP file(s))', $printed);
+        self::assertStringNotContainsString('modules/pay/vendor', $printed);
+        $asked = $this->factory->processes->lastSpec();
+        self::assertSame($this->factory->project->path . '/modules/pay', $asked->cwd);
+        self::assertContains(self::IGNORES, $asked->command);
+    }
+
+    #[Test]
+    public function aSubmoduleGitWillNotListFailsNamingIt(): void
+    {
+        $this->submodule(self::SUBMODULE);
+        $this->tracked(self::SRC_FILE);
+        $this->factory->processes->willFail(128, self::REFUSAL);
+        $this->factory->processes->willFail(128, self::REFUSAL);
+
+        $result = new AnalysedPathsTool()->run($this->factory->context());
+
+        self::assertSame(ToolOutcomeEnum::Failed, $result->outcome);
+        self::assertStringContainsString('/modules/pay, so no PHP in it', $this->factory->output->fetch());
     }
 
     /** `-p` replaces the checked paths for one run, so everything else would read as unanalysed. */
@@ -406,7 +498,18 @@ final class AnalysedPathsToolTest extends TestCase
     /** @return list<string> the argv that asks git whether it ignores the path */
     private function checkIgnore(string $path): array
     {
-        return ['git', ...['check-ignore', '--quiet', '--no-index', '--', $path]];
+        return [self::GIT, ...['check-ignore', '--quiet', '--no-index', '--', $path]];
+    }
+
+    /** A checked-out submodule beside one .gitmodules names that is not. */
+    private function submodule(string $path): void
+    {
+        $this->factory->project->write('.git/HEAD', "ref: refs/heads/main\n");
+        $this->factory->project->write('.gitmodules', "[submodule \"gone\"]\n\tpath = modules/gone\n[submodule \"pay\"]\n\tpath = " . $path . "\n\turl = ../pay\n");
+        $this->factory->project->write($path . '/.git', "gitdir: ../../.git/modules/pay\n");
+        foreach (['src/Pay.php', 'vendor/autoload.php'] as $file) {
+            $this->factory->project->write($path . '/' . $file, self::PHP);
+        }
     }
 
     private function tracked(string ...$files): void

@@ -8,6 +8,7 @@ use LTS\PHPQA\PHPStan\Rules\RuleIdentifierInterface;
 use LTS\PHPQA\Pipeline\Config\Dto\QaConfigDto;
 use LTS\PHPQA\Pipeline\Lane\AnalysedPaths\AnalysedPathsAudit;
 use LTS\PHPQA\Pipeline\Lane\AnalysedPaths\Dto\AnalysedPathsVerdictDto;
+use LTS\PHPQA\Pipeline\Process\Dto\ProcessResultDto;
 use LTS\PHPQA\Pipeline\Process\Dto\ProcessSpecDto;
 use LTS\PHPQA\Pipeline\Tool\Dto\ToolResultDto;
 use LTS\PHPQA\Pipeline\Tool\ToolContext;
@@ -59,10 +60,25 @@ final readonly class AnalysedPathsTool implements ToolInterface
             return ToolResultDto::skipped('a run narrowed with -p analyses that path alone, so the rest of the project would all read as unanalysed');
         }
 
-        $phpFiles = $this->phpFiles($context);
-        if (null === $phpFiles) {
-            return ToolResultDto::skipped('the project is not a git work tree, so there is no file list to account for');
+        $root       = rtrim($config->paths->projectRoot, self::SEPARATOR);
+        $repository = $this->repository($root);
+        $files      = $this->files->files($context);
+        if (null === $files) {
+            return $this->unlisted($context, $repository, $root);
         }
+
+        if (null !== $repository) {
+            $unreadable = [];
+            array_push($files, ...$this->submoduleFiles($context, $repository, $unreadable));
+            if ([] !== $unreadable) {
+                return $this->unlisted($context, $repository, ...$unreadable);
+            }
+        }
+
+        $phpFiles = array_values(array_filter(
+            $files,
+            static fn (string $file): bool => str_ends_with($file, self::PHP_EXTENSION),
+        ));
 
         $analysed      = $this->analysedPaths($config);
         $verdict       = new AnalysedPathsAudit($analysed, $config->pathsToIgnore, $config->unanalysedPaths)->audit(...$phpFiles);
@@ -128,22 +144,93 @@ final readonly class AnalysedPathsTool implements ToolInterface
     }
 
     /**
-     * The project's PHP files, tracked or untracked-but-not-ignored, that are
-     * on disk; null when git cannot answer.
-     *
-     * @return list<string>|null
+     * What to say when git does not list a directory. With no repository there is nothing to
+     * account for; a repository git will not read (another user's checkout, say) leaves the
+     * question open.
      */
-    private function phpFiles(ToolContext $context): ?array
+    private function unlisted(ToolContext $context, ?string $repository, string ...$directories): ToolResultDto
     {
-        $files = $this->files->files($context);
-        if (null === $files) {
-            return null;
+        if (null === $repository) {
+            return ToolResultDto::skipped('the project is not a git work tree, so there is no file list to account for');
         }
 
-        return array_values(array_filter(
-            $files,
-            static fn (string $file): bool => str_ends_with($file, self::PHP_EXTENSION),
+        foreach ($directories as $directory) {
+            $context->writeln(\sprintf('git cannot list the files of %s, so no PHP in it is accounted for:', $directory));
+            $context->writeln(trim($this->listing($context, $directory)->output));
+        }
+
+        $context->writeIdentifier(self::IDENTIFIER);
+
+        return ToolResultDto::failed('git could not list the project files');
+    }
+
+    /** The nearest of the directory and those above it holding a `.git`, or null. */
+    private function repository(string $directory): ?string
+    {
+        do {
+            if (file_exists($directory . self::SEPARATOR . '.git')) {
+                return $directory;
+            }
+
+            $child     = $directory;
+            $directory = \dirname($directory);
+        } while ($child !== $directory);
+
+        return null;
+    }
+
+    private function listing(ToolContext $context, string $directory): ProcessResultDto
+    {
+        return $context->processes->run(new ProcessSpecDto(
+            ['git', 'ls-files', '-z', '--cached', '--others', '--exclude-standard'],
+            $directory,
+            streamOutput: false,
         ));
+    }
+
+    /**
+     * The files of each checked-out submodule inside the project, which git lists as one
+     * entry: asked of git in the submodule, so its own ignore rules apply. A submodule's
+     * `vendor/` is third-party code, as the project's is.
+     *
+     * @param list<string> $unreadable receives each submodule directory git will not list
+     *
+     * @return list<string> project-relative
+     */
+    private function submoduleFiles(ToolContext $context, string $repository, array &$unreadable): array
+    {
+        $manifest = $repository . self::SEPARATOR . '.gitmodules';
+        if (!is_file($manifest)) {
+            return [];
+        }
+
+        $root  = rtrim($context->config->paths->projectRoot, self::SEPARATOR) . self::SEPARATOR;
+        $files = [];
+        foreach (explode("\n", \Safe\file_get_contents($manifest)) as $line) {
+            [$key, $value] = [...explode('=', $line, 2), ''];
+            $directory     = $repository . self::SEPARATOR . trim($value);
+            if ('path' !== trim($key) || !str_starts_with($directory, $root) || !file_exists($directory . self::SEPARATOR . '.git')) {
+                continue;
+            }
+
+            $listing = $this->listing($context, $directory);
+            if (!$listing->succeeded()) {
+                $unreadable[] = $directory;
+
+                continue;
+            }
+
+            foreach (explode("\0", $listing->output) as $file) {
+                $path = $directory . self::SEPARATOR . $file;
+                if (!str_starts_with($path, $directory . '/vendor/') && is_file($path)) {
+                    $files[] = substr($path, \strlen($root));
+                }
+            }
+
+            array_push($files, ...$this->submoduleFiles($context, $directory, $unreadable));
+        }
+
+        return $files;
     }
 
     /**

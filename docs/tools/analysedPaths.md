@@ -21,7 +21,10 @@ the project's PHP and accounts for every file.
 ## What counts
 
 The lane lists the project's files through git (`git ls-files --cached --others --exclude-standard`): everything tracked, plus new files not yet committed, minus what
-`.gitignore` excludes. Of those, every `.php` file still on disk must be under one of:
+`.gitignore` excludes. git lists a submodule as a single entry, so for each checked-out submodule inside the project
+that `.gitmodules` names, the lane lists it the same way inside the submodule, whose own ignore
+rules then apply, and leaves out its `vendor/`. Of all
+those, every `.php` file still on disk must be under one of:
 
 - a **checked path**: analysed;
 - an **ignored path** (`withIgnoredPaths()`): already a deliberate, written exclusion;
@@ -57,6 +60,7 @@ is generated. A missing path git does not ignore still fails as stale.
 - A run narrowed with `-p` skips it: `-p` replaces the checked paths for that run, so everything
   else would read as unanalysed.
 - A project that is not a git work tree skips with a reason: there is no file list to account for.
+  A repository git will not read, such as a checkout owned by another user, fails with git's answer.
 - A passing run prints every declaration with its reason, so the exclusions stay visible in every
   log rather than only in `qaConfig/qa.php`.
 

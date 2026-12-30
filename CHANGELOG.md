@@ -35,6 +35,10 @@ the release and its tag. The full rules are in
 
 - **The markdown links lane enters linked directories inside a path named by `withMarkdownLinksPaths()`,** so a broken link there now fails.
 
+- **The `analysedPaths` lane fails where it passed or skipped unread.** A repository git will not read (a checkout owned by another user, say) now fails instead of skipping: fix the ownership, or name the directory in git's `safe.directory`. PHP inside a submodule named in `.gitmodules` is now counted: analyse it, declare it or ignore it.
+
+- **The justification check reads `ignoreErrors!:` and `parameters!:`.** Entries under a key with NEON's `!` suffix were not checked: justify each one.
+
 ### Fixed
 
 - **PHPStan Turbo is chosen for the PHP that runs PHPStan.** The install and the lanes decided it from their own PHP, so a different `PHP_QA_CI_PHP_EXECUTABLE` (another thread safety, libc or PHP minor) got the wrong binary and a wrong status.
