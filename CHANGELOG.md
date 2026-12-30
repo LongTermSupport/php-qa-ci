@@ -31,6 +31,8 @@ the release and its tag. The full rules are in
 
 ### Added
 
+- **`withMarkdownLinksPaths()` has the markdown links lane check more than `README.md` and `docs/`.** Nothing changes for a project that does not call it.
+
 - **`phpqaci.plainPrettyPrinter`** flags `new PhpParser\PrettyPrinter\Standard` in a class under a `PHPStan` namespace: take `PHPStan\Node\Printer\Printer` by constructor injection, or a rule aborts the run once bleeding edge is on.
 
 ### Fixed

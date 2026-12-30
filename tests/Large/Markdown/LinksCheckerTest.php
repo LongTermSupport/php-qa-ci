@@ -223,6 +223,47 @@ result: HTTP status: 302, redirected to /200; update the link to the address it 
     }
 
     /**
+     * The paths a project names are checked as README.md and docs/ are, a file or a directory.
+     *
+     * @throws Exception
+     */
+    public function testExtraPathsAreCheckedToo(): void
+    {
+        $dir              = TempDir::create('linksCheckerExtraPaths');
+        $this->tempDirs[] = $dir;
+        $dir->write(self::README_FILE, "# Readme\n");
+        $dir->write('AGENTS.md', "[file](missing-from-file.md)\n");
+        $dir->write('notes/deep/page.md', "[dir](missing-from-directory.md)\n");
+        $dir->write('notes/JOURNAL/day.md', "[old](missing-from-journal.md)\n");
+
+        \Safe\ob_start();
+        $exit   = LinksChecker::main($dir->path, 'AGENTS.md', 'notes');
+        $output = \Safe\ob_get_clean();
+
+        self::assertSame(1, $exit);
+        self::assertStringContainsString('missing-from-file.md', $output);
+        self::assertStringContainsString('missing-from-directory.md', $output);
+        self::assertStringNotContainsString('missing-from-journal.md', $output, 'a journal is append-only');
+    }
+
+    /**
+     * A named path that is not there is reported, never passed over.
+     *
+     * @throws Exception
+     */
+    public function testAnExtraPathThatDoesNotExistFails(): void
+    {
+        $dir              = TempDir::create('linksCheckerNoSuchPath');
+        $this->tempDirs[] = $dir;
+        $dir->write(self::README_FILE, "# Readme\n");
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessageIsOrContains('gone.md');
+
+        LinksChecker::main($dir->path, 'gone.md');
+    }
+
+    /**
      * A host that cannot be reached at all is a warning too: the network, not the page, may be
      * what is down.
      *

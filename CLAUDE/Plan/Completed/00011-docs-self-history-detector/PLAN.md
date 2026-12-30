@@ -80,11 +80,11 @@ rationale are in [clause-3.1-record.md](clause-3.1-record.md).
 ### Phase 5: Enforce (clause 3.5)
 
 - [x] ✅ **Task 5.1**: Demonstrate the rule reported through `bin/qa` with the full battery
-  green, per [CLAUDE/prepush-verification.md](../../prepush-verification.md).
+  green, per [CLAUDE/prepush-verification.md](../../../prepush-verification.md).
 
 ### Phase 6: Document the identifier (clause 3.6)
 
-- [x] ✅ **Task 6.1**: [docs/tools/docsProse.md](../../../docs/tools/docsProse.md) — states
+- [x] ✅ **Task 6.1**: [docs/tools/docsProse.md](../../../../docs/tools/docsProse.md) — states
   the correct construction with a before/after table, not only the forbidden one.
 - [x] ✅ **Task 6.2**: Add `docsProse` to `docs/pipeline.md`, `docs/phpqa-tools.md`,
   `docs/phpstan-rules/README.md` and `CLAUDE.md`. `README.md` needs no entry: it points at

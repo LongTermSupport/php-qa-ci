@@ -5,6 +5,16 @@
 An always-on check that every link in `README.md` and in every `*.md` file under `docs/`
 resolves: internal links to a file that exists, external links to a URL that answers.
 
+A project adds other markdown, such as its agent documentation, in `qaConfig/qa.php`. The paths are
+relative to the project root, a directory is checked recursively, and one that does not exist fails
+the lane. Files under a `JOURNAL/` directory inside a named directory are not checked: a plan
+journal is an append-only record, so a link in it cannot be repaired.
+
+```php
+return static fn (QaConfigBuilder $qa): QaConfigBuilder => $qa
+    ->withMarkdownLinksPaths('CLAUDE.md', 'CLAUDE');
+```
+
 ## What it is about
 
 Documentation rots one moved file at a time. A link to a page that was renamed or deleted keeps

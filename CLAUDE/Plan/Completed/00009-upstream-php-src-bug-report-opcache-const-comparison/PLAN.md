@@ -137,11 +137,11 @@ weakest part of the draft. And how php-src wants a bug filed is now written down
   The missing `NO_CONST_CONST` marker on `ZEND_IS_IDENTICAL_EMPTY_ARRAY` /
   `ZEND_IS_NOT_IDENTICAL_EMPTY_ARRAY` is the defect; the unfolded comparison upstream
   treats as a missed optimisation. Updated in `OpcacheDefects`' doc comment and
-  [docs/tools/opcache.md](../../../docs/tools/opcache.md). The lane's *observable* — a
+  [docs/tools/opcache.md](../../../../docs/tools/opcache.md). The lane's *observable* — a
   comparison opcode with two constant operands — is unchanged and still correct.
 - [x] ✅ **Task 3.5**: Generalise the episode into standing policy, on the owner's
   instruction: **any** PHP segfault is halt → debug → file → defend, never something to
-  retry past or route around. Written as [CLAUDE/segfault-policy.md](../../segfault-policy.md)
+  retry past or route around. Written as [CLAUDE/segfault-policy.md](../../../segfault-policy.md)
   with this pair of plans as the worked archetype, and made binding from `CLAUDE.md`.
   It carries the container caveat too: `coredumpctl` inside the container is empty by
   design because the kernel and core pattern are the host's, so the kernel log and the

@@ -95,7 +95,7 @@ final class IgnoredPathsReachEveryScanningLaneTest extends TestCase
         'changelog'                  => 'reads CHANGELOG.md and git history',
         'phpstanIgnoreJustification' => 'reads the phpstan.neon chain',
         'sensitiveParameterUsage'    => 'asserts a usage exists somewhere in src/ and reports no file',
-        'markdownLinks'              => 'reads README.md and docs/',
+        'markdownLinks'              => 'reads README.md, docs/ and withMarkdownLinksPaths()',
         'docsProse'                  => 'reads README.md and docs/',
         'documentedQaCommands'       => 'reads the documentation and agent markdown, never PHP',
         'branchNamePolicy'           => 'reads the git branch name',

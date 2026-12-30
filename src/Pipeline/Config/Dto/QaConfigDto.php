@@ -55,6 +55,8 @@ final readonly class QaConfigDto
      *                                                                   of a path written in digits an int
      * @param list<string>             $markdownFormatPaths              project-relative files and directories the
      *                                                                   markdownFormat lane formats; a directory is recursive
+     * @param list<string>             $markdownLinksPaths               project-relative files and directories the
+     *                                                                   markdownLinks lane checks too
      * @param list<string>             $dependencyFreshnessPatterns      package-name patterns the dependencyFreshness
      *                                                                   lane checks; lts/php-qa-ci is always the first
      * @param list<string>             $composerCooldownInternalVendors  vendors besides the root package's own that
@@ -100,6 +102,7 @@ final readonly class QaConfigDto
         public array $unanalysedPaths = [],
         public ReleaseVersionPolicy $releaseVersionPolicy = new ReleaseVersionPolicy(),
         public array $markdownFormatPaths = [],
+        public array $markdownLinksPaths = [],
         public array $dependencyFreshnessPatterns = [DependencyFreshnessPatterns::SELF_PACKAGE],
         public bool $enforceComposerCooldown = false,
         public array $composerCooldownInternalVendors = [],

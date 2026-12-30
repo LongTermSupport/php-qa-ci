@@ -21,13 +21,15 @@ final readonly class LinksChecker
     private const string NOT_BROKEN = ' is not treated as a broken link';
 
     /**
+     * @param string ...$extraPaths project-relative files and directories to check as well as README.md and docs/
+     *
      * @throws Exception
      */
-    public static function main(?string $projectRootDirectory = null): int
+    public static function main(?string $projectRootDirectory = null, string ...$extraPaths): int
     {
         $return               = 0;
         $projectRootDirectory ??= Helper::getProjectRootDirectory();
-        $files                = self::getFiles($projectRootDirectory);
+        $files                = self::getFiles($projectRootDirectory, ...array_values($extraPaths));
         foreach ($files as $file) {
             if (UnresolvablePath::is($file)) {
                 echo UnresolvablePath::skipped('Markdown links', $file, $projectRootDirectory) . PHP_EOL;
@@ -54,21 +56,41 @@ final readonly class LinksChecker
     /**
      * @return list<string>
      */
-    private static function getFiles(string $projectRootDirectory): array
+    private static function getFiles(string $projectRootDirectory, string ...$extraPaths): array
     {
-        $files   = self::getDocsFiles($projectRootDirectory);
+        $files   = self::getDocsFiles($projectRootDirectory . '/docs');
         $files[] = self::getMainReadme($projectRootDirectory);
+        foreach ($extraPaths as $extraPath) {
+            $path = $projectRootDirectory . '/' . $extraPath;
+            if (is_file($path)) {
+                $files[] = $path;
 
-        return $files;
+                continue;
+            }
+
+            if (!is_dir($path)) {
+                throw new RuntimeException(
+                    'withMarkdownLinksPaths() names ' . $extraPath . ', which is not a file or a directory of this project'
+                );
+            }
+
+            // A plan journal is an append-only record, so a link in one cannot be repaired.
+            foreach (self::getDocsFiles($path) as $file) {
+                if (!str_contains(substr($file, \strlen($path)), '/JOURNAL/')) {
+                    $files[] = $file;
+                }
+            }
+        }
+
+        return array_values(array_unique($files));
     }
 
     /**
      * @return list<string>
      */
-    private static function getDocsFiles(string $projectRootDirectory): array
+    private static function getDocsFiles(string $dir): array
     {
         $files = [];
-        $dir   = $projectRootDirectory . '/docs';
         if (!is_dir($dir)) {
             return $files;
         }
