@@ -263,9 +263,6 @@ final readonly class PhpunitTool implements ToolInterface
     private function summaryLine(string $output): ?string
     {
         $cleaned = \Safe\preg_replace('/\x1B\[[0-9;]*[a-zA-Z]/', '', $output);
-        if (!\is_string($cleaned)) {
-            return null;
-        }
 
         $summary = null;
         foreach (explode("\n", $cleaned) as $line) {

@@ -144,9 +144,7 @@ final readonly class Tracking
     /** What one alternative of a constraint follows, without its `#reference`, `@stability` flag or `as` alias. */
     public static function ref(string $alternative): string
     {
-        $plain = \Safe\preg_replace(self::NOT_THE_REF, '', $alternative);
-
-        return trim(\is_string($plain) ? $plain : $alternative);
+        return trim(\Safe\preg_replace(self::NOT_THE_REF, '', $alternative));
     }
 
     /**

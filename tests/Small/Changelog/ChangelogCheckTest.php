@@ -423,6 +423,23 @@ final class ChangelogCheckTest extends TestCase
     }
 
     #[Test]
+    public function aBranchRunDoesNotFailOnAPolicyThePhpRequirementCannotResolve(): void
+    {
+        $multiLine = '{"require": {"php": "^8.4 || ^8.5"}}';
+        $this->project->write(ChangelogCheck::CHANGELOG, self::WITH_ENTRY);
+        $this->project->write(self::COMPOSER_JSON, $multiLine);
+        $this->featureBranch("src/A.php\0CHANGELOG.md\0");
+        $this->processes->willSucceed()->willSucceed(self::BASE_CHANGELOG);
+        $this->processes->willSucceed()->willSucceed($multiLine);
+        $this->noMessages();
+
+        $result = $this->check(policy: ReleaseVersionPolicy::lockedMajorFromPhpRequirement());
+
+        self::assertSame([], $result->problems, implode("\n", $result->problems));
+        self::assertStringStartsWith('Release range not judged here: ', $result->report[3]);
+    }
+
+    #[Test]
     public function aHistoryProblemFailsTheCheck(): void
     {
         $this->project->write(ChangelogCheck::CHANGELOG, self::BASE_CHANGELOG);

@@ -206,8 +206,6 @@ final readonly class UpdateDryRunOutput
 
     private function plain(): string
     {
-        $plain = \Safe\preg_replace(self::TERMINAL_CONTROL, '', $this->output);
-
-        return \is_string($plain) ? $plain : $this->output;
+        return \Safe\preg_replace(self::TERMINAL_CONTROL, '', $this->output);
     }
 }
