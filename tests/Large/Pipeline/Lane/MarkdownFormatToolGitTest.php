@@ -58,7 +58,7 @@ final class MarkdownFormatToolGitTest extends TestCase
             $printed = $output->fetch();
 
             self::assertSame(ToolOutcomeEnum::Passed, $result->outcome, $printed);
-            self::assertSame([self::README], $this->daemonCalls($sandbox->work));
+            self::assertSame([$sandbox->work . '/' . self::README], $this->daemonCalls($sandbox->work));
             self::assertStringContainsString('Gitignored, skipped: ' . self::IGNORED, $printed);
         } finally {
             $sandbox->remove();
@@ -81,7 +81,7 @@ final class MarkdownFormatToolGitTest extends TestCase
             $result = new MarkdownFormatTool()->run($this->context($project->path, $output));
 
             self::assertSame(ToolOutcomeEnum::Passed, $result->outcome, $output->fetch());
-            self::assertSame([self::README, self::IGNORED], $this->daemonCalls($project->path));
+            self::assertSame([$project->path . '/' . self::README, $project->path . '/' . self::IGNORED], $this->daemonCalls($project->path));
         } finally {
             $project->remove();
         }
