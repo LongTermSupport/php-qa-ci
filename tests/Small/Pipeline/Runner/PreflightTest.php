@@ -125,9 +125,9 @@ final class PreflightTest extends TestCase
     #[Test]
     public function theShippedLibraryHasEveryPhar(): void
     {
-        $this->expectNotToPerformAssertions();
-
         new PharToolsVerifier()->verify(\dirname(__DIR__, 4));
+
+        $this->addToAssertionCount(1);
     }
 
     #[Test]

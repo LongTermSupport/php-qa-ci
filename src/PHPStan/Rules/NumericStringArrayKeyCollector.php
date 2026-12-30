@@ -1628,9 +1628,13 @@ final readonly class NumericStringArrayKeyCollector implements Collector
             $declared = $scope->getAnonymousFunctionReturnType();
         } else {
             $function = $scope->getFunction();
-            $declared = $function?->getReturnType();
-            if (true === $function?->isGenerator()) {
-                $declared = $declared?->getTemplateType(Generator::class, 'TReturn');
+            if (null === $function) {
+                return [];
+            }
+
+            $declared = $function->getReturnType();
+            if ($function->isGenerator()) {
+                $declared = $declared->getTemplateType(Generator::class, 'TReturn');
             }
         }
 

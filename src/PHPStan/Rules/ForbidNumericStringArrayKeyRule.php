@@ -160,17 +160,23 @@ final readonly class ForbidNumericStringArrayKeyRule implements Rule
                 $index['bindings'][$this->writeAt($record['file'], $record['variable'], $record['start'])][] = $record;
             }
 
-            match ($record['kind']) {
-                NumericStringArrayKeyCollector::CLOSURE        => $index['closures'][$record['file']][]                                                        = $record,
-                NumericStringArrayKeyCollector::KEY_BINDING    => $index['keyBindings'][]                                                                      = $record,
-                NumericStringArrayKeyCollector::UNREAD         => $index['unread'][$this->span($record)]                                                       = true,
-                NumericStringArrayKeyCollector::WRITES         => $index['writes'][$record['file']][]                                                          = $record,
-                NumericStringArrayKeyCollector::LOOP           => $index['loops'][$record['file']][]                                                           = $record,
-                NumericStringArrayKeyCollector::KILL           => $index['kills'][$record['file']][]                                                           = $record,
-                NumericStringArrayKeyCollector::BINDING        => $index['bindings'][$this->writeAt($record['file'], $record['variable'], $record['start'])][] = $record,
-                NumericStringArrayKeyCollector::ESCAPE         => $index['escapes'][$record['file'] . '|' . $record['variable']][]                             = $record['start'],
-                default                                        => null,
-            };
+            if (NumericStringArrayKeyCollector::CLOSURE === $record['kind']) {
+                $index['closures'][$record['file']][] = $record;
+            } elseif (NumericStringArrayKeyCollector::KEY_BINDING === $record['kind']) {
+                $index['keyBindings'][] = $record;
+            } elseif (NumericStringArrayKeyCollector::UNREAD === $record['kind']) {
+                $index['unread'][$this->span($record)] = true;
+            } elseif (NumericStringArrayKeyCollector::WRITES === $record['kind']) {
+                $index['writes'][$record['file']][] = $record;
+            } elseif (NumericStringArrayKeyCollector::LOOP === $record['kind']) {
+                $index['loops'][$record['file']][] = $record;
+            } elseif (NumericStringArrayKeyCollector::KILL === $record['kind']) {
+                $index['kills'][$record['file']][] = $record;
+            } elseif (NumericStringArrayKeyCollector::BINDING === $record['kind']) {
+                $index['bindings'][$this->writeAt($record['file'], $record['variable'], $record['start'])][] = $record;
+            } elseif (NumericStringArrayKeyCollector::ESCAPE === $record['kind']) {
+                $index['escapes'][$record['file'] . '|' . $record['variable']][] = $record['start'];
+            }
         }
 
         foreach ($records as $record) {
