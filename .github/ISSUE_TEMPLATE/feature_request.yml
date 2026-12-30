@@ -7,7 +7,7 @@ body:
     attributes:
       label: Release line
       description: "The branch your project installs php-qa-ci from. New features land on php8.5 only."
-      options: [php8.5, php8.4]
+      options: [php8.6, php8.5, php8.4]
     validations:
       required: true
   - type: textarea

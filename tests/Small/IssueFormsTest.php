@@ -44,7 +44,7 @@ final class IssueFormsTest extends TestCase
      *
      * @var list<string>
      */
-    private const array MAINTAINED_OLDER_LINES = ['php8.4'];
+    private const array MAINTAINED_OLDER_LINES = ['php8.5', 'php8.4'];
 
     #[Test]
     public function blankIssuesAreOffSoEveryIssueComesThroughAForm(): void
@@ -74,7 +74,7 @@ final class IssueFormsTest extends TestCase
     #[Test]
     public function theCurrentLineIsTheOneComposerJsonRequires(): void
     {
-        self::assertSame('php8.5', $this->liveLines()[0]);
+        self::assertSame('php8.6', $this->liveLines()[0]);
     }
 
     /** The guard proven to fire, on forms written to fail each check in turn. */
@@ -95,12 +95,12 @@ final class IssueFormsTest extends TestCase
             NEON;
 
         self::assertSame(['asks no release-line question'], $this->releaseLineProblems($this->decode("name: Bug\ndescription: x\nbody: []\n")));
-        self::assertSame(['the release line is optional'], $this->releaseLineProblems($this->decode($dropdown('php8.5, php8.4', 'false'))));
+        self::assertSame(['the release line is optional'], $this->releaseLineProblems($this->decode($dropdown('php8.6, php8.5, php8.4', 'false'))));
         self::assertSame(
-            ['offers php8.5, php8.4, php8.3 where the live lines are php8.5, php8.4'],
-            $this->releaseLineProblems($this->decode($dropdown('php8.5, php8.4, php8.3', 'true'))),
+            ['offers php8.6, php8.5, php8.4, php8.3 where the live lines are php8.6, php8.5, php8.4'],
+            $this->releaseLineProblems($this->decode($dropdown('php8.6, php8.5, php8.4, php8.3', 'true'))),
         );
-        self::assertSame([], $this->releaseLineProblems($this->decode($dropdown('php8.5, php8.4', 'true'))));
+        self::assertSame([], $this->releaseLineProblems($this->decode($dropdown('php8.6, php8.5, php8.4', 'true'))));
     }
 
     /**

@@ -7,6 +7,7 @@ namespace LTS\PHPQA\Tests\Small\Filesystem;
 use FilesystemIterator;
 use LTS\PHPQA\Filesystem\DirectoryTree;
 use LTS\PHPQA\Tests\Support\TempDir;
+use LTS\PHPQA\Tests\Support\VanishingDirectoryStreamWrapper;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Small;
 use PHPUnit\Framework\Attributes\Test;
@@ -14,6 +15,7 @@ use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use SplFileInfo;
+use UnexpectedValueException;
 
 /**
  * Removing a directory tree. A link to a directory reports isDir(), so a walk
@@ -158,6 +160,31 @@ final class DirectoryTreeTest extends TestCase
         } finally {
             $directory->remove();
             $target->remove();
+        }
+    }
+
+    /**
+     * PHP leaves arguments out of its error messages unless error_include_args is on, so the
+     * path has to be in the message DirectoryTree throws.
+     */
+    #[Test]
+    public function aDirectoryThatCannotBeOpenedIsNamed(): void
+    {
+        $directory = TempDir::create(self::PREFIX);
+        \Safe\mkdir($directory->path . self::NESTED);
+        \Safe\stream_wrapper_register(VanishingDirectoryStreamWrapper::SCHEME, VanishingDirectoryStreamWrapper::class);
+        VanishingDirectoryStreamWrapper::refuseOpenNamed('nested');
+        $path = VanishingDirectoryStreamWrapper::SCHEME . '://' . $directory->path . self::NESTED;
+
+        try {
+            $this->expectException(UnexpectedValueException::class);
+            $this->expectExceptionMessageIsOrContains($path . ': ');
+
+            DirectoryTree::empty($path);
+        } finally {
+            \Safe\stream_wrapper_unregister(VanishingDirectoryStreamWrapper::SCHEME);
+            VanishingDirectoryStreamWrapper::reset();
+            $directory->remove();
         }
     }
 

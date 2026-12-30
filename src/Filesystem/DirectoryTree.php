@@ -8,6 +8,7 @@ use FilesystemIterator;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use SplFileInfo;
+use UnexpectedValueException;
 
 /**
  * Removes a directory tree, or what is in one. A link found inside the tree
@@ -49,10 +50,17 @@ final readonly class DirectoryTree
             return;
         }
 
-        $entries = new RecursiveIteratorIterator(
-            new RecursiveDirectoryIterator($path, FilesystemIterator::SKIP_DOTS),
-            RecursiveIteratorIterator::CHILD_FIRST,
-        );
+        try {
+            $top = self::iterator($path);
+        } catch (UnexpectedValueException $unexpectedValueException) {
+            throw new UnexpectedValueException(
+                $path . ': ' . $unexpectedValueException->getMessage(),
+                0,
+                $unexpectedValueException,
+            );
+        }
+
+        $entries = new RecursiveIteratorIterator($top, RecursiveIteratorIterator::CHILD_FIRST);
         foreach ($entries as $entry) {
             if (!$entry instanceof SplFileInfo) {
                 continue;
@@ -64,5 +72,28 @@ final readonly class DirectoryTree
                 \Safe\unlink($entry->getPathname());
             }
         }
+    }
+
+    /**
+     * PHP leaves a function's arguments out of its error messages unless error_include_args
+     * is on, so a directory that cannot be opened is named: the ones below here, the top one by
+     * the caller.
+     */
+    private static function iterator(string $path): RecursiveDirectoryIterator
+    {
+        return new class($path, FilesystemIterator::SKIP_DOTS) extends RecursiveDirectoryIterator {
+            public function getChildren(): RecursiveDirectoryIterator
+            {
+                try {
+                    return parent::getChildren();
+                } catch (UnexpectedValueException $unexpectedValueException) {
+                    throw new UnexpectedValueException(
+                        $this->getPathname() . ': ' . $unexpectedValueException->getMessage(),
+                        0,
+                        $unexpectedValueException,
+                    );
+                }
+            }
+        };
     }
 }

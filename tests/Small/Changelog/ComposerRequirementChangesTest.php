@@ -60,7 +60,7 @@ final class ComposerRequirementChangesTest extends TestCase
     {
         $changes = new ComposerRequirementChanges()->between('{', $this->composer(['php' => self::PHP]));
 
-        self::assertSame(['composer.json does not parse on one side of the range, so its requirements cannot be compared (Syntax error)'], $changes);
+        self::assertSame(['composer.json does not parse on one side of the range, so its requirements cannot be compared (Syntax error near location 1:2)'], $changes);
     }
 
     /** @param array<string, string> $require */

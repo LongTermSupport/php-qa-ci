@@ -137,7 +137,7 @@ final class VersionPinsCheckTest extends TestCase
     #[Test]
     public function invalidJsonAndANonListScanFilesAreReported(): void
     {
-        $this->expectOutputRegex('#not valid JSON \(Syntax error\)#');
+        $this->expectOutputRegex('#not valid JSON \(Syntax error near location 1:3\)#');
         self::assertSame(1, $this->check()->run(self::CURRENT, self::CURRENT . self::PHPUNIT_XML, self::STALE . '/qaConfig/invalid.json'));
     }
 

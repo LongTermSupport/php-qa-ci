@@ -28,6 +28,9 @@ the release and its tag. The full rules are in
 ### Changed — breaking
 
 - **This line requires PHP 8.6** (`"php": "^8.6"`). The shipped workflow templates select 8.6 and fall back to it. A project on PHP 8.5 stays on the `php8.5` branch.
+- **The shipped PHP CS Fixer config runs on PHP 8.6**, which PHP CS Fixer does not yet declare support for (`setUnsupportedPhpVersionAllowed(true)`). A project with its own `qaConfig/php_cs.php` needs the same call.
+- **The Safe Rector config works on PHP 8.6.** Safe's `rector-migrate.php` has no branch for 8.6, so the lane failed with `Value of type int is not callable`; the config now loads Safe's 8.6 list itself. A project that requires that file from its own Rector config needs the same.
+- **A cache directory that cannot be opened is still named** in the warning on PHP 8.6, which leaves function arguments out of its error messages.
 
 ### Added
 

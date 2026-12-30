@@ -314,7 +314,8 @@ final class DetectorUnpackerTest extends TestCase
 
         self::assertInstanceOf(FilesystemException::class, $thrown, 'the failed rename fails the run');
         self::assertCount(1, $warnings, 'only the rename of the fresh copy into place fails: ' . implode("\n", $warnings));
-        self::assertStringStartsWith('rename(' . $link . '/.unpack', $warnings[0]);
+        // PHP names no argument in the warning unless error_include_args is on.
+        self::assertStringStartsWith('rename(): ', $warnings[0]);
         self::assertIsString($this->unremovable);
         self::assertStringContainsString('/.discard', $this->unremovable, 'the incomplete copy was moved aside');
         $printed = $output->fetch();
