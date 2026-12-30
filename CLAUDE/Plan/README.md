@@ -10,8 +10,6 @@ CLAUDE/Plan/mkplan.bash "descriptive-kebab-name"
 
 ## Active Plans
 
-- [00028: self check explicit DI gap](00028-self-check-explicit-di-gap/PLAN.md) - In Progress — the one bundled rule this package does not run on its own source (#646), declared as an open 8.2 gap until it runs or the Owner accepts it
-
 - [00026: infection full run sharding](00026-infection-full-run-sharding/PLAN.md) - Not Started — a pull request that changes the Infection or PHPUnit configuration forces a full mutation run that exceeds the required check's job limit (#344): split it across CI machines with shared coverage and mutants divided by count, the floors, the mutant timeout and the test suite unchanged
 
 - [00025: actions-qa-ci](00025-actions-qa-ci/PLAN.md) - In Progress — one QA run per PR push here and in the shipped template (Option A), the workflow defects actionlint and zizmor find closed under DBF, and a standalone polyglot DBF toolchain for GitHub Actions code in any repository, with php-qa-ci as its first consumer
@@ -69,6 +67,8 @@ CLAUDE/Plan/mkplan.bash "descriptive-kebab-name"
 ## Cancelled Plans
 
 Abandoned or shelved plans move to [Cancelled/](Cancelled/) with a matching row here.
+
+- [00028: self check explicit DI gap](Cancelled/00028-self-check-explicit-di-gap/PLAN.md) - Cancelled — the Owner's ruling: rules specific to Symfony are not run on this package, which is not a Symfony application, so there is no gap to declare (#646)
 
 - [00024: Mago alongside PHPStan](Cancelled/00024-mago-alongside-phpstan/PLAN.md) - Cancelled — shelved until Mago 2.0 (D13): Phase 0 facts kept (default-off config impossible, silent exit-0 path cases, a debugged segfault, the 211 analyser disagreements classified, edit-time PHPStan cost #219); Mago cannot carry DBF defences on its 1.x extension API; revisit tracked by #208, blocked on [carthage-software/mago#1931](https://github.com/carthage-software/mago/issues/1931)
 
