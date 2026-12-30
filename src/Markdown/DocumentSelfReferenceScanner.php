@@ -177,8 +177,8 @@ final readonly class DocumentSelfReferenceScanner
         // Inline code spans go the same way as fenced blocks: a phrase in backticks is
         // being quoted, not asserted, which is how a page names the construction it forbids.
         $withoutInlineCode = \Safe\preg_replace('/`[^`]*`/', ' ', $flat);
-        $haystack = strtolower($withoutInlineCode);
-        $findings = [];
+        $haystack          = strtolower($withoutInlineCode);
+        $findings          = [];
         foreach (self::PATTERNS as $pattern) {
             $matches = [];
             if (1 === \Safe\preg_match($pattern, $haystack, $matches) && isset($matches[0])) {
