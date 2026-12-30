@@ -53,6 +53,10 @@ the release and its tag. The full rules are in
 
 ### Changed
 
+- **php-qa-ci no longer advises a `lint_on_edit` override for the hooks daemon**: not in the `vendor/bin/phpstan` stub, not at deploy time and not in the `<phpqaci>` block, which loses its lint integration section on the next `composer update`. An override you added keeps working.
+
+- **The `vendor/bin/phpstan`, `php-cs-fixer`, `infection` and `composer-require-checker` stubs exit 126, not 1.** They run nothing, and the hooks daemon (3.80.12 and later) reads 126 as "not checked", so an edit of a PHP file is no longer reported as a lint failure. Upgrade an older daemon.
+
 - **The `php-qa-ci.yml` workflow template keeps its test-result and coverage artefacts 2 days, not 7.** A run's `test-results-*` and `coverage-*` downloads are gone after that. A workflow already copied from the template is not rewritten: set `retention-days: 2` on its two upload steps.
 
 - **The shipped workflow templates pin newer actions:** setup-php 2.41.0, sticky-pull-request-comment 4.0.2 and create-pull-request 8.1.4. A workflow you already installed is never overwritten: copy the pins into it from `templates/github-actions/`.
