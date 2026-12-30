@@ -38,6 +38,8 @@ final class ArkitectCheckTest extends TestCase
 
     private const string IGNORED_PATHS_FIXTURE = '/projectIgnoredPaths';
 
+    private const string SRC = '/src';
+
     public function testValidProjectPasses(): void
     {
         [$exitCode, $output] = $this->runCheck(self::ASSETS . '/projectValid');
@@ -215,7 +217,7 @@ final class ArkitectCheckTest extends TestCase
     {
         $project = self::ASSETS . self::IGNORED_PATHS_FIXTURE;
 
-        $this->assertLegacyIsDroppedAndTheDeeperLegacyKept($project . '/src', $project, null, '');
+        $this->assertLegacyIsDroppedAndTheDeeperLegacyKept($project . self::SRC, $project, null, '');
     }
 
     /**
@@ -261,7 +263,7 @@ final class ArkitectCheckTest extends TestCase
                 self::ENTRY_CONFIG,
                 $project->path . self::AUTOLOAD,
                 [
-                    'PHPQACI_ARKITECT_SRC_DIR'       => $project->path . '/src',
+                    'PHPQACI_ARKITECT_SRC_DIR'       => $project->path . self::SRC,
                     'PHPQACI_ARKITECT_RULES_DEFAULT' => self::DEFAULT_RULES,
                     'PHPQACI_ARKITECT_CLASS_SET'     => self::CLASS_SET,
                     'PHPQACI_ARKITECT_IGNORED_PATHS' => $project->path . '/src/Linked',
@@ -274,6 +276,43 @@ final class ArkitectCheckTest extends TestCase
         self::assertSame(1, $exitCode, "Expected the Domain interface to be reported, got:\n" . $output);
         self::assertStringContainsString('ArkitectFixture\Domain\Gateway has 1 violations', $output);
         self::assertStringNotContainsString('ArkitectFixture\Linked\Linked has', $output, 'a class under an ignored symlinked directory reached arkitect');
+    }
+
+    /**
+     * Generated code is a directory named Generated. A class or a directory
+     * that only has the word in its name is the project's own code.
+     */
+    public function testOnlyADirectoryNamedGeneratedIsLeftOut(): void
+    {
+        $project = TempDir::create('phpqaci-ark-generated');
+
+        try {
+            $project->write('autoload.php', "<?php\n\ndeclare(strict_types=1);\n");
+            foreach (['Generated/Client', 'Event/InvoiceGeneratedEvent', 'PreGenerated/Draft'] as $path) {
+                $project->write('src/' . $path . '.php', \sprintf(
+                    "<?php\n\ndeclare(strict_types=1);\n\nnamespace ArkitectFixture\\%s;\n\ninterface %s\n{\n}\n",
+                    str_replace('/', '\\', \dirname($path)),
+                    basename($path),
+                ));
+            }
+
+            [$exitCode, $output] = $this->runCheckConfig(
+                self::ENTRY_CONFIG,
+                $project->path . self::AUTOLOAD,
+                [
+                    'PHPQACI_ARKITECT_SRC_DIR'       => $project->path . self::SRC,
+                    'PHPQACI_ARKITECT_RULES_DEFAULT' => self::DEFAULT_RULES,
+                    'PHPQACI_ARKITECT_CLASS_SET'     => self::CLASS_SET,
+                ],
+            );
+        } finally {
+            $project->remove();
+        }
+
+        self::assertSame(1, $exitCode, "Expected the two interfaces to be reported, got:\n" . $output);
+        self::assertStringContainsString('ArkitectFixture\Event\InvoiceGeneratedEvent has 1 violations', $output);
+        self::assertStringContainsString('ArkitectFixture\PreGenerated\Draft has 1 violations', $output);
+        self::assertStringNotContainsString('ArkitectFixture\Generated\Client has', $output);
     }
 
     /**
