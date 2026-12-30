@@ -121,6 +121,7 @@
   "bin": [
     "bin/actions-qa-install",
     "bin/arkitect-rule",
+    "bin/arkitect-rules-dump",
     "bin/autoload-included-files",
     "bin/changelog-release",
     "bin/composer-require-checker",

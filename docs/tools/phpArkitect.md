@@ -103,6 +103,16 @@ lane runs `--skip-baseline`, and says so when the file is present. A baseline re
 violations it lists as no violation at all, so it would be an exception nobody can see in the
 project record. Fix what it lists, or declare the exception as above.
 
+## Which rules are active
+
+`vendor/bin/rules .` lists every rule the project's entry config registers, its own included,
+under "PHPArkitect rules" (`arkitect` in `--json`, one line each in `--agent-summary`), without
+analysing any code. The entry config is the one the lane resolves, loaded from the phar in a
+child process. Each rule shows its `because` clause, the expressions it selects and requires,
+and the identifier ending the clause, if any; a rule without one is listed all the same. A
+config that cannot be loaded makes the command fail. When `qa.php` or `useArkitect=0` disables
+the lane, no rule is listed and the listing says why.
+
 ## Proving a rule fires
 
 A rule with no instance in the project's code passes the lane whether or not it can fire, so a
@@ -143,6 +153,8 @@ and asserts the exit code is a test the pipeline's `phpunit` lane already runs.
 ## Implementation
 
 - Lane: [`PhpArkitectTool`](../../src/Pipeline/Lane/PhpArkitectTool.php).
+- Rule listing: [`ActiveArkitectRules`](../../src/Arkitect/ActiveArkitectRules.php), and
+  [`ArkitectRuleDump`](../../src/Arkitect/ArkitectRuleDump.php) in the child process.
 - Single-rule harness: [`ArkitectRuleProbe`](../../src/Arkitect/ArkitectRuleProbe.php), behind
   `bin/arkitect-rule`.
 - Default entry config: [`configDefaults/generic/phparkitect.php`](../../configDefaults/generic/phparkitect.php).
