@@ -28,6 +28,7 @@ the release and its tag. The full rules are in
 ### Changed — breaking
 
 - **`phpqaci.emptyCatchBlock` reports a catch block that holds only a comment, and can newly fail a project that passed.** The rule page always said such a block fires, but it passed. Log, rethrow or return in the block.
+- **`phpqaci.rawSql` reports interpolated and formatted SQL, and can newly fail a project that passed.** `"... {$id}"`, `sprintf()` and `vsprintf()` in the SQL argument now fire as concatenation does; pass values as bound parameters. SQL built in a variable beforehand is still not traced. The message now begins "SQL built from strings", which matters only to an `ignoreErrors` entry matching the old text.
 
 ## 85.23.0 — 2026-12-30
 

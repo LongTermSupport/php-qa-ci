@@ -50,7 +50,11 @@ final class ForbidEmptyCatchBlockRuleTest extends TestCase
         $errors = $this->rule->processNode($catch, $this->scope());
 
         self::assertCount(1, $errors);
-        self::assertStringContainsString('Empty catch block detected', $errors[0]->getMessage());
+        self::assertSame(
+            'Empty catch block detected — exceptions must be handled (log, rethrow, or return). '
+            . 'A comment alone is not sufficient handling.',
+            $errors[0]->getMessage(),
+        );
         self::assertSame(ForbidEmptyCatchBlockRule::IDENTIFIER, $errors[0]->getIdentifier());
     }
 

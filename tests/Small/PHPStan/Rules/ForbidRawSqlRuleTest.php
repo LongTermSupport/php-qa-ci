@@ -39,6 +39,13 @@ final class ForbidRawSqlRuleTest extends RuleTestCase
         50 => 'query',
         51 => 'executeQuery',
         52 => 'fetchOne',
+        53 => 'query',
+        54 => 'query',
+        55 => 'query',
+        56 => 'query',
+        57 => 'executeQuery',
+        58 => 'prepare',
+        59 => 'query',
     ];
 
     #[Test]
@@ -48,7 +55,7 @@ final class ForbidRawSqlRuleTest extends RuleTestCase
         foreach (self::FLAGGED as $line => $method) {
             $expected[] = [
                 \sprintf(
-                    'String concatenation in %s() argument is banned (OWASP A03 SQL Injection). '
+                    'SQL built from strings in %s() argument is banned (OWASP A03 SQL Injection). '
                     . 'Use parameterised queries with placeholders instead. '
                     . 'See docs/phpstan-rules/forbid-raw-sql.md for safe alternatives.',
                     $method,
