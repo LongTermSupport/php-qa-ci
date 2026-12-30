@@ -85,6 +85,19 @@ final readonly class QaApplication
 
     public function run(): int
     {
+        try {
+            return $this->runWithSettings();
+        } catch (UsageException $usageException) {
+            // A malformed setting, which is read wherever it is first needed.
+            $channel = \in_array(ArgumentsParser::AGENT_MODE_OPTION, $this->argv, true) ? $this->stdoutStream : $this->stderrStream;
+            new StreamOutput($channel)->writeln($usageException->getMessage());
+
+            return 1;
+        }
+    }
+
+    private function runWithSettings(): int
+    {
         $env    = new EnvironmentReader($this->env);
         $json   = \in_array('--json', $this->argv, true);
         $stdout = new StreamOutput($this->stdoutStream);

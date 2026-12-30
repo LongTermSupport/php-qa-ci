@@ -27,6 +27,8 @@ the release and its tag. The full rules are in
 
 ### Changed — breaking
 
+- **A malformed setting refuses the run, and can newly fail one that passed.** `mutationScoreIndicator=85%` enforced the default, and `QA_READONLY=yes` left the run writable. A switch takes `1`, `true`, `0` or `false`, and a number takes digits; `CI` and `GITHUB_ACTIONS` are excepted.
+- **Agent mode says when the lane was skipped** instead of printing nothing.
 - **The `shellCheck`, `actionsQa` and `branchNamePolicy` lanes fail, rather than skip, when git will not read the repository, and can newly fail a run that passed.** A checkout owned by another user was reported as "not a git work tree" and nothing was checked. The lane now prints git's answer. The same applies where git is not installed or the `.git` is broken; a project in no repository still skips.
 - **`phpqaci.emptyCatchBlock` reports a catch block that holds only a comment, and can newly fail a project that passed.** The rule page always said such a block fires, but it passed. Log, rethrow or return in the block.
 - **PHPArkitect now analyses files that only have `Generated` in their name or a directory's, and can newly fail a project that passed.** The shipped class set left out any path containing the word, such as `InvoiceGeneratedEvent.php`; it now leaves out only directories named exactly `Generated`.
