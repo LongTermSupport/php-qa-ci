@@ -29,6 +29,8 @@ final class WorkflowBaseGateDetectorDuplicateKeyTest extends TestCase
 {
     private const string TWICE = 'more than once';
 
+    private const string JOBS_NAMED = '`jobs`';
+
     private const string PULL_REQUEST = 'pull_request';
 
     private const string JOBS_LINE = "jobs:\n";
@@ -57,7 +59,7 @@ final class WorkflowBaseGateDetectorDuplicateKeyTest extends TestCase
 
             self::assertCount(1, $findings);
             self::assertStringContainsString(self::TWICE, $findings[0]);
-            self::assertStringContainsString('`jobs`', $findings[0]);
+            self::assertStringContainsString(self::JOBS_NAMED, $findings[0]);
         }
     }
 
@@ -79,7 +81,7 @@ final class WorkflowBaseGateDetectorDuplicateKeyTest extends TestCase
 
         self::assertCount(1, $findings);
         self::assertStringContainsString(self::TWICE, $findings[0]);
-        self::assertStringContainsString('`jobs`', $findings[0]);
+        self::assertStringContainsString(self::JOBS_NAMED, $findings[0]);
     }
 
     /** @return iterable<string, array{string}> */
@@ -109,7 +111,7 @@ final class WorkflowBaseGateDetectorDuplicateKeyTest extends TestCase
 
         self::assertCount(1, $findings);
         self::assertStringContainsString(self::TWICE, $findings[0]);
-        self::assertStringContainsString('`jobs`', $findings[0]);
+        self::assertStringContainsString(self::JOBS_NAMED, $findings[0]);
     }
 
     #[Test]
