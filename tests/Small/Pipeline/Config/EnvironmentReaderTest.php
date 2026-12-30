@@ -58,7 +58,7 @@ final class EnvironmentReaderTest extends TestCase
         $env = new EnvironmentReader(['V' => $value]);
 
         $this->expectException(UsageException::class);
-        $this->expectExceptionMessage('V="' . $value . '" is not ' . $expected);
+        $this->expectExceptionMessageIsOrContains('V="' . $value . '" is not ' . $expected);
 
         match ($read) {
             'bool'       => $env->bool('V', false),
