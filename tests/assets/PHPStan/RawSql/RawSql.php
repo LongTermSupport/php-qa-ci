@@ -56,6 +56,7 @@ namespace LTS\PHPQA\Tests\Assets\PHPStan\RawSql {
         $pdo->query(\sprintf('SELECT * FROM %s', $id));
         $dbal->executeQuery(\Safe\sprintf('SELECT * FROM %s', $id));
         $pdo->prepare(vsprintf('SELECT * FROM %s', [$id]));
+        $pdo->query($id .= ' LIMIT 1');
 
         // None of these fires.
         $pdo->query("SELECT 1");

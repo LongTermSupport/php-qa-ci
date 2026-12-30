@@ -45,6 +45,7 @@ final class ForbidRawSqlRuleTest extends RuleTestCase
         56 => 'query',
         57 => 'executeQuery',
         58 => 'prepare',
+        59 => 'query',
     ];
 
     #[Test]
