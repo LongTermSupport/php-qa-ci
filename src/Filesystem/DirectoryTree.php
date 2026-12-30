@@ -50,10 +50,17 @@ final readonly class DirectoryTree
             return;
         }
 
-        $entries = new RecursiveIteratorIterator(
-            self::iterator($path),
-            RecursiveIteratorIterator::CHILD_FIRST,
-        );
+        try {
+            $top = self::iterator($path);
+        } catch (UnexpectedValueException $unexpectedValueException) {
+            throw new UnexpectedValueException(
+                $path . ': ' . $unexpectedValueException->getMessage(),
+                0,
+                $unexpectedValueException,
+            );
+        }
+
+        $entries = new RecursiveIteratorIterator($top, RecursiveIteratorIterator::CHILD_FIRST);
         foreach ($entries as $entry) {
             if (!$entry instanceof SplFileInfo) {
                 continue;
@@ -69,7 +76,8 @@ final readonly class DirectoryTree
 
     /**
      * PHP leaves a function's arguments out of its error messages unless error_include_args
-     * is on, so a directory below this one that cannot be opened is named here.
+     * is on, so a directory that cannot be opened is named: the ones below here, the top one by
+     * the caller.
      */
     private static function iterator(string $path): RecursiveDirectoryIterator
     {
