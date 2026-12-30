@@ -6,6 +6,7 @@ namespace LTS\PHPQA\PHPStan\Rules;
 
 use PhpParser\Node;
 use PhpParser\Node\Arg;
+use PhpParser\Node\Expr\AssignOp\Concat as AppendAssign;
 use PhpParser\Node\Expr\BinaryOp\Concat;
 use PhpParser\Node\Expr\FuncCall;
 use PhpParser\Node\Expr\MethodCall;
@@ -150,7 +151,8 @@ final readonly class ForbidRawSqlRule implements Rule
         return new NodeFinder()->findFirst(
             $node,
             static fn (Node $n): bool => $n instanceof Concat
-                || $n instanceof InterpolatedString
+                || $n instanceof AppendAssign
+                ||$n instanceof InterpolatedString
                 || ($n instanceof FuncCall
                     && $n->name instanceof Name
                     && \in_array(strtolower($n->name->getLast()), self::FORMATTERS, true)),
