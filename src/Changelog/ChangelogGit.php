@@ -25,6 +25,9 @@ final readonly class ChangelogGit
     /** The git subcommand that reads commits and their messages. */
     private const string LOG = 'log';
 
+    /** The commit the checkout is on. */
+    private const string HEAD = 'HEAD';
+
     /** The characters a line may hold and still be blank to git when it looks for a message's subject. */
     private const string BLANK = " \t\r";
 
@@ -46,7 +49,7 @@ final readonly class ChangelogGit
      */
     public function mergedTags(): array
     {
-        return $this->lines($this->required('tag', '--list', '--merged', 'HEAD')->stdout, "\n");
+        return $this->lines($this->required('tag', '--list', '--merged', self::HEAD)->stdout, "\n");
     }
 
     public function isShallow(): bool
@@ -63,7 +66,7 @@ final readonly class ChangelogGit
 
     public function mergeBase(string $ref): ?string
     {
-        $result = $this->git('merge-base', 'HEAD', $ref);
+        $result = $this->git('merge-base', self::HEAD, $ref);
         $sha    = trim($result->stdout);
 
         return $result->succeeded() && '' !== $sha ? $sha : null;
@@ -102,7 +105,7 @@ final readonly class ChangelogGit
      */
     public function commitChanging(string $text, string $path): ?string
     {
-        $sha = trim($this->required(self::LOG, '-n1', '--format=%H', '-S' . $text, 'HEAD', '--', $path)->stdout);
+        $sha = trim($this->required(self::LOG, '-n1', '--format=%H', '-S' . $text, self::HEAD, '--', $path)->stdout);
 
         return '' === $sha ? null : $sha;
     }

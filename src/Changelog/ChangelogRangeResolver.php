@@ -62,7 +62,7 @@ final readonly class ChangelogRangeResolver
     public function sinceLastRelease(ChangelogGit $git, ReleaseLine $line): ChangelogRangeDto
     {
         $tag = $line->latestTag(...$git->mergedTags()) ?? throw new ChangelogHistoryException(\sprintf(
-            'no %s release tag is on the history of HEAD in this clone, so the changes since the last release cannot be found; fetch the tags (`git fetch --tags`, or %s), or tag the first release %s',
+            'no %s release tag is in this clone on the history of HEAD, so the changes since the last release cannot be found; fetch the tags (`git fetch --tags`, or %s), or tag the first release %s',
             $line->describe(),
             self::FETCH_ALL,
             $line->tagOf($line->firstVersion()),
