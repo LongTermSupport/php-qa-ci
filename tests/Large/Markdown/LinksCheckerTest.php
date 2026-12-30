@@ -393,6 +393,31 @@ Bad link for "gone" to "nothere.md"
     }
 
     /**
+     * A link into a journal is not followed, whichever side of it is read first, and it does not
+     * hide the directory it shares with one.
+     *
+     * @throws Exception
+     */
+    public function testLinksAroundAJournalNeitherHideNorExposeFiles(): void
+    {
+        $dir              = TempDir::create('linksCheckerJournal');
+        $this->tempDirs[] = $dir;
+        $dir->write('README.md', "fine\n");
+        $dir->write('notes/JOURNAL/day.md', "[gone](journal-only.md)\n");
+        $dir->write('notes/guides/page.md', "[gone](nothere.md)\n");
+        \Safe\symlink('JOURNAL', $dir->path . '/notes/A-archive');
+        \Safe\symlink('../guides', $dir->path . '/notes/JOURNAL/ref');
+
+        \Safe\ob_start();
+        $exitCode = LinksChecker::main($dir->path, 'notes');
+        $output   = \Safe\ob_get_clean();
+
+        self::assertSame(1, $exitCode);
+        self::assertStringContainsString('to "nothere.md"', $output);
+        self::assertStringNotContainsString('journal-only.md', $output);
+    }
+
+    /**
      * @throws Exception
      */
     protected function assertResult(string $pathToProject, int $expectedExitCode, string $expectedOutput): void
