@@ -37,6 +37,8 @@ the release and its tag. The full rules are in
 
 - **The markdown format lane honours the hooks daemon's `exclude_paths` in a monorepo.** It handed the daemon paths relative to the project, so a daemon config above the project was not found and files under an excluded directory could be rewritten. A file the lane names itself, such as `README.md`, is formatted whether excluded or not.
 
+- **A debug PHP is no longer reported as able to run PHPStan Turbo.** `phpstan.phar` loads no extension on one, so none is installed for it.
+
 - **A loaded host no longer fails the PHP CS Fixer lane with a worker timeout.** The shipped `php_cs.php` gives each worker 600 seconds, not 120. A `qaConfig/php_cs.php` of your own keeps its setting: pass `ParallelConfigFactory::detect(null, 600)`.
 
 - **The shipped Composer Require Checker config finds the `Safe\` functions again on `thecodingmachine/safe` 3.5.** Three of its scan files are not in that release, and the checker skips a missing file without saying so. Those three entries now name `generated/8.*/`. A `qaConfig/composerRequireChecker.json` of your own keeps its paths; [Version Pins](docs/tools/versionPins.md) reports the stale ones.

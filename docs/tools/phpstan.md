@@ -131,7 +131,7 @@ expects; `php vendor-phar/phpstan.phar diagnose` reports one that is not as `ina
 - **Kept in step with the phar.** The maintainer update that moves `phpstan.phar` regenerates the
   manifest. A run refuses to start when the manifest is missing or names another PHPStan version
   (see [PHAR verification](../pipeline.md#2-preparation)).
-- **Hosts without a build** (Windows, an Intel Mac, a ZTS PHP on macOS) run PHPStan without
+- **Hosts without a build** (Windows, an Intel Mac, a ZTS PHP on macOS, a debug PHP) run PHPStan without
   Turbo, as before. The install says so.
 
 **Effect, measured on this repository** (PHPStan 2.3.0, PHP 8.5, Linux x86_64, cold result
