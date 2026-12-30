@@ -25,6 +25,10 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+### Changed — breaking
+
+- **The changelog lane no longer passes a change nobody recorded** in these cases, so a green branch can now fail until the change is recorded: a project below its repository's root; a newer release tag on another line; an entry added under an older version; a new requirement merged without a breaking entry, seen from a pull request; a submodule at a watched directory. An empty `- ` entry under `## Unreleased` is now invalid.
+
 ## 85.21.0 — 2026-12-30
 
 ### Changed — breaking
@@ -44,8 +48,6 @@ the release and its tag. The full rules are in
 - **`withMarkdownLinksPaths()` has the markdown links lane check more than `README.md` and `docs/`.** Nothing changes for a project that does not call it.
 
 ### Fixed
-
-- **The changelog lane no longer passes a change nobody recorded** in these cases, so a green branch can now fail until the change is recorded: a project below its repository's root; a newer release tag on another line; an entry added under an older version; a new requirement merged without a breaking entry, seen from a pull request; a submodule at a watched directory. An empty `- ` entry under `## Unreleased` is now invalid.
 
 - **The markdown format lane honours the hooks daemon's `exclude_paths` in a monorepo.** It handed the daemon paths relative to the project, so a daemon config above the project was not found and files under an excluded directory could be rewritten. A file the lane names itself, such as `README.md`, is formatted whether excluded or not.
 
