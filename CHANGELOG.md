@@ -25,6 +25,8 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+## 85.21.0 — 2026-12-30
+
 ### Changed — breaking
 
 - **The base-gate check reads a quoted `needs` or `uses` key.** A job calling a reusable workflow with `"uses":` is now judged and fails when it does not depend on the gate (it passed unread), and a job listing the gate under `"needs":` is no longer reported.
