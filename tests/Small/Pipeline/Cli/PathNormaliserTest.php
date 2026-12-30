@@ -6,6 +6,7 @@ namespace LTS\PHPQA\Tests\Small\Pipeline\Cli;
 
 use LTS\PHPQA\Pipeline\Cli\Exception\UsageException;
 use LTS\PHPQA\Pipeline\Cli\PathNormaliser;
+use LTS\PHPQA\Tests\Support\TempDir;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Small;
 use PHPUnit\Framework\Attributes\Test;
@@ -20,17 +21,49 @@ use PHPUnit\Framework\TestCase;
 #[Small]
 final class PathNormaliserTest extends TestCase
 {
+    private const string DOMAIN = 'src/Domain';
+
+    private TempDir $project;
+
+    protected function setUp(): void
+    {
+        $this->project = TempDir::create('phpqaci-path');
+        $this->project->mkdir(self::DOMAIN);
+    }
+
+    protected function tearDown(): void
+    {
+        $this->project->remove();
+    }
+
     #[Test]
     public function aRelativePathIsReturnedWithoutATrailingSlash(): void
     {
-        self::assertSame('src/Domain', new PathNormaliser()->normalise('src/Domain/', '/p'));
-        self::assertSame('src', new PathNormaliser()->normalise('src', '/p/'));
+        self::assertSame(self::DOMAIN, new PathNormaliser()->normalise(self::DOMAIN . '/', $this->project->path));
+        self::assertSame('src', new PathNormaliser()->normalise('src', $this->project->path . '/'));
     }
 
     #[Test]
     public function anAbsolutePathUnderTheRootIsRelativised(): void
     {
-        self::assertSame('src/Domain', new PathNormaliser()->normalise('/p/src/Domain', '/p'));
+        self::assertSame(self::DOMAIN, new PathNormaliser()->normalise($this->project->path . '/' . self::DOMAIN, $this->project->path));
+    }
+
+    /** A lane given a path that is not there finds no file, and a run of no files passes. */
+    #[Test]
+    public function aPathThatDoesNotExistIsRefused(): void
+    {
+        foreach (['src/Typo.php', $this->project->path . '/src/Typo.php'] as $missing) {
+            try {
+                new PathNormaliser()->normalise($missing, $this->project->path);
+                self::fail('expected UsageException for ' . $missing);
+            } catch (UsageException $usageException) {
+                self::assertSame(
+                    "\nERROR:\n-p path src/Typo.php does not exist under the project root " . $this->project->path . "\n",
+                    $usageException->getMessage(),
+                );
+            }
+        }
     }
 
     #[Test]
