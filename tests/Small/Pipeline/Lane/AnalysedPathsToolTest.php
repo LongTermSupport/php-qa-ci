@@ -68,6 +68,10 @@ final class AnalysedPathsToolTest extends TestCase
 
     private const string GIT = 'git';
 
+    private const string SUBMODULE = 'modules/pay';
+
+    private const string IGNORES = '--exclude-standard';
+
     private const string REFUSAL = "fatal: detected dubious ownership in repository\n";
 
     private const string IDENTIFIER_FOOTER = "\n🪪  phpqaci.analysedPaths  (vendor/bin/rule-doc phpqaci.analysedPaths)\n";
@@ -369,7 +373,7 @@ final class AnalysedPathsToolTest extends TestCase
         new AnalysedPathsTool()->run($this->factory->context());
 
         $probe = $this->factory->processes->lastSpec();
-        self::assertSame([self::GIT, 'ls-files', '-z', '--cached', '--others', '--exclude-standard'], $probe->command);
+        self::assertSame([self::GIT, 'ls-files', '-z', '--cached', '--others', self::IGNORES], $probe->command);
         self::assertSame($this->factory->project->path, $probe->cwd);
         self::assertFalse($probe->streamOutput);
     }
@@ -404,7 +408,7 @@ final class AnalysedPathsToolTest extends TestCase
             $this->factory->output->fetch(),
         );
         $asked = $this->factory->processes->lastSpec();
-        self::assertSame([self::GIT, 'ls-files', '-z', '--cached', '--others', '--exclude-standard'], $asked->command);
+        self::assertSame([self::GIT, 'ls-files', '-z', '--cached', '--others', self::IGNORES], $asked->command);
         self::assertSame($this->factory->project->path, $asked->cwd);
         self::assertFalse($asked->streamOutput);
     }
@@ -440,8 +444,8 @@ final class AnalysedPathsToolTest extends TestCase
     #[Test]
     public function phpInASubmoduleIsAccountedFor(): void
     {
-        $this->submodule('modules/pay');
-        $this->tracked(self::SRC_FILE, '.gitmodules', 'modules/pay');
+        $this->submodule(self::SUBMODULE);
+        $this->tracked(self::SRC_FILE, '.gitmodules', self::SUBMODULE);
         $this->tracked('src/Pay.php', 'vendor/autoload.php', 'ignored/Never.php');
 
         $result  = new AnalysedPathsTool()->run($this->factory->context());
@@ -452,13 +456,13 @@ final class AnalysedPathsToolTest extends TestCase
         self::assertStringNotContainsString('modules/pay/vendor', $printed);
         $asked = $this->factory->processes->lastSpec();
         self::assertSame($this->factory->project->path . '/modules/pay', $asked->cwd);
-        self::assertContains('--exclude-standard', $asked->command);
+        self::assertContains(self::IGNORES, $asked->command);
     }
 
     #[Test]
     public function aSubmoduleGitWillNotListFailsNamingIt(): void
     {
-        $this->submodule('modules/pay');
+        $this->submodule(self::SUBMODULE);
         $this->tracked(self::SRC_FILE);
         $this->factory->processes->willFail(128, self::REFUSAL);
         $this->factory->processes->willFail(128, self::REFUSAL);
