@@ -2,8 +2,8 @@
 <?php declare(strict_types=1);
 
 /*
- * The commit-msg hook git-hooks/commit-msg-changelog-trailer calls this. It exits 1 when the
- * message holds a `Changelog:` line git does not read as a trailer. The judgement lives in
+ * The commit-msg hook git-hooks/commit-msg-changelog-trailer calls this. It exits 3 when the
+ * message holds a `Changelog: none` line git does not read as a trailer. The judgement lives in
  * LTS\PHPQA\GitHook\CommitMessageTrailerCheck, where it is unit-tested.
  *
  * Usage: check-commit-message <project-root> <message-file> <parsed-trailers>
