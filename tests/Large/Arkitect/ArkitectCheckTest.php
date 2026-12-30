@@ -173,10 +173,10 @@ final class ArkitectCheckTest extends TestCase
         // producing a reference to a fixture that is deliberately not
         // autoloadable and a PHPStan class.notFound.
         // Missing *Dto suffix inside a Dto namespace.
-        self::assertStringContainsString('ArkitectFixture\Dto\Foo has 1 violations', $output);
+        self::assertStringContainsString(\ArkitectFixture\Dto\Foo::class . ' has 1 violations', $output);
         self::assertStringContainsString('*Dto', $output);
         // Correctly suffixed but stranded outside a Dto namespace.
-        self::assertStringContainsString('ArkitectFixture\Bar\BazDto has 1 violations', $output);
+        self::assertStringContainsString(\ArkitectFixture\Bar\BazDto::class . ' has 1 violations', $output);
         self::assertStringContainsString('should reside in one of these namespaces', $output);
         // Correctly named and placed, but mutable — one violation per rule.
         self::assertStringContainsString('QuxDto should be final', $output);
@@ -339,8 +339,8 @@ final class ArkitectCheckTest extends TestCase
         );
 
         self::assertSame(1, $exitCode, "Expected the deeper Legacy interface to be reported, got:\n" . $output);
-        self::assertStringContainsString('ArkitectFixture\Domain\Legacy\Gateway has 1 violations', $output);
-        self::assertStringNotContainsString('ArkitectFixture\Legacy\Repository has', $output, 'a class under the ignored path reached arkitect' . $how);
+        self::assertStringContainsString(\ArkitectFixture\Domain\Legacy\Gateway::class . ' has 1 violations', $output);
+        self::assertStringNotContainsString(\ArkitectFixture\Legacy\Repository::class . ' has', $output, 'a class under the ignored path reached arkitect' . $how);
     }
 
     /**

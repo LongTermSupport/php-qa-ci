@@ -148,7 +148,7 @@ final class ReleasePolicyFlowTest extends TestCase
         if (null !== $policy) {
             $files[self::QA_PHP] = \sprintf(
                 '<?php
-return static fn (\LTS\PHPQA\Pipeline\Config\QaConfigBuilder $qa) => $qa->withReleaseVersionPolicy(' . \LTS\PHPQA\Changelog\ReleaseVersionPolicy::class . '::%s);
+return static fn (\\' . \LTS\PHPQA\Pipeline\Config\QaConfigBuilder::class . ' $qa) => $qa->withReleaseVersionPolicy(' . \LTS\PHPQA\Changelog\ReleaseVersionPolicy::class . '::%s);
 ',
                 $policy,
             );

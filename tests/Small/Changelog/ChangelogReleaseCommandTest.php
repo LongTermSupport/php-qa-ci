@@ -197,7 +197,7 @@ final class ChangelogReleaseCommandTest extends TestCase
     {
         $this->project->write(ChangelogCheck::CHANGELOG, self::CHANGELOG);
         $this->project->write('qaConfig/qa.php', '<?php
-return static fn (\LTS\PHPQA\Pipeline\Config\QaConfigBuilder $qa) => $qa->withReleaseVersionPolicy(' . ReleaseVersionPolicy::class . '::semanticVersioning(\'v\'));
+return static fn (\\' . \LTS\PHPQA\Pipeline\Config\QaConfigBuilder::class . ' $qa) => $qa->withReleaseVersionPolicy(' . ReleaseVersionPolicy::class . '::semanticVersioning(\'v\'));
 ');
 
         self::assertSame(0, ChangelogReleaseCommand::main($this->project->path, $this->stdout, $this->stderr, self::NOTES, 'v85.0.0'), $this->stderr->fetch());

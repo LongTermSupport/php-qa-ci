@@ -26,14 +26,14 @@ final class RequireApiOrInternalTagRuleTest extends RuleTestCase
     private const string API_OR_INTERNAL_UNCLASSIFIED_PHP = '/../../../assets/PHPStan/ApiOrInternal/Unclassified.php';
 
     private const string MISSING_MESSAGE =
-        'Class LTS\PHPQA\Tests\Assets\PHPStan\ApiOrInternal\Unclassified is part of a library\'s '
+        'Class ' . \LTS\PHPQA\Tests\Assets\PHPStan\ApiOrInternal\Unclassified::class . " is part of a library's "
         . 'public surface but is not classified. Add exactly one of @api (a supported public '
         . 'contract — changing it later breaks consumers) or @internal (not for consumers) to its '
         . 'docblock. Safe default: @internal; promote to @api only what consumers genuinely need '
         . 'and the library will support long-term.';
 
     private const string BOTH_MESSAGE =
-        'Class LTS\PHPQA\Tests\Assets\PHPStan\ApiOrInternal\Contradictory declares BOTH @api and '
+        'Class ' . \LTS\PHPQA\Tests\Assets\PHPStan\ApiOrInternal\Contradictory::class . ' declares BOTH @api and '
         . '@internal, which is contradictory. Choose exactly one: @api (a supported public '
         . 'contract) or @internal (not for consumers).';
 

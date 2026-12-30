@@ -100,7 +100,7 @@ final class ShippedToolLocatorTest extends TestCase
     #[Test]
     public function aProjectOverrideReplacesTheShippedTool(): void
     {
-        $this->qaConfig->write('tools/phpLint.php', '<?php return new LTS\PHPQA\Tests\Support\StubTool("phpLint");');
+        $this->qaConfig->write('tools/phpLint.php', '<?php return new ' . StubTool::class . '("phpLint");');
         $locator = new ShippedToolLocator([self::PHP_LINT => new StubTool(self::PHP_LINT)], $this->qaConfig->path);
 
         $tool = $locator->locate(self::PHP_LINT);

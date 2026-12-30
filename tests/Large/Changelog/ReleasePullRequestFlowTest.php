@@ -59,7 +59,7 @@ final class ReleasePullRequestFlowTest extends TestCase
             self::CHANGELOG_FILE => "# Changelog\n\n## Unreleased\n",
             self::SOURCE         => "<?php\n",
             'qaConfig/qa.php'    => '<?php
-return static fn (\LTS\PHPQA\Pipeline\Config\QaConfigBuilder $qa) => $qa->withReleaseVersionPolicy(' . ReleaseVersionPolicy::class . '::lockedMajorFromPhpRequirement());
+return static fn (\\' . \LTS\PHPQA\Pipeline\Config\QaConfigBuilder::class . ' $qa) => $qa->withReleaseVersionPolicy(' . ReleaseVersionPolicy::class . '::lockedMajorFromPhpRequirement());
 ',
         ]);
         $this->sandbox->git('tag', '85.0.0');

@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use Rector\Config\RectorConfig;
-use Rector\Set\ValueObject\LevelSetList;
 use Rector\Set\ValueObject\SetList;
 
 /*
@@ -37,14 +36,16 @@ return static function (RectorConfig $rectorConfig): void {
         16    // Default job size
     );
 
-    // PHP 8.5 upgrade sets. UP_TO_PHP_85 is cumulative (includes every earlier
-    // version set, e.g. PHP 8.4's ExplicitNullableParamTypeRector), so no
-    // version-specific rules need listing separately.
+    // Every PHP upgrade set up to 8.5, with their polyfills. The sets are cumulative (PHP 8.4's
+    // ExplicitNullableParamTypeRector is in them), so no version-specific rules need listing.
+    // LevelSetList::UP_TO_PHP_* holds no rules; ShippedRectorAppliesThePhpUpgradeSetsTest fails
+    // if the upgrades stop being applied.
+    RectorConfig::configure()->withPhpSets(php85: true)($rectorConfig);
+
     // IMPORTANT: SetList::NAMING is EXCLUDED because it includes RenameParamToMatchTypeRector
     // which renames constructor parameters like $productsRow → $productsRowDto
     // This is a BREAKING CHANGE for any code calling constructors with named parameters
     $rectorConfig->sets([
-        LevelSetList::UP_TO_PHP_85,
         SetList::DEAD_CODE,
         SetList::CODE_QUALITY,
         SetList::CODING_STYLE,

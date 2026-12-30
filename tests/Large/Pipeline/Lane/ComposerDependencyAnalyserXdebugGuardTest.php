@@ -51,7 +51,7 @@ final class ComposerDependencyAnalyserXdebugGuardTest extends TestCase
             '<?php',
             '',
             "require __DIR__ . '/composer/ClassLoader.php';",
-            '$loader = new Composer\Autoload\ClassLoader(__DIR__);',
+            '$loader = new ' . \Composer\Autoload\ClassLoader::class . '(__DIR__);',
             "\$loader->addPsr4('Probe\\\\', [dirname(__DIR__) . '/src']);",
             "\$loader->addPsr4('Probe\\\\Tests\\\\', [dirname(__DIR__) . '/tests']);",
             '$loader->register(true);',

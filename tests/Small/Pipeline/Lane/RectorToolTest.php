@@ -593,7 +593,7 @@ final class RectorToolTest extends TestCase
             'declare(strict_types=1);',
             '',
             'use Rector\Caching\ValueObject\Storage\MemoryCacheStorage;',
-            'use Rector\Config\RectorConfig;',
+            'use ' . \Rector\Config\RectorConfig::class . ';',
             '',
             'return static function (RectorConfig $rectorConfig): void {',
             '    $rectorConfig->cacheClass(MemoryCacheStorage::class);',

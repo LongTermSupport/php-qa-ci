@@ -108,7 +108,7 @@ skipped; the rest of its set still runs.
 `ShippedRectorOutputPassesPhpstanTest` is the guard: it runs the shipped configs over
 `tests/assets/RectorVersusPhpstan/`, one fixture per known clash with a comment naming the pair of
 rules, then runs PHPStan over the result and names each fixture that fails. A project config that
-includes the `php80` set, or `LevelSetList::UP_TO_PHP_85`, should skip the same rule.
+includes the `php80` set, or `withPhpSets()`, should skip the same rule.
 
 The shipped `rector-phpunit.php` follows the same rule. With PHPUnit 12.5.2 or newer locked,
 `PHPUnitSetList::COMPOSER_BASED` holds `AllowMockObjectsWhereParentClassRector` (any subclass of

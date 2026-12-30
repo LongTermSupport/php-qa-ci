@@ -153,7 +153,7 @@ final class ReleaseVersionPolicyLoaderTest extends TestCase
     public function thePolicyTheProjectDeclaresIsThePolicyItReleasesBy(): void
     {
         $this->project->write(self::QA_PHP, '<?php
-return static fn (\LTS\PHPQA\Pipeline\Config\QaConfigBuilder $qa) => $qa->withReleaseVersionPolicy(' . ReleaseVersionPolicy::class . '::lockedMajor(7, \'v\'));
+return static fn (\\' . QaConfigBuilder::class . ' $qa) => $qa->withReleaseVersionPolicy(' . ReleaseVersionPolicy::class . '::lockedMajor(7, \'v\'));
 ');
 
         self::assertEquals(ReleaseVersionPolicy::lockedMajor(7, 'v'), new ReleaseVersionPolicyLoader()->load($this->project->path));
