@@ -1628,7 +1628,7 @@ final readonly class NumericStringArrayKeyCollector implements Collector
             $declared = $scope->getAnonymousFunctionReturnType();
         } else {
             $function = $scope->getFunction();
-            if (null === $function) {
+            if (!$function instanceof \PHPStan\Reflection\Php\PhpFunctionFromParserNodeReflection) {
                 return [];
             }
 
@@ -1638,7 +1638,7 @@ final readonly class NumericStringArrayKeyCollector implements Collector
             }
         }
 
-        return $declared instanceof Type ? $this->declaredUse($return, $return->expr, $declared, 'returns it as', $scope) : [];
+        return $this->declaredUse($return, $return->expr, $declared, 'returns it as', $scope);
     }
 
     /**

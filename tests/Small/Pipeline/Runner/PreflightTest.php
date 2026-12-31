@@ -123,11 +123,10 @@ final class PreflightTest extends TestCase
     }
 
     #[Test]
+    #[\PHPUnit\Framework\Attributes\DoesNotPerformAssertions]
     public function theShippedLibraryHasEveryPhar(): void
     {
         new PharToolsVerifier()->verify(\dirname(__DIR__, 4));
-
-        $this->addToAssertionCount(1);
     }
 
     #[Test]
