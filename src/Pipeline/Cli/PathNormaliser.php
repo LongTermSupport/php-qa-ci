@@ -18,10 +18,10 @@ final readonly class PathNormaliser
     public function normalise(string $path, string $projectRoot): string
     {
         $projectRoot = rtrim($projectRoot, '/');
-        $trimmed     = rtrim($path, '/');
+        $trimmed     = $this->withoutDotSegments($path);
 
-        if (!str_starts_with($trimmed, '/')) {
-            if ('' === $trimmed || '.' === $trimmed) {
+        if (!str_starts_with($path, '/')) {
+            if ('' === $trimmed) {
                 throw UsageException::plain(\sprintf("\nERROR:\n-p must name a path inside the project, not the project root itself (%s)\n", $projectRoot));
             }
 
@@ -37,6 +37,14 @@ final readonly class PathNormaliser
         }
 
         return $this->existing(substr($trimmed, \strlen($projectRoot) + 1), $projectRoot);
+    }
+
+    /** The path with no `.` or empty segment, and so no trailing slash. */
+    private function withoutDotSegments(string $path): string
+    {
+        $segments = array_filter(explode('/', $path), static fn (string $segment): bool => '' !== $segment && '.' !== $segment);
+
+        return (str_starts_with($path, '/') ? '/' : '') . implode('/', $segments);
     }
 
     /** A path that is not there gives a lane no file to read, which it would pass. */

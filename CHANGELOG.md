@@ -27,6 +27,10 @@ the release and its tag. The full rules are in
 
 ### Changed — breaking
 
+- **`phpqaci.shellCheck` checks scripts it skipped, and can newly fail a run that passed.** A
+  script named with non-ASCII characters, one starting `#!/usr/bin/env -S bash -e`, and every
+  script under `-p ./scripts` were not checked. `-p` paths now lose their `.` segments in every
+  lane.
 - **`phpqaci.docsProse` reads blockquotes, fences and code spans as Markdown does, and can newly
   fail a run that passed.** Self-describing prose went unreported after a four-backtick fence
   holding a triple-backtick line, when hard-wrapped in a `>` blockquote, and after a

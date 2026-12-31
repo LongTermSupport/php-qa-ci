@@ -28,6 +28,12 @@ final readonly class ShellFileFinder
 
     private const string ENV = 'env';
 
+    /** `env` options whose value is the next word. */
+    private const array ENV_OPTIONS_WITH_VALUE = ['-u', '--unset', '-C', '--chdir'];
+
+    /** `env` option that takes the rest of the shebang as words, also written with them attached. */
+    private const string ENV_SPLIT_PATTERN = '/^(?:-S|--split-string=?)/';
+
     private const int SHEBANG_READ_BYTES = 512;
 
     private const string WORKFLOW = '#^\.github/workflows/[^/]+\.ya?ml$#';
@@ -156,10 +162,30 @@ final readonly class ShellFileFinder
             return $interpreter;
         }
 
-        // `#!/usr/bin/env bash` names the interpreter in the next word.
-        $named = $words[1] ?? null;
+        return $this->commandOfEnv(...\array_slice($words, 1));
+    }
 
-        return null === $named ? null : basename($named);
+    /** The command an `env` shebang runs, past env's own options and assignments. */
+    private function commandOfEnv(string ...$words): ?string
+    {
+        $isValue = false;
+        foreach ($words as $word) {
+            if ($isValue) {
+                $isValue = false;
+
+                continue;
+            }
+
+            $isValue = \in_array($word, self::ENV_OPTIONS_WITH_VALUE, true);
+            $word    = \Safe\preg_replace(self::ENV_SPLIT_PATTERN, '', $word);
+            if ('' === $word || str_starts_with($word, '-') || str_contains($word, '=')) {
+                continue;
+            }
+
+            return basename($word);
+        }
+
+        return null;
     }
 
     /** The first line of a tracked file, or null when it cannot be read. */

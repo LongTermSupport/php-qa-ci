@@ -49,6 +49,30 @@ final class PathNormaliserTest extends TestCase
         self::assertSame(self::DOMAIN, new PathNormaliser()->normalise($this->project->path . '/' . self::DOMAIN, $this->project->path));
     }
 
+    /** Lanes compare the result with names as git lists them, which hold no `.` segment. */
+    #[Test]
+    public function dotAndEmptySegmentsAreDropped(): void
+    {
+        $spellings = ['./src/Domain', 'src/./Domain/.', './/src//Domain', $this->project->path . '/./src/Domain'];
+
+        foreach ($spellings as $spelling) {
+            self::assertSame(self::DOMAIN, new PathNormaliser()->normalise($spelling, $this->project->path), $spelling);
+        }
+    }
+
+    #[Test]
+    public function theRootSpelledWithDotSegmentsIsRefused(): void
+    {
+        foreach (['./', './.', $this->project->path . '/.'] as $spelling) {
+            try {
+                new PathNormaliser()->normalise($spelling, $this->project->path);
+                self::fail('expected UsageException for ' . $spelling);
+            } catch (UsageException $usageException) {
+                self::assertStringContainsString('not the project root itself', $usageException->getMessage());
+            }
+        }
+    }
+
     /** A lane given a path that is not there finds no file, and a run of no files passes. */
     #[Test]
     public function aPathThatDoesNotExistIsRefused(): void
