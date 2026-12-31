@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace LTS\PHPQA\Tests\Small\PHPStan\Rules;
 
 use LTS\PHPQA\PHPStan\Rules\RawSqlVariableCallCollector;
-use PDO;
 use PhpParser\Node\Arg;
 use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Expr\Variable;
@@ -30,12 +29,14 @@ final class RawSqlVariableCallCollectorTest extends PHPStanTestCase
 
     private const string VARIABLE = 'sql';
 
+    private const string METHOD = 'query';
+
     #[Test]
     public function anSqlCallTakingAVariableIsRecorded(): void
     {
-        $call = new MethodCall(new Variable('pdo'), new Identifier('query'), [new Arg(new Variable(self::VARIABLE))], ['startLine' => 9]);
+        $call = new MethodCall(new Variable('pdo'), new Identifier(self::METHOD), [new Arg(new Variable(self::VARIABLE))], ['startLine' => 9]);
 
-        self::assertSame(['::', self::VARIABLE, 9, 'query', null], $this->collect($call));
+        self::assertSame(['::', self::VARIABLE, 9, self::METHOD, null], $this->collect($call));
     }
 
     #[Test]
@@ -43,7 +44,7 @@ final class RawSqlVariableCallCollectorTest extends PHPStanTestCase
     {
         $receiver = new Variable('pdo');
 
-        self::assertNull($this->collect(new MethodCall($receiver, new Identifier('query'), [new Arg(new String_('SELECT 1'))])));
+        self::assertNull($this->collect(new MethodCall($receiver, new Identifier(self::METHOD), [new Arg(new String_('SELECT 1'))])));
         self::assertNull($this->collect(new MethodCall($receiver, new Identifier('quote'), [new Arg(new Variable(self::VARIABLE))])));
         self::assertNull($this->collect(new MethodCall($receiver, new Variable('method'), [new Arg(new Variable(self::VARIABLE))])));
     }
@@ -52,7 +53,8 @@ final class RawSqlVariableCallCollectorTest extends PHPStanTestCase
     private function collect(MethodCall $call): ?array
     {
         $scope = self::scopeStub();
-        $scope->method('getType')->willReturn(new ObjectType(PDO::class));
+        // Named as a string: the class itself would make ext-pdo a dependency of this package.
+        $scope->method('getType')->willReturn(new ObjectType('PDO'));
 
         return new RawSqlVariableCallCollector()->processNode($call, $scope);
     }

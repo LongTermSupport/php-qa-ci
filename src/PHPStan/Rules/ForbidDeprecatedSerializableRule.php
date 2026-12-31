@@ -6,6 +6,8 @@ namespace LTS\PHPQA\PHPStan\Rules;
 
 use PhpParser\Node;
 use PhpParser\Node\Stmt\Class_;
+use PhpParser\Node\Stmt\ClassLike;
+use PhpParser\Node\Stmt\Interface_;
 use PHPStan\Analyser\Scope;
 use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleErrorBuilder;
@@ -17,7 +19,7 @@ use PHPStan\Rules\RuleErrorBuilder;
  * the __serialize() and its counterpart magic methods instead, which provide
  * better type safety and performance.
  *
- * @implements Rule<Class_>
+ * @implements Rule<ClassLike>
  */
 final readonly class ForbidDeprecatedSerializableRule implements Rule
 {
@@ -25,7 +27,7 @@ final readonly class ForbidDeprecatedSerializableRule implements Rule
 
     public function getNodeType(): string
     {
-        return Class_::class;
+        return ClassLike::class;
     }
 
     /**
@@ -33,19 +35,25 @@ final readonly class ForbidDeprecatedSerializableRule implements Rule
      */
     public function processNode(Node $node, Scope $scope): array
     {
-        $className = $node->name->name ?? 'anonymous';
+        // An interface that extends it makes every implementer Serializable, unseen.
+        [$kind, $verb, $parents] = match (true) {
+            $node instanceof Class_     => ['Class', 'implements', $node->implements],
+            $node instanceof Interface_ => ['Interface', 'extends', $node->extends],
+            default                     => ['', '', []],
+        };
 
-        foreach ($node->implements as $interface) {
-            $resolved = $scope->resolveName($interface);
-
-            if ('Serializable' === $resolved) {
+        foreach ($parents as $parent) {
+            if ('Serializable' === $scope->resolveName($parent)) {
                 return [
                     RuleErrorBuilder::message(
                         \sprintf(
-                            'Class %s implements the deprecated Serializable interface (PHP 8.1). '
+                            '%s %s %s the deprecated Serializable interface (PHP 8.1). '
                             . 'Use __serialize() and its counterpart magic methods instead. '
-                            . 'Remove "implements Serializable" and the legacy serialization methods.',
-                            $className,
+                            . 'Remove "%s Serializable" and the legacy serialization methods.',
+                            $kind,
+                            $node->name->name ?? 'anonymous',
+                            $verb,
+                            $verb,
                         ),
                     )->identifier(self::IDENTIFIER)->build(),
                 ];

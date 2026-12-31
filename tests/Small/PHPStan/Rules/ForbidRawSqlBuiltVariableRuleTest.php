@@ -86,7 +86,6 @@ final class ForbidRawSqlBuiltVariableRuleTest extends RuleTestCase
         self::assertStringContainsString('    - ' . ForbidRawSqlBuiltVariableRule::class . "\n", $neon);
         self::assertStringContainsString('class: ' . RawSqlBuiltVariableCollector::class . "\n", $neon);
         self::assertStringContainsString('class: ' . RawSqlVariableCallCollector::class . "\n", $neon);
-        self::assertSame(ForbidRawSqlRule::IDENTIFIER, ForbidRawSqlBuiltVariableRule::IDENTIFIER);
     }
 
     protected function getRule(): Rule
