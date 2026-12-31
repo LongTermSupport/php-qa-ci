@@ -26,7 +26,7 @@ use function Safe\preg_match;
 #[Small]
 final class ShippedInfectionConfigAttributeIgnoreTest extends TestCase
 {
-    private const array CONFIGS = ['configDefaults/generic/infection.json'];
+    private const array CONFIGS = ['configDefaults/generic/infection.json', 'qaConfig/infection.json'];
 
     private const string SINGLE_LINE = <<<'DIFF'
         @@ @@
@@ -80,6 +80,25 @@ final class ShippedInfectionConfigAttributeIgnoreTest extends TestCase
                  );
         DIFF;
 
+    private const string ARRAY_CLOSING_ON_A_CALL = <<<'DIFF'
+        @@ @@
+             {
+                 return [$this->build(
+        -            size: 5 + 1,
+        +            size: 5 + 0,
+                 )];
+             }
+        DIFF;
+
+    private const string PARAMETER_ON_THE_CLOSING_LINE = <<<'DIFF'
+        @@ @@
+                 #[Route(
+        -            a: 7 + 1,
+        +            a: 7 + 0,
+                 )] public ?int $y,
+             ) {
+        DIFF;
+
     #[Test]
     #[DataProvider('attributeDiffs')]
     public function theShippedConfigIgnoresAMutantInsideAnAttributeAndNothingElse(string $config, string $diff, bool $ignored): void
@@ -102,6 +121,10 @@ final class ShippedInfectionConfigAttributeIgnoreTest extends TestCase
             yield $config . ' ordinary code' => [$config, self::ORDINARY_CODE, false];
 
             yield $config . ' ordinary call argument' => [$config, self::ORDINARY_CALL_ARGUMENT, false];
+
+            yield $config . ' array closing on a call' => [$config, self::ARRAY_CLOSING_ON_A_CALL, false];
+
+            yield $config . ' parameter on the closing line' => [$config, self::PARAMETER_ON_THE_CLOSING_LINE, true];
         }
     }
 

@@ -29,6 +29,10 @@ the release and its tag. The full rules are in
 
 - **`analysedPaths` can newly fail a run that passed: a tracked symlink whose target does not
   exist is a finding, named.** Restore the target, remove the link or ignore the path.
+- **The default `infection.json` judges mutants it used to hide, so a score can fall.** Its
+  multi-line attribute ignore also matched the lines before an array closing on a call (`)];`,
+  `)],`). A project with its own `infection.json` copies the new entry from
+  [docs/tools/infection.md](docs/tools/infection.md#attributes).
 
 ### Added
 
