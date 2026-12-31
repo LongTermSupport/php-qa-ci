@@ -30,6 +30,7 @@ the release and its tag. The full rules are in
 - **A run fails when the project set a mutation floor and no coverage driver is loaded, and can newly fail one that passed.** Infection was skipped and the run was green. `phpUnitCoverage=0` or `useInfection=0` still turns it off without failing; the shipped default floors do not count, but a `withInfectionFloors(msi: 60, coveredMsi: 80)` line copied from the config template does: it is a set floor.
 - **`phpqaci.rawSql` reports statements built by `implode()`, `join()`, `str_replace()` or `strtr()`, and ones built in a local variable before the call, and can newly fail a project that passed.**
 - **`phpqaci.deprecatedSerializable` reports an interface that extends `Serializable`, and can newly fail a project that passed.** Only classes declaring it were judged. The identifier index no longer says `phpqaci.newDateTime` bans `new DateTimeImmutable`.
+- **`phpqaci.dangerousFunctions` and `phpqaci.insecureFunction` report what they let through, and can newly fail a project that passed:** `eval`, the backtick operator, the `Safe\` wrappers of listed functions, and a weak `algo:` passed by name.
 - **The Twig Lint lane fails when `bin/console` cannot list its commands, and can newly fail a run that passed.** A console that crashed was read as one with no `lint:twig`, so no template was linted.
 
 ### Fixed

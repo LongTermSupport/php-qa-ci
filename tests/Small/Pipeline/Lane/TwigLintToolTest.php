@@ -106,7 +106,7 @@ final class TwigLintToolTest extends TestCase
     #[Test]
     public function aConsoleThatCrashesFailsTheLaneWithItsAnswer(): void
     {
-        $this->factory->processes->willFail(255, 'PHP Fatal error: the container did not build');
+        $this->factory->processes->willFail(255, "PHP Fatal error: the container did not build\n\n");
         $this->factory->project->mkdir(self::SYMFONY_TWIG_BUNDLE);
 
         $result  = new TwigLintTool()->run($this->factory->context($this->symfonyConfig()));
@@ -114,8 +114,10 @@ final class TwigLintToolTest extends TestCase
 
         self::assertSame(ToolOutcomeEnum::Failed, $result->outcome);
         self::assertSame('bin/console could not list its commands (exit 255)', $result->summary);
-        self::assertStringContainsString('the container did not build', $printed);
-        self::assertStringContainsString(TwigLintTool::IDENTIFIER, $printed);
+        self::assertStringStartsWith(
+            "bin/console could not list its commands, so no template was linted:\nPHP Fatal error: the container did not build\n\n🪪  " . TwigLintTool::IDENTIFIER,
+            $printed,
+        );
     }
 
     #[Test]

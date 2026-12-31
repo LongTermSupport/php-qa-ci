@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace LTS\PHPQA\PHPStan\Rules;
 
 use PhpParser\Node;
+use PhpParser\Node\Expr;
+use PhpParser\Node\Expr\Eval_;
 use PhpParser\Node\Expr\FuncCall;
+use PhpParser\Node\Expr\ShellExec;
 use PhpParser\Node\Name;
 use PHPStan\Analyser\Scope;
 use PHPStan\Rules\Rule;
@@ -26,11 +29,13 @@ use PHPStan\Rules\RuleErrorBuilder;
  *
  * See: docs/phpstan-rules/forbid-dangerous-functions.md for fix documentation.
  *
- * @implements Rule<FuncCall>
+ * @implements Rule<Expr>
  */
 final readonly class ForbidDangerousFunctionsRule implements Rule
 {
     public const string IDENTIFIER = RuleIdentifierInterface::PREFIX . '.dangerousFunctions';
+
+    private const string SAFE_NAMESPACE = 'safe\\';
 
     /** @var array<string, string> */
     private const array BANNED_FUNCTIONS = [
@@ -52,9 +57,10 @@ final readonly class ForbidDangerousFunctionsRule implements Rule
         'phpinfo'         => 'prints the environment including cookies and session ids (spaze)',
     ];
 
+    /** Every expression: `eval` and the backtick operator are nodes of their own, not calls. */
     public function getNodeType(): string
     {
-        return FuncCall::class;
+        return Expr::class;
     }
 
     /**
@@ -62,12 +68,25 @@ final readonly class ForbidDangerousFunctionsRule implements Rule
      */
     public function processNode(Node $node, Scope $scope): array
     {
-        if (!$node->name instanceof Name) {
+        if ($node instanceof Eval_) {
+            return [$this->error('eval', self::BANNED_FUNCTIONS['eval'])];
+        }
+
+        if ($node instanceof ShellExec) {
+            return [$this->error('the backtick operator', self::BANNED_FUNCTIONS['system'])];
+        }
+
+        if (!$node instanceof FuncCall || !$node->name instanceof Name) {
             return [];
         }
 
         $functionName = $node->name->toLowerString();
-        $reason       = self::BANNED_FUNCTIONS[$functionName] ?? null;
+        // A `Safe\` wrapper does what the function it wraps does.
+        if (str_starts_with($functionName, self::SAFE_NAMESPACE)) {
+            $functionName = substr($functionName, \strlen(self::SAFE_NAMESPACE));
+        }
+
+        $reason = self::BANNED_FUNCTIONS[$functionName] ?? null;
         if (null === $reason) {
             return [];
         }
@@ -77,14 +96,13 @@ final readonly class ForbidDangerousFunctionsRule implements Rule
             return [];
         }
 
-        return [
-            RuleErrorBuilder::message(
-                \sprintf(
-                    '%s() is banned: %s. See docs/phpstan-rules/forbid-dangerous-functions.md.',
-                    $functionName,
-                    $reason,
-                ),
-            )->identifier(self::IDENTIFIER)->build(),
-        ];
+        return [$this->error($functionName . '()', $reason)];
+    }
+
+    private function error(string $construct, string $reason): \PHPStan\Rules\IdentifierRuleError
+    {
+        return RuleErrorBuilder::message(
+            \sprintf('%s is banned: %s. See docs/phpstan-rules/forbid-dangerous-functions.md.', $construct, $reason),
+        )->identifier(self::IDENTIFIER)->build();
     }
 }

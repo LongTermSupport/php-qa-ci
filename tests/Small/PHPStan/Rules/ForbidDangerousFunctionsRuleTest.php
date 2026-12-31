@@ -6,6 +6,7 @@ namespace LTS\PHPQA\Tests\Small\PHPStan\Rules;
 
 use LTS\PHPQA\PHPStan\Rules\ForbidDangerousFunctionsRule;
 use PhpParser\Node\Arg;
+use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\FuncCall;
 use PhpParser\Node\Expr\Variable;
 use PhpParser\Node\Name;
@@ -41,9 +42,9 @@ final class ForbidDangerousFunctionsRuleTest extends TestCase
     }
 
     #[Test]
-    public function getNodeTypeIsFuncCall(): void
+    public function getNodeTypeIsEveryExpression(): void
     {
-        self::assertSame(FuncCall::class, $this->rule->getNodeType());
+        self::assertSame(Expr::class, $this->rule->getNodeType());
     }
 
     #[Test]

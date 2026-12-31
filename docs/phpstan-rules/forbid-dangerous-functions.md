@@ -15,6 +15,9 @@ A call to any of these:
 | `extract`                                                        | Silent overwrite of local variables from untrusted keys |
 | `parse_str` with one argument                                    | Writes variables into the local scope                   |
 
+The backtick operator is reported as `shell_exec` is, and so is the `Safe\` wrapper of any
+function listed, imported or written in full.
+
 `parse_str` is flagged **only** when called without its second argument. With the output array
 supplied it is an ordinary parsing function and does not fire.
 
