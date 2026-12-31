@@ -151,7 +151,8 @@ being checked.
 The files come from `git ls-files` (tracked, and untracked files git does not ignore), not from
 a guess at the file system. When git cannot list them (the project is not a git work tree, such
 as a source tarball or a Docker build context, or git failed), a report-only project is told the
-nested files were not checked, and a project that enforces the policy
+nested files were not checked and whether there is no repository or git will not read the one
+there, and a project that enforces the policy
 (`withComposerCooldownEnforced(true)`) fails with one finding naming the cause: it asked for
 protection the lane could not give. Run the lane from a git checkout, or say why the project is
 exempt with `withoutComposerCooldownCheck('<reason>')`. A manifest is left out when it lies under:
