@@ -74,12 +74,14 @@ guide.
 - The output is written to `var/qa/phparkitect_logs/phparkitect.log` and a timestamped copy is
   archived alongside it (last ten kept).
 
-- **Exit 1** is a rule violation: the lane fails and prints the identifier trailer.
+- **Exit 1 with a violation count** is a rule violation: the lane fails and prints the
+  identifier trailer.
 
-- **Exit above 1** is a crash (invalid config, unparseable file, bad `ClassSet` path): the lane
-  prints an explanation and is never retried. An incomplete autoloader does not crash; it makes
-  the ancestry (`IsA`) rules of the optional tiers silently match nothing, so run
-  `composer dump-autoload` if those rules find suspiciously little.
+- **Any other failure** is a crash (invalid config, unparseable file, bad `ClassSet` path, a
+  parent or interface the autoloader cannot load): the lane prints an explanation and is never
+  retried. An incomplete autoloader can also pass, the ancestry (`IsA`) rules of the optional
+  tiers silently matching nothing, so run `composer dump-autoload` if those rules find
+  suspiciously little.
 
 ## How to fix a failure
 

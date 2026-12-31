@@ -70,7 +70,7 @@ final class PhpArkitectToolTest extends TestCase
 
     private const string SKIP_BASELINE = '--skip-baseline';
 
-    private const string VIOLATION_OUTPUT = "App\\Foo violates ...\n";
+    private const string VIOLATION_OUTPUT = "⚠️ 1 violations detected!\nApp\\Foo violates ...\n";
 
     private const string PROJECT_ENTRY_CONFIG = 'qaConfig/phparkitect.php';
 
@@ -304,6 +304,21 @@ final class PhpArkitectToolTest extends TestCase
         self::assertSame(self::VIOLATION_OUTPUT, $this->factory->project->read(self::VAR_QA . PhpArkitectTool::LOG_DIR . '/' . PhpArkitectTool::LOG_FILE));
     }
 
+    /** PHPArkitect exits 1 when it gives up part way, as it does for violations. */
+    #[Test]
+    public function anAbortedCheckIsACrashAndNotARuleViolation(): void
+    {
+        $this->factory->processes->willFail(1, "❌ Interface \"Composer\\Plugin\\PluginInterface\" not found\n");
+
+        $result  = new PhpArkitectTool()->run($this->factory->context());
+        $printed = $this->factory->output->fetch();
+
+        self::assertSame(ToolOutcomeEnum::Crashed, $result->outcome);
+        self::assertSame('PHPArkitect crashed (exit 1)', $result->summary);
+        self::assertStringContainsString('a parent or interface the autoloader cannot load', $printed);
+        self::assertStringNotContainsString(PhpArkitectTool::IDENTIFIER, $printed);
+    }
+
     #[Test]
     public function aCrashPrintsTheExplanationAndIsNeverRetried(): void
     {
@@ -320,11 +335,12 @@ final class PhpArkitectToolTest extends TestCase
                 .log
 
                 PHPArkitect crashed (exit 2) — this is an ERROR, not a rule violation.
-                Likely causes: an invalid phparkitect config, an unparseable source file, or a bad
-                ClassSet path. Inspect the output above; retrying will not help.
-                NOTE: an INCOMPLETE autoloader does NOT crash — instead the optional/symfony tiers'
-                ancestry rules (IsA) silently match nothing (a false green). If those rules seem to
-                find no violations, make your classes autoloadable: run 'composer dump-autoload'.
+                Likely causes: an invalid phparkitect config, an unparseable source file, a bad
+                ClassSet path, or a parent or interface the autoloader cannot load. Inspect the
+                output above; retrying will not help.
+                NOTE: an incomplete autoloader can also pass — the optional/symfony tiers' ancestry
+                rules (IsA) may silently match nothing (a false green). If those rules seem to find
+                no violations, make your classes autoloadable: run 'composer dump-autoload'.
 
 
                 TEXT,
@@ -465,6 +481,18 @@ final class PhpArkitectToolTest extends TestCase
         $index = $this->decode($this->reportsDir() . '/' . FileReportWriter::INDEX_FILE);
         self::assertSame(self::CRASHED, $index['status']);
         self::assertSame(['PHPArkitect crashed (exit 255)'], $index['global_errors']);
+    }
+
+    /** Parsing errors alone fail the check while its report counts no violation. */
+    #[Test]
+    public function anAgentModeFailureWithNoViolationIsNotCalledClean(): void
+    {
+        $this->factory->processes->willFail(1, $this->report([]));
+
+        $result = new PhpArkitectTool()->run($this->factory->context($this->agentConfig()));
+
+        self::assertSame(ToolOutcomeEnum::Crashed, $result->outcome);
+        self::assertSame('PHPArkitect crashed (exit 1)', $result->summary);
     }
 
     #[Test]
