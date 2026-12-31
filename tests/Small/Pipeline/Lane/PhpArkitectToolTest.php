@@ -70,7 +70,7 @@ final class PhpArkitectToolTest extends TestCase
 
     private const string SKIP_BASELINE = '--skip-baseline';
 
-    private const string VIOLATION_OUTPUT = "App\\Foo violates ...\n";
+    private const string VIOLATION_OUTPUT = "⚠️ 1 violations detected!\nApp\\Foo violates ...\n";
 
     private const string PROJECT_ENTRY_CONFIG = 'qaConfig/phparkitect.php';
 
@@ -302,6 +302,21 @@ final class PhpArkitectToolTest extends TestCase
         self::assertStringContainsString(PhpArkitectTool::IDENTIFIER, $printed);
         self::assertStringNotContainsString(self::CRASHED, $printed);
         self::assertSame(self::VIOLATION_OUTPUT, $this->factory->project->read(self::VAR_QA . PhpArkitectTool::LOG_DIR . '/' . PhpArkitectTool::LOG_FILE));
+    }
+
+    /** PHPArkitect exits 1 when it gives up part way, as it does for violations. */
+    #[Test]
+    public function anAbortedCheckIsACrashAndNotARuleViolation(): void
+    {
+        $this->factory->processes->willFail(1, "❌ Interface \"Composer\\Plugin\\PluginInterface\" not found\n");
+
+        $result  = new PhpArkitectTool()->run($this->factory->context());
+        $printed = $this->factory->output->fetch();
+
+        self::assertSame(ToolOutcomeEnum::Crashed, $result->outcome);
+        self::assertSame('PHPArkitect crashed (exit 1)', $result->summary);
+        self::assertStringContainsString('a parent or interface the autoloader cannot load', $printed);
+        self::assertStringNotContainsString(PhpArkitectTool::IDENTIFIER, $printed);
     }
 
     #[Test]
