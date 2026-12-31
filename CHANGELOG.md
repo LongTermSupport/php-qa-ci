@@ -25,6 +25,13 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+### Changed — breaking
+
+- **`phpqaci.docsProse` reads blockquotes, fences and code spans as Markdown does, and can newly
+  fail a run that passed.** Self-describing prose went unreported after a four-backtick fence
+  holding a triple-backtick line, when hard-wrapped in a `>` blockquote, and after a
+  double-backtick span holding a backtick.
+
 ### Fixed
 
 - **`bin/rules` lists what a config declares under a `!` key.** Rules, services and `ignoreErrors`

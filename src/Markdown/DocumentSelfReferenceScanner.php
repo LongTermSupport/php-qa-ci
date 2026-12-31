@@ -50,6 +50,15 @@ final readonly class DocumentSelfReferenceScanner
         '/(?:copy|list|version|table) here (?:was maintained by hand|was maintained|had already lost|has drifted)/',
     ];
 
+    /** The `>` markers, one per level of quoting, ahead of a blockquoted line's text. */
+    private const string QUOTE_MARKERS = '/^(?:\s*>)+ ?/';
+
+    /** A fence's run of backticks or tildes, and what follows it on the line. */
+    private const string FENCE = '/^\s*(`{3,}|~{3,})(.*)$/';
+
+    /** A code span: a run of backticks, closed by the next run of the same length. */
+    private const string CODE_SPAN = '/(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)/';
+
     /** The consumer-facing documentation tree; plan folders and remote-docs are out of scope by design. */
     private const string DOCS_DIR = '/docs';
 
@@ -131,7 +140,7 @@ final readonly class DocumentSelfReferenceScanner
      */
     public function scanText(string $markdown, string $file = ''): array
     {
-        $lines    = explode("\n", $this->withoutFencedBlocks($markdown));
+        $lines    = $this->proseLines($markdown);
         $findings = [];
         $current  = [];
         $startsAt = 1;
@@ -176,7 +185,7 @@ final readonly class DocumentSelfReferenceScanner
         // result as mb_strtolower() without adding ext-mbstring to a consumer's requires.
         // Inline code spans go the same way as fenced blocks: a phrase in backticks is
         // being quoted, not asserted, which is how a page names the construction it forbids.
-        $withoutInlineCode = \Safe\preg_replace('/`[^`]*`/', ' ', $flat);
+        $withoutInlineCode = \Safe\preg_replace(self::CODE_SPAN, ' ', $flat);
         $haystack          = strtolower($withoutInlineCode);
         $findings          = [];
         foreach (self::PATTERNS as $pattern) {
@@ -190,28 +199,59 @@ final readonly class DocumentSelfReferenceScanner
     }
 
     /**
-     * Blank out fenced code blocks, preserving the line count so reported line numbers
-     * stay true. A rule about how prose is written will otherwise report the examples in
-     * its own documentation page, and those are not instances.
+     * The document's lines without their blockquote markers, fenced code blocks blanked,
+     * preserving the line count so reported line numbers stay true. A rule about how prose
+     * is written will otherwise report the examples in its own documentation page, and
+     * those are not instances.
+     *
+     * A fence closes on a run of its own character at least as long as the opening one,
+     * with nothing after it, or where the blockquote holding it ends.
+     *
+     * @return list<string>
      */
-    private function withoutFencedBlocks(string $markdown): string
+    private function proseLines(string $markdown): array
     {
-        $lines  = explode("\n", $markdown);
-        $inside = false;
-        foreach ($lines as $index => $line) {
-            if (1 === \Safe\preg_match('/^\s*(?:```|~~~)/', $line)) {
-                $inside        = !$inside;
-                $lines[$index] = '';
-
-                continue;
+        $lines      = [];
+        $fence      = null;
+        $fenceDepth = 0;
+        foreach (explode("\n", $markdown) as $line) {
+            $text  = \Safe\preg_replace(self::QUOTE_MARKERS, '', $line);
+            $depth = substr_count(substr($line, 0, \strlen($line) - \strlen($text)), '>');
+            if (null !== $fence && $depth < $fenceDepth) {
+                $fence = null;
             }
 
-            if ($inside) {
-                $lines[$index] = '';
+            [$run, $rest] = $this->fenceOn($text);
+            if (null === $fence) {
+                // Backticks after a backtick run make it a code span, not a fence.
+                if (null !== $run && ('~' === $run[0] || !str_contains($rest, '`'))) {
+                    $fence      = $run;
+                    $fenceDepth = $depth;
+                    $text       = '';
+                }
+            } else {
+                if (null !== $run && $depth === $fenceDepth && str_starts_with($run, $fence) && '' === trim($rest)) {
+                    $fence = null;
+                }
+
+                $text = '';
             }
+
+            $lines[] = $text;
         }
 
-        return implode("\n", $lines);
+        return $lines;
+    }
+
+    /** @return array{?non-empty-string, string} the fence run a line starts with, if any, and the rest of it */
+    private function fenceOn(string $text): array
+    {
+        $matches = [];
+        if (1 !== \Safe\preg_match(self::FENCE, $text, $matches) || !isset($matches[1], $matches[2]) || '' === $matches[1]) {
+            return [null, ''];
+        }
+
+        return [$matches[1], $matches[2]];
     }
 
     /**

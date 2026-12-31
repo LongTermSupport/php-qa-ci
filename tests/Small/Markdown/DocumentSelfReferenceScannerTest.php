@@ -112,6 +112,48 @@ final class DocumentSelfReferenceScannerTest extends TestCase
      * Both fence spellings, indented or not, blank their contents; the line count is
      * kept, so the paragraph after the block is reported at its true line.
      */
+    /** A fence closes on its own character, at least as long, with nothing after it. */
+    #[Test]
+    public function proseAfterALongerFenceHoldingAShorterOneIsReported(): void
+    {
+        $markdown = "````markdown\n```\n" . self::PAGE_USED_TO_PROSE . "\n````\n\n~~~\n```\n~~~\n\n"
+            . "```inline``` code starts this line.\n\n" . self::SECTION_MOVED_PROSE;
+
+        self::assertEquals(
+            [new DocumentSelfReferenceFinding(self::FILE, 12, self::SECTION_MOVED, self::SECTION_MOVED_PROSE)],
+            $this->scanner->scanText($markdown, self::FILE),
+        );
+    }
+
+    /** A blockquote's markers are not words of its sentence, and its fences end with it. */
+    #[Test]
+    public function hardWrappedBlockquoteProseIsReportedAndItsFencesAreBlanked(): void
+    {
+        $markdown = "> ```\n> " . self::PAGE_USED_TO_PROSE . "\n>\n> " . self::PAGE_USED_TO_PROSE . "\n> ```\n\n"
+            . "> This section has\n> been moved.\n\n"
+            . "> ```\n> unclosed\n\n" . self::SECTION_MOVED_PROSE;
+
+        self::assertEquals(
+            [
+                new DocumentSelfReferenceFinding(self::FILE, 7, self::SECTION_MOVED, 'This section has been moved.'),
+                new DocumentSelfReferenceFinding(self::FILE, 13, self::SECTION_MOVED, self::SECTION_MOVED_PROSE),
+            ],
+            $this->scanner->scanText($markdown, self::FILE),
+        );
+    }
+
+    /** A code span closes on a run of backticks as long as the one that opened it. */
+    #[Test]
+    public function proseAfterADoubleBacktickSpanHoldingABacktickIsReported(): void
+    {
+        $markdown = 'Write `` ` `` first. ' . self::SECTION_MOVED_PROSE . ' Then `code`.';
+
+        self::assertEquals(
+            [new DocumentSelfReferenceFinding(self::FILE, 1, self::SECTION_MOVED, $markdown)],
+            $this->scanner->scanText($markdown, self::FILE),
+        );
+    }
+
     #[Test]
     public function fencedBlocksAreBlankedWithoutShiftingLineNumbers(): void
     {
