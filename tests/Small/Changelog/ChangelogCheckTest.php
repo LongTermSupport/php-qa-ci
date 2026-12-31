@@ -419,14 +419,17 @@ final class ChangelogCheckTest extends TestCase
         $this->featureBranch("tests/ATest.php\0");
         $this->processes->willSucceed()->willSucceed(self::COMPOSER_WITH_PCNTL);
         $this->noMessages();
-        // The range since the release: its tag, its changed files, then its CHANGELOG.md and composer.json.
-        $this->processes->willSucceed("85.1.0\n")->willSucceed(self::CHANGED_COMPOSER)->willSucceed();
+        // The range since the release: its tag, its CHANGELOG.md, its changed files, then its composer.json.
+        $this->processes->willSucceed("85.1.0\n");
         $this->processes->willSucceed()->willSucceed(self::BASE_CHANGELOG);
+        $this->processes->willSucceed(self::CHANGED_COMPOSER)->willSucceed();
         $this->processes->willSucceed()->willSucceed(self::COMPOSER);
 
         $result = $this->check();
 
+        self::assertContains('Release range: ' . self::RECORDED_ONE, $result->report);
         self::assertCount(1, $result->problems, implode("\n", $result->problems));
+        self::assertStringContainsString('since the last release tag 85.1.0', $result->problems[0]);
         self::assertStringContainsString('(ext-pcntl * added), and "## Unreleased" has no "### Changed — breaking" entry', $result->problems[0]);
     }
 
