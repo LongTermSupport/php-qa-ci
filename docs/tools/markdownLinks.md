@@ -3,7 +3,8 @@
 **Identifier**: `phpqaci.markdownLinks`
 
 An always-on check that every link in `README.md` and in every `*.md` file under `docs/`
-resolves: internal links to a file that exists, external links to a URL that answers.
+resolves: internal links to a file that exists, external links to a URL that answers. A directory
+linked into `docs/` is checked with it.
 
 A project adds other markdown, such as its agent documentation, in `qaConfig/qa.php`. The paths are
 relative to the project root, a directory is checked recursively, linked directories inside it
