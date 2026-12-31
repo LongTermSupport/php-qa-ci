@@ -100,6 +100,16 @@ final class WorkflowBaseGateDetectorFalsePassTest extends TestCase
         yield 'a step name before the install claims to be the gate' => [self::UNGATED . "      - name: git merge-base --is-ancestor comes later\n        run: echo\n" . self::INSTALL . self::STEP];
     }
 
+    /** A gate that is written but cannot stop is said to be that, not to be missing. */
+    #[Test]
+    public function aGateThatCannotStopIsNamedAsSuch(): void
+    {
+        $problems = new WorkflowBaseGateDetector()->check(self::HEAD . self::UNGATED . "      - if: false\n" . self::ENV . self::RUN . self::INSTALL);
+
+        self::assertCount(1, $problems);
+        self::assertStringContainsString('cannot stop a run', $problems[0]);
+    }
+
     #[Test]
     #[DataProvider('workflowsThatStayGated')]
     public function itStillPasses(string $jobs): void
