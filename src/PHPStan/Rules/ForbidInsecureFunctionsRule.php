@@ -45,7 +45,6 @@ final readonly class ForbidInsecureFunctionsRule implements Rule
 
     private const string SQL_ADVICE = 'use a prepared statement with bound parameters';
 
-    /** The namespace of the thecodingmachine/safe wrappers, as a lower-cased prefix. */
     private const string SAFE_NAMESPACE = 'safe\\';
 
     /** @var array<string, string> */

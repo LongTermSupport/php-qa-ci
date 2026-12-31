@@ -35,7 +35,6 @@ final readonly class ForbidDangerousFunctionsRule implements Rule
 {
     public const string IDENTIFIER = RuleIdentifierInterface::PREFIX . '.dangerousFunctions';
 
-    /** The namespace of the thecodingmachine/safe wrappers, as a lower-cased prefix. */
     private const string SAFE_NAMESPACE = 'safe\\';
 
     /** @var array<string, string> */
