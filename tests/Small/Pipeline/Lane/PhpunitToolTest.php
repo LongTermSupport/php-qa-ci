@@ -48,6 +48,8 @@ use PHPUnit\Framework\TestCase;
 #[UsesClass(\LTS\PHPQA\ComposerPlugin\ChildExit::class)]
 final class PhpunitToolTest extends TestCase
 {
+    private const string EMPTY_CONFIG = '<phpunit/>';
+
     private const string TESTS_BOOTSTRAP_PHP = 'tests/bootstrap.php';
 
     private const string DISPLAY_ERRORS = 'display_errors=stderr';
@@ -95,6 +97,8 @@ final class PhpunitToolTest extends TestCase
         $this->factory = ContextFactory::create();
         $this->root    = $this->factory->project->path;
         $this->factory->project->write(self::TESTS_BOOTSTRAP_PHP, self::PHP);
+        // A root configuration, so that only the tests of its absence see the notice.
+        $this->factory->project->write('phpunit.xml', self::EMPTY_CONFIG);
     }
 
     protected function tearDown(): void
@@ -194,7 +198,7 @@ final class PhpunitToolTest extends TestCase
     public function coverageLeftByAnEarlierRunIsRemovedSoInfectionCannotReuseIt(): void
     {
         $this->factory->project->write(self::PHPUNIT_LOGS_PHPUNIT_JUNIT_XML, self::JUNIT_WITH_TESTS);
-        $this->factory->project->write('var/qa/phpunit_logs/coverage-xml/stale.xml', '<phpunit/>');
+        $this->factory->project->write('var/qa/phpunit_logs/coverage-xml/stale.xml', self::EMPTY_CONFIG);
         $this->factory->processes->willSucceed(self::VERSION_LINE)->willSucceed('OK');
 
         new PhpunitTool()->run($this->context($this->factory->builder(ci: true)));
@@ -208,7 +212,7 @@ final class PhpunitToolTest extends TestCase
     #[Test]
     public function coverageLeftByAnEarlierRunIsRemovedEvenWhenThePhpunitVersionProbeFails(): void
     {
-        $this->factory->project->write('var/qa/phpunit_logs/coverage-xml/stale.xml', '<phpunit/>');
+        $this->factory->project->write('var/qa/phpunit_logs/coverage-xml/stale.xml', self::EMPTY_CONFIG);
         $this->factory->processes->willFail(1, "  Could not open input file\n");
 
         $result = new PhpunitTool()->run($this->context($this->factory->builder()));
@@ -474,6 +478,33 @@ final class PhpunitToolTest extends TestCase
 
         self::assertSame(ToolOutcomeEnum::Crashed, $result->outcome);
         self::assertCount(2, $this->factory->processes->specs);
+    }
+
+    /** A bare phpunit run reads the root alone, so a project without one there is told what to add. */
+    #[Test]
+    public function aProjectWithNoRootConfigurationIsToldWhatToAddAndStillPasses(): void
+    {
+        \Safe\unlink($this->factory->project->path . '/phpunit.xml');
+        $this->factory->project->write('qaConfig/phpunit.xml', self::EMPTY_CONFIG);
+        $this->factory->project->write(self::PHPUNIT_LOGS_PHPUNIT_JUNIT_XML, self::JUNIT_WITH_TESTS);
+        $this->factory->processes->willSucceed(self::VERSION_LINE)->willSucceed('OK');
+
+        $result = new PhpunitTool()->run($this->context($this->factory->builder()));
+
+        self::assertSame(ToolOutcomeEnum::Passed, $result->outcome);
+        self::assertStringContainsString('Add it with: ln -s qaConfig/phpunit.xml phpunit.xml', $this->factory->output->fetch());
+    }
+
+    #[Test]
+    public function aProjectWithADistConfigurationInItsRootIsNotTold(): void
+    {
+        \Safe\rename($this->factory->project->path . '/phpunit.xml', $this->factory->project->path . '/phpunit.xml.dist');
+        $this->factory->project->write(self::PHPUNIT_LOGS_PHPUNIT_JUNIT_XML, self::JUNIT_WITH_TESTS);
+        $this->factory->processes->willSucceed(self::VERSION_LINE)->willSucceed('OK');
+
+        new PhpunitTool()->run($this->context($this->factory->builder()));
+
+        self::assertStringNotContainsString('NOTICE', $this->factory->output->fetch());
     }
 
     #[Test]
