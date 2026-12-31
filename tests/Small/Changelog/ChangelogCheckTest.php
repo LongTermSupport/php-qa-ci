@@ -436,7 +436,7 @@ final class ChangelogCheckTest extends TestCase
     }
 
     #[Test]
-    public function anEntryChangedOnlyInCaseSpacingOrPunctuationRecordsNothing(): void
+    public function anEntryChangedOnlyInCaseSpacingOrClosingPunctuationRecordsNothing(): void
     {
         $this->project->write(ChangelogCheck::CHANGELOG, "# Changelog\n\n## Unreleased\n\n### Fixed\n\n- old  fix\n");
         $this->featureBranch(self::CHANGED_SOURCE);
@@ -447,6 +447,17 @@ final class ChangelogCheckTest extends TestCase
 
         self::assertCount(1, $result->problems, implode("\n", $result->report));
         self::assertStringContainsString('with no new "## Unreleased" entry', $result->problems[0]);
+    }
+
+    #[Test]
+    public function anEntryThatDiffersInASymbolInsideItIsANewOne(): void
+    {
+        $this->project->write(ChangelogCheck::CHANGELOG, "# Changelog\n\n## Unreleased\n\n### Fixed\n\n- Old-fix.\n");
+        $this->featureBranch(self::CHANGED_SOURCE);
+        $this->processes->willSucceed()->willSucceed(self::BASE_CHANGELOG);
+        $this->composerUnchangedAndNoMessages();
+
+        self::assertSame(self::RECORDED_ONE, $this->check()->report[2]);
     }
 
     #[Test]

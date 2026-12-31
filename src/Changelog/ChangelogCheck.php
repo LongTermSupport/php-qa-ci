@@ -385,10 +385,10 @@ final readonly class ChangelogCheck
         return $gained;
     }
 
-    /** An entry's letters and digits: one changed only in case, spacing or punctuation is not a new one. */
+    /** An entry changed only in letter case, spacing or its closing punctuation is not a new one. */
     private function wording(string $entry): string
     {
-        return mb_strtolower(\Safe\preg_replace('/[^\p{L}\p{N}]+/u', '', $entry));
+        return strtolower(rtrim(\Safe\preg_replace('/\s+/', ' ', trim($entry)), ' .,;:!'));
     }
 
     private function files(int $count, string $kind = ''): string
