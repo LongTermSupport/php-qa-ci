@@ -66,6 +66,29 @@ final readonly class AuditIgnoreExpiryChecker
     }
 
     /**
+     * The settings that make `composer audit` pass over every advisory. None
+     * carries a reason, so none can be held to a date.
+     *
+     * @param array<int|string, mixed> $composerJson
+     *
+     * @return list<string> each as `config.<path> is <value>`
+     */
+    public function switchedOff(array $composerJson): array
+    {
+        $config     = $composerJson['config']                       ?? null;
+        $policy     = \is_array($config) ? $config['policy']        ?? null : null;
+        $advisories = \is_array($policy) ? $policy['advisories']    ?? null : null;
+        $audit      = \is_array($advisories) ? $advisories['audit'] ?? null : null;
+
+        return match (true) {
+            false    === $policy                        => ['config.policy is false'],
+            false    === $advisories                    => ['config.policy.advisories is false'],
+            'ignore' === $audit, 'report' === $audit    => ['config.policy.advisories.audit is "' . $audit . '"'],
+            default                                     => [],
+        };
+    }
+
+    /**
      * @param array<int|string, mixed> $composerJson
      *
      * @return array<int|string, mixed> what the manifest holds under `config` at the path, or nothing

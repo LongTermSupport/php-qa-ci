@@ -45,6 +45,32 @@ final class AuditIgnoreExpiryCheckerTest extends TestCase
 
     private const string NO_EXPIRY = self::NAMED . ': the reason must be "expires:YYYY-MM-DD; why"';
 
+    /** @param array<string, mixed> $config */
+    #[Test]
+    #[DataProvider('switches')]
+    public function aSettingThatSwitchesAuditingOffIsNamed(array $config, string $named): void
+    {
+        self::assertSame([$named], new AuditIgnoreExpiryChecker()->switchedOff([self::CONFIG => $config]));
+    }
+
+    /** @return iterable<string, array{array<string, mixed>, string}> */
+    public static function switches(): iterable
+    {
+        yield 'no policy' => [[self::POLICY => false], 'config.policy is false'];
+        yield 'no advisory policy' => [[self::POLICY => [self::ADVISORIES => false]], 'config.policy.advisories is false'];
+        yield 'advisories ignored' => [[self::POLICY => [self::ADVISORIES => [self::AUDIT => self::IGNORE]]], 'config.policy.advisories.audit is "ignore"'];
+        yield 'advisories only reported' => [[self::POLICY => [self::ADVISORIES => [self::AUDIT => 'report']]], 'config.policy.advisories.audit is "report"'];
+    }
+
+    #[Test]
+    public function aPolicyThatStillFailsOnAdvisoriesSwitchesNothingOff(): void
+    {
+        $checker = new AuditIgnoreExpiryChecker();
+
+        self::assertSame([], $checker->switchedOff([]));
+        self::assertSame([], $checker->switchedOff([self::CONFIG => [self::POLICY => [self::ADVISORIES => [self::AUDIT => 'fail']]]]));
+    }
+
     #[Test]
     public function aManifestThatIgnoresNothingHasNothingToSay(): void
     {

@@ -30,6 +30,9 @@ the release and its tag. The full rules are in
 - **New rule `phpqaci.unparsableReadAsEmpty`: a `json_validate()` failure may not be answered
   with an empty array and nothing else.** Say what is wrong, throw, or return `null`. See
   [docs/phpstan-rules/forbid-unparsable-read-as-empty.md](docs/phpstan-rules/forbid-unparsable-read-as-empty.md).
+- **`composerChecks` fails on a `composer.json` setting that switches advisory auditing off**
+  (`config.policy` or `config.policy.advisories` set to `false`, or `advisories.audit` set to
+  `ignore` or `report`). Delete it, or use `->withComposerAudit(false)` in `qaConfig/qa.php`.
 
 ### Fixed
 

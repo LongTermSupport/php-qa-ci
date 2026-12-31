@@ -263,6 +263,21 @@ final class ComposerChecksToolTest extends TestCase
     }
 
     #[Test]
+    public function aComposerSettingThatSwitchesAuditingOffFailsTheLane(): void
+    {
+        $this->writeException('expires:2999-01-01; waits for a major upgrade', '"advisories": false, ');
+        $this->factory->processes->willSucceed()->willSucceed(self::MODERN);
+
+        $result  = $this->tool()->run($this->factory->context());
+        $printed = $this->factory->output->fetch();
+
+        self::assertSame(ToolOutcomeEnum::Failed, $result->outcome);
+        self::assertSame('composer.json switches advisory auditing off', $result->summary);
+        self::assertStringContainsString('config.policy.advisories is false', $printed);
+        self::assertStringContainsString('withComposerAudit(false)', $printed);
+    }
+
+    #[Test]
     public function anAdvisoryExceptionStillInForcePasses(): void
     {
         $this->writeException('expires:2999-12-31; waits for a major upgrade');
@@ -519,19 +534,19 @@ final class ComposerChecksToolTest extends TestCase
         }
     }
 
-    /** The compliant manifest, with one advisory ignored for the reason given. */
-    private function writeException(string $reason): void
+    /** The compliant manifest, with one advisory ignored for the reason given and any further policy. */
+    private function writeException(string $reason, string $policy = ''): void
     {
         $this->factory->project->write(self::COMPOSER_FILE, \sprintf(<<<'JSON'
             {
               "name": "fixture/ctx",
               "type": "project",
               "config": {
-                "policy": { "cooldown": { "period": "7 days", "ignore": { "fixture/*": "our own packages are released by us" } } },
+                "policy": { %s"cooldown": { "period": "7 days", "ignore": { "fixture/*": "our own packages are released by us" } } },
                 "audit": { "ignore": { "CVE-2000-1": "%s" } }
               }
             }
-            JSON, $reason));
+            JSON, $policy, $reason));
     }
 
     /** A step heading as the lane prints it: two blank lines, the title, the rule and a blank line. */
