@@ -34,6 +34,8 @@ final readonly class PhpunitTool implements ToolInterface
 {
     public const string IDENTIFIER = RuleIdentifierInterface::PREFIX . '.phpunit';
 
+    private const array ROOT_CONFIGURATIONS = ['phpunit.xml', 'phpunit.dist.xml', 'phpunit.xml.dist'];
+
     private const string LOG_DIR = 'phpunit_logs';
 
     private const string JUNIT_LOG = 'phpunit.junit.xml';
@@ -140,6 +142,8 @@ final readonly class PhpunitTool implements ToolInterface
             );
         }
 
+        $this->noticeNoRootConfiguration($context);
+
         $junitLog = $logDir . '/' . self::JUNIT_LOG;
         if (null !== $config->specifiedPath) {
             $context->writeln('Running PHPUnit on specified paths: ' . implode(' ', $config->pathsToCheck));
@@ -216,6 +220,26 @@ final readonly class PhpunitTool implements ToolInterface
         $context->writeIdentifier(self::IDENTIFIER);
 
         return ToolResultDto::failed(\sprintf('PHPUnit Tests failed (exit %d)', $exitCode));
+    }
+
+    /**
+     * A bare phpunit run looks for its configuration in the project root alone, so without one
+     * there it silently runs on PHPUnit's defaults and caches beside its binary. A notice, never a
+     * failure: this run passes the configuration itself. A symlink is enough, because PHPUnit
+     * resolves it and reads the relative paths from the real file.
+     */
+    private function noticeNoRootConfiguration(ToolContext $context): void
+    {
+        $root = $context->config->paths->projectRoot . '/';
+        if (array_any(self::ROOT_CONFIGURATIONS, static fn (string $name): bool => is_file($root . $name))) {
+            return;
+        }
+
+        $used = $context->configPath('phpunit.xml');
+        $used = str_starts_with($used, $root) ? substr($used, \strlen($root)) : $used;
+
+        $context->writeln('NOTICE: the project root has no PHPUnit configuration, so a bare phpunit run ignores the one used here.');
+        $context->writeln(\sprintf('        Add it with: ln -s %s phpunit.xml', $used));
     }
 
     private function seedBootstrap(ToolContext $context): void

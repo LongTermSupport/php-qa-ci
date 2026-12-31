@@ -30,6 +30,11 @@ the release and its tag. The full rules are in
 - **`analysedPaths` can newly fail a run that passed: a tracked symlink whose target does not
   exist is a finding, named.** Restore the target, remove the link or ignore the path.
 
+### Added
+
+- **The phpunit lane says when the project root has no PHPUnit configuration**, so a bare
+  `phpunit` run would ignore the one `qa` uses, and prints the command that adds it.
+
 ## 85.29.0 — 2026-12-31
 
 ### Changed — breaking
