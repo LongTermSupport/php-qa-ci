@@ -282,7 +282,8 @@ final class SymfonyProcessRunnerTest extends TestCase
         try {
             new SymfonyProcessRunner(new NullOutput(), new RunningProcesses(), $signalled)->run($spec);
             self::fail('the caller must hear of the timeout');
-        } catch (ProcessTimedOutException) {
+        } catch (ProcessTimedOutException $processTimedOutException) {
+            self::assertSame(0.2, $processTimedOutException->getExceededTimeout());
             self::assertSame([], $signalled->take());
         }
     }
