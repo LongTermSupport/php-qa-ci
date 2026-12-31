@@ -58,6 +58,7 @@ final class RuleDocResolverTest extends TestCase
     /** Where a project declares its own indexes, relative to the project root. */
     private const string DECLARATION = 'qaConfig/rule-docs.json';
 
+    /** A sound declaration naming the one index a test writes. */
     private const string ONE_INDEX = '{"indexes": ["rules.md"]}';
 
     /** Where the resolver reads this package's own index, relative to the library root. */
