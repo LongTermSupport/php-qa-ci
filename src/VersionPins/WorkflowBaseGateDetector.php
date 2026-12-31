@@ -118,7 +118,7 @@ final readonly class WorkflowBaseGateDetector
      */
     public function check(string $workflowYaml): array
     {
-        $text = $this->text->withoutComments($workflowYaml);
+        $text = $this->text->withFoldedRunsJoined($this->text->withoutComments($workflowYaml));
         if ($this->triggers->occurrences($text) > 1) {
             return [\sprintf(self::DUPLICATE_KEY, self::KEY_ON)];
         }
@@ -460,9 +460,14 @@ final readonly class WorkflowBaseGateDetector
         return $first;
     }
 
+    /** Where the gate's command is, not where its line starts: an install can share the line. */
     private function gatePosition(string $jobBody): int
     {
-        return $this->matchPosition(self::GATE_LINE, $jobBody);
+        if (1 !== \Safe\preg_match(self::GATE_LINE, $jobBody, $match) || !isset($match[0])) {
+            return \PHP_INT_MAX;
+        }
+
+        return $this->matchPosition(self::GATE_LINE, $jobBody) + (int)strpos($match[0], 'merge-base --is-ancestor');
     }
 
     /**

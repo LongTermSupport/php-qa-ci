@@ -59,6 +59,33 @@ final class WorkflowYamlTextTest extends TestCase
     }
 
     #[Test]
+    #[DataProvider('runCommands')]
+    public function aFoldedRunIsJoinedOntoItsKeyAndNothingElseIs(string $yaml, string $expected): void
+    {
+        self::assertSame($expected, new WorkflowYamlText()->withFoldedRunsJoined($yaml));
+    }
+
+    /** @return Iterator<string, array{string, string}> */
+    public static function runCommands(): Iterator
+    {
+        yield 'a folded block in a list item' => ["- run: >\n    a\n    b\n- x", "- run: > a b\n- x"];
+
+        yield 'a plain value on two lines' => ["  run: a\n    b\n  env: c", "  run: a b\n  env: c"];
+
+        yield 'a blank line starts another line of the block' => ["run: >\n  a\n\n  b\n  c\nx: y", "run: > a\n\n  b c\nx: y"];
+
+        yield 'a line at the column of the key is not part of it' => ["  run: a\n  b\n    c", "  run: a\n  b\n    c"];
+
+        yield 'a literal block keeps its lines' => ["run: |\n  a\n  b", "run: |\n  a\n  b"];
+
+        yield 'a run with nothing after its colon may open a mapping' => ["run:\n  shell: bash", "run:\n  shell: bash"];
+
+        yield 'another key is left alone' => ["name: a\n  b", "name: a\n  b"];
+
+        yield 'a key that only ends in run is left alone' => ["dry-run: a\n  b", "dry-run: a\n  b"];
+    }
+
+    #[Test]
     #[DataProvider('balancedTexts')]
     public function aFlowValueIsReadToItsMatchingCloser(string $text, ?string $expected): void
     {
