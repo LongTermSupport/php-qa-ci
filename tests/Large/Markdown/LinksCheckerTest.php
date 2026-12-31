@@ -9,6 +9,7 @@ use LTS\PHPQA\Markdown\LinksChecker;
 use LTS\PHPQA\Tests\Support\TempDir;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
+use Symfony\Component\Process\Process;
 use Throwable;
 
 /**
@@ -38,8 +39,12 @@ final class LinksCheckerTest extends TestCase
     /** @var list<TempDir> */
     private array $tempDirs = [];
 
+    private ?Process $server = null;
+
     protected function tearDown(): void
     {
+        $this->server?->stop(0);
+
         foreach ($this->tempDirs as $dir) {
             $dir->remove();
         }
@@ -129,8 +134,7 @@ result: HTTP status: 404
 ';
             self::assertResult($pathToProject, $expectedExitCode, $expectedOutput);
         } finally {
-            proc_terminate($serverProcess);
-            \Safe\proc_close($serverProcess);
+            $serverProcess->stop(0);
         }
     }
 
@@ -191,8 +195,7 @@ result: HTTP status: 302, redirected to /200; update the link to the address it 
 ';
             self::assertResult($dir->path, 1, $expected);
         } finally {
-            proc_terminate($serverProcess);
-            \Safe\proc_close($serverProcess);
+            $serverProcess->stop(0);
         }
     }
 
@@ -223,8 +226,7 @@ result: HTTP status: 302, redirected to /200; update the link to the address it 
             self::assertStringContainsString('Warning for "moved"', $output);
             self::assertStringNotContainsString('Bad link', $output);
         } finally {
-            proc_terminate($serverProcess);
-            \Safe\proc_close($serverProcess);
+            $serverProcess->stop(0);
         }
     }
 
@@ -440,7 +442,7 @@ Bad link for "gone" to "nothere.md"
      * Start PHP's built-in web server on a free localhost port, serving
      * arbitrary status codes via tests/assets/linksChecker/statusRouter.php.
      *
-     * @return array{resource, string} the server process handle and base URL
+     * @return array{Process, string} the server process and base URL
      */
     private function startLocalStatusServer(): array
     {
@@ -453,23 +455,11 @@ Bad link for "gone" to "nothere.md"
         $port  = (int)substr($name, (int)strrpos($name, ':') + 1);
         \Safe\fclose($probe);
 
-        // \Safe\proc_open (this Safe version) only takes the string form; every
-        // component is internally generated (no untrusted input) and escaped.
-        // `exec` makes sh replace itself with the server, so proc_terminate()
-        // reaches the real php -S process — without it the SIGTERM kills only
-        // the sh wrapper and the orphaned server (holding an inherited fd on
-        // phpunit's output pipe) hangs the surrounding qa run's tee forever.
-        $command = \sprintf(
-            'exec %s -S 127.0.0.1:%d %s',
-            escapeshellarg(PHP_BINARY),
-            $port,
-            escapeshellarg($router),
-        );
-        $process = \Safe\proc_open(
-            $command,
-            [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']],
-            $pipes,
-        );
+        // Held in a property, so tearDown() stops the server whatever fails: an orphan keeps
+        // phpunit's output pipe open and hangs the surrounding qa run.
+        $this->server = new Process([PHP_BINARY, '-d', 'display_errors=stderr', '-S', '127.0.0.1:' . $port, $router]);
+        $this->server->disableOutput();
+        $this->server->start();
 
         $baseUrl   = 'http://127.0.0.1:' . $port;
         $deadline  = microtime(true) + 10.0;
@@ -478,15 +468,13 @@ Bad link for "gone" to "nothere.md"
             try {
                 @\Safe\get_headers($baseUrl . '/200');
 
-                return [$process, $baseUrl];
+                return [$this->server, $baseUrl];
             } catch (Throwable $e) {
                 $lastError = $e->getMessage();
                 usleep(50_000);
             }
         }
 
-        proc_terminate($process);
-        \Safe\proc_close($process);
         self::fail('Local status server failed to start on ' . $baseUrl . ': ' . $lastError);
     }
 
