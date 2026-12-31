@@ -249,8 +249,7 @@ jobs:
             arch: arm64
     runs-on: ${{ matrix.runner }}
     # A lane that hangs would otherwise hold the required check open for hours.
-    # A full Infection run, which a change to its config forces, needs most of this.
-    timeout-minutes: 150
+    timeout-minutes: 45
 
     steps:
       # Full history and tags: the opt-in changelog lane judges everything
