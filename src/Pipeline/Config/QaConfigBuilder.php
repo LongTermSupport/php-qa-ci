@@ -170,10 +170,6 @@ final readonly class QaConfigBuilder
             infectionDiffMode: $diffMode,
             infectionDiffBase: InfectionDiffModeEnum::Ref === $diffMode ? $diffBase : null,
             infectionDiffCoveredMsi: $env->optionalInt('infectionDiffCoveredMsi'),
-            // A floor the project chose, as against the shipped one of the same number.
-            infectionFloorsSet: null !== $env->optionalInt('mutationScoreIndicator')
-                || null              !== $env->optionalInt('coveredCodeMSI')
-                || null              !== $env->optionalInt('infectionDiffCoveredMsi'),
             useComposerAudit: $env->bool('useComposerAudit', true),
             typeCoverage: new TypeCoverageOptionsDto(),
             useArkitect: $env->bool('useArkitect', true),
@@ -189,6 +185,10 @@ final readonly class QaConfigBuilder
             releaseVersionPolicy: ReleaseVersionPolicy::semanticVersioning(),
             enforceComposerCooldown: $env->bool('enforceComposerCooldown', false),
             useFirstPartyConstraintFreshness: $env->bool('useFirstPartyConstraintFreshness', true),
+            // A floor the project chose, as against the shipped one of the same number.
+            infectionFloorsSet: null !== $env->optionalInt('mutationScoreIndicator')
+                || null              !== $env->optionalInt('coveredCodeMSI')
+                || null              !== $env->optionalInt('infectionDiffCoveredMsi'),
         );
     }
 
