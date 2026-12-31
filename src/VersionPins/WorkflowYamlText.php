@@ -19,12 +19,44 @@ final readonly class WorkflowYamlText
     /** Characters a quoted scalar can start after; an apostrophe inside a plain word starts nothing. */
     private const string QUOTE_STARTS = " \t[{,";
 
+    /** A `run` key whose value continues on deeper lines and is folded; the capture ends at the key's column. */
+    private const string FOLDING_RUN = '~^([ \t]*(?:-[ \t]+)?)run[ \t]*:[ \t]+(?!\|)\S~';
+
     /** The file with every line ending a newline, every comment removed and no trailing spaces. */
     public function withoutComments(string $yaml): string
     {
         $lines = explode("\n", str_replace(["\r\n", "\r"], "\n", $yaml));
 
         return implode("\n", array_map($this->withoutComment(...), $lines));
+    }
+
+    /**
+     * The text with each `run` command that YAML folds, a `>` block or a plain or quoted value
+     * written over more than one line, joined onto the line of its key. A `|` block keeps its
+     * lines, and so does a `run` with nothing after its colon, which may open a mapping.
+     */
+    public function withFoldedRunsJoined(string $yaml): string
+    {
+        $joined = [];
+        $column = null;
+        foreach (explode("\n", $yaml) as $line) {
+            if (null !== $column && ('' === trim($line) || $this->indentOf($line) > $column)) {
+                $last = array_key_last($joined);
+                // A blank line ends a folded line but not its block: the next one starts another.
+                if ('' === trim($line) || '' === trim($joined[$last])) {
+                    $joined[] = $line;
+                } else {
+                    $joined[$last] .= ' ' . trim($line);
+                }
+
+                continue;
+            }
+
+            $column   = 1 === \Safe\preg_match(self::FOLDING_RUN, $line, $match) && isset($match[1]) ? \strlen($match[1]) : null;
+            $joined[] = $line;
+        }
+
+        return implode("\n", $joined);
     }
 
     /**

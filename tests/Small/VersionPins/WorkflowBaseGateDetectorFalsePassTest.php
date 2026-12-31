@@ -83,6 +83,14 @@ final class WorkflowBaseGateDetectorFalsePassTest extends TestCase
 
         yield 'the gate failure is only echoed' => $inOneJob(self::NAMED . self::ENV . "        run: git merge-base --is-ancestor \"origin/\${BASE_REF}\" HEAD || echo behind\n");
 
+        yield 'an install folded over two lines' => [self::GATE_JOB . self::UNGATED . "      - run: >\n          composer\n          install\n"];
+
+        yield 'an install in a plain scalar over two lines' => [self::GATE_JOB . self::UNGATED . "      - run: composer\n          install\n"];
+
+        yield 'an install folded after a blank line of its block' => [self::GATE_JOB . self::UNGATED . "      - run: >\n          echo\n\n          composer\n          install\n"];
+
+        yield 'an install ahead of the gate on one folded line' => [self::UNGATED . self::NAMED . self::ENV . "        run: >\n          composer install &&\n          git merge-base --is-ancestor \"origin/\${BASE_REF}\" HEAD\n"];
+
         yield 'setup-php in capitals' => [self::GATE_JOB . self::UNGATED . "      - uses: Shivammathur/setup-php@v2\n"];
 
         yield 'steps through an alias' => [self::GATE_JOB . self::NEEDING . "    steps: &work\n" . self::INSTALL . "  again:\n    steps: *work\n"];
@@ -90,6 +98,16 @@ final class WorkflowBaseGateDetectorFalsePassTest extends TestCase
         yield 'a command through an alias' => [self::GATE_JOB . self::UNGATED . "      - run: *command\n"];
 
         yield 'a step name before the install claims to be the gate' => [self::UNGATED . "      - name: git merge-base --is-ancestor comes later\n        run: echo\n" . self::INSTALL . self::STEP];
+    }
+
+    /** A gate that is written but cannot stop is said to be that, not to be missing. */
+    #[Test]
+    public function aGateThatCannotStopIsNamedAsSuch(): void
+    {
+        $problems = new WorkflowBaseGateDetector()->check(self::HEAD . self::UNGATED . "      - if: false\n" . self::ENV . self::RUN . self::INSTALL);
+
+        self::assertCount(1, $problems);
+        self::assertStringContainsString('cannot stop a run', $problems[0]);
     }
 
     #[Test]

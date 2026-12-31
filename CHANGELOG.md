@@ -29,6 +29,9 @@ the release and its tag. The full rules are in
 
 - **`phpqaci.changelog` no longer counts a re-punctuated entry as new, and can newly fail a run
   that passed.** An entry changed only in letter case, spacing or closing punctuation records nothing.
+- **`phpqaci.versionPins` reads a `run` command folded over lines, and can newly fail a run that
+  passed.** `composer` and `install` on separate lines of a `run: >` block went unseen by the
+  base-gate check.
 
 ## 85.28.0 — 2026-12-31
 
