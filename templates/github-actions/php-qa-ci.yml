@@ -42,7 +42,8 @@
 # check "QA Pipeline") and on ubuntu-24.04-arm (aarch64, the check "QA Pipeline
 # on arm64"), so code that breaks on arm64 fails here rather than on an Apple
 # silicon laptop, a Graviton server or a Raspberry Pi. To opt out, delete the
-# ubuntu-24.04-arm entry under `matrix: include:` and stop requiring its check
+# ubuntu-24.04-arm entry under `matrix: include:` of `qa` and under `leg:` of
+# `mutation`, and stop requiring its check
 # (scripts/setup-branch-protection.bash --no-arm64 requires only the other).
 # The actionsQa lane then reports the workflow (actionsqaci.arm64Runner) until
 # .github/actions-qa-ci.yml records why, as an exception for this workflow's
@@ -105,7 +106,9 @@
 # fail unless every shard succeeded, so their names need no change in branch
 # protection. Unset (or 1), Infection runs inside the `qa` job as before. Each
 # shard runs the test suite for coverage itself, so more shards cost more
-# runner minutes for less waiting.
+# runner minutes for less waiting. Set it only where the pipeline runs
+# Infection: a shard runs `qa -t infection`, which runs the lane even where
+# qaConfig/qa.php leaves it out of the pipeline.
 #
 # WORKFLOW DISPATCH:
 # ------------------
@@ -387,6 +390,7 @@ jobs:
         with:
           name: infection-shard-${{ matrix.leg.arch }}-${{ matrix.shard }}
           path: var/qa/infection-shard/
+          if-no-files-found: error
           overwrite: true
           retention-days: 2
 
@@ -615,8 +619,13 @@ jobs:
     name: Coverage Report
     needs: [scope, qa]
     # A documentation-only change measures no coverage, so there is nothing to report.
+    # The results are asked for: the shard job above `qa` is skipped unless
+    # Infection is split, which would otherwise skip this job too.
     if: >-
-      needs.scope.outputs.scope != 'docs'
+      !cancelled()
+      && needs.scope.result == 'success'
+      && needs.qa.result == 'success'
+      && needs.scope.outputs.scope != 'docs'
       && vars.PHP_QA_CI_COVERAGE_REPORT == 'true'
       && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest

@@ -154,6 +154,13 @@ final class PipelineTemplateRunsOncePerPushTest extends TestCase
         self::assertNotNull($timeout);
         self::assertLessThanOrEqual(60, $timeout);
 
+        $uploads = array_values(array_filter(
+            $shards->child(self::STEPS)->items(),
+            static fn (WorkflowNode $step): bool => 'Upload the shard report' === $step->child(self::NAME)->string(),
+        ));
+        self::assertCount(1, $uploads);
+        self::assertSame('error', $uploads[0]->child('with', 'if-no-files-found')->string(), 'A shard that left no report must not stay green.');
+
         $steps = [];
         foreach ($jobs->child(self::QA_JOB, self::STEPS)->items() as $step) {
             $steps[$step->child(self::NAME)->text()] = $step;
@@ -188,6 +195,11 @@ final class PipelineTemplateRunsOncePerPushTest extends TestCase
         self::assertStringContainsString("needs.scope.outputs.scope != 'docs'", $condition, 'A documentation-only change measures no coverage.');
         self::assertTrue($job->child('continue-on-error')->boolean(), 'A comment that cannot be posted must not fail the pull request.');
         self::assertSame([self::SCOPE_JOB, self::QA_JOB], $job->child('needs')->strings());
+        // The shard job is an ancestor that is skipped when Infection is not split, and without a
+        // status function GitHub skips every job below a skipped one.
+        foreach (['!cancelled()', "needs.scope.result == 'success'", "needs.qa.result == 'success'"] as $part) {
+            self::assertStringContainsString($part, $condition);
+        }
     }
 
     #[Test]
