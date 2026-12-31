@@ -25,6 +25,12 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+### Changed — breaking
+
+- **`phpqaci.documentedQaCommands` reads quoted words and an absolute path to `qa`, and can newly
+  fail a run that passed.** A refused token in `qa -t "allCs"`, `/srv/app/bin/qa -t allCs` or after
+  `-p 'src'` was not reported.
+
 ### Fixed
 
 - **`bin/rules` lists what a config declares under a `!` key.** Rules, services and `ignoreErrors`

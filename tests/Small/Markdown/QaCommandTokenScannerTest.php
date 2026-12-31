@@ -167,6 +167,36 @@ final class QaCommandTokenScannerTest extends TestCase
         yield 'an attached flag value' => ['vendor/bin/qa -tallCs'];
     }
 
+    /** A shell takes quotes off a word, and `qa` is the same command by its absolute path. */
+    #[Test]
+    #[DataProvider('quotedAndAbsoluteRejected')]
+    public function quotedWordsAndAnAbsolutePathAreRead(string $line): void
+    {
+        $findings = $this->scanner->scanText($line . "\n");
+
+        self::assertCount(1, $findings);
+        self::assertSame(self::REJECTED, $findings[0]->token);
+    }
+
+    /** @return Iterator<string, array{string}> */
+    public static function quotedAndAbsoluteRejected(): Iterator
+    {
+        yield 'a double-quoted token' => ['qa -t "allCs"'];
+        yield 'a single-quoted token' => ["vendor/bin/qa -t 'allCs'"];
+        yield 'an absolute path' => ['/srv/app/bin/qa -t allCs'];
+        yield 'a quoted path before -t' => ["qa -p 'src' -t allCs"];
+        yield 'a quoted path with a space before -t' => ['qa -p "my src" -t allCs'];
+    }
+
+    #[Test]
+    public function aQuotedPathAfterTheTokenIsStillAPath(): void
+    {
+        $findings = $this->scanner->scanText("qa -t allCS -p \"src\"\n");
+
+        self::assertCount(1, $findings);
+        self::assertSame("'allCS' takes no -p, so bin/qa refuses the command", $findings[0]->problem);
+    }
+
     #[Test]
     public function everyInvocationOnALineIsRead(): void
     {
