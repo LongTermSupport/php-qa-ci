@@ -45,6 +45,8 @@ final readonly class ForbidInsecureFunctionsRule implements Rule
 
     private const string SQL_ADVICE = 'use a prepared statement with bound parameters';
 
+    private const string SAFE_NAMESPACE = 'safe\\';
+
     /** @var array<string, string> */
     private const array BANNED_FUNCTIONS = [
         'md5'                     => self::WEAK_HASH_ADVICE,
@@ -83,6 +85,10 @@ final readonly class ForbidInsecureFunctionsRule implements Rule
         }
 
         $functionName = $node->name->toLowerString();
+        // A `Safe\` wrapper does what the function it wraps does.
+        if (str_starts_with($functionName, self::SAFE_NAMESPACE)) {
+            $functionName = substr($functionName, \strlen(self::SAFE_NAMESPACE));
+        }
 
         if (\in_array($functionName, self::ALGORITHM_FUNCTIONS, true)) {
             return $this->checkAlgorithm($node, $functionName);
@@ -98,16 +104,33 @@ final readonly class ForbidInsecureFunctionsRule implements Rule
      */
     private function checkAlgorithm(FuncCall $node, string $functionName): array
     {
-        $first = $node->args[0] ?? null;
-        if (!$first instanceof Node\Arg || !$first->value instanceof String_) {
+        $algorithm = $this->algorithmArgument($node);
+        if (!$algorithm instanceof String_) {
             return [];
         }
 
-        if (!\in_array(strtolower($first->value->value), self::WEAK_ALGORITHMS, true)) {
+        if (!\in_array(strtolower($algorithm->value), self::WEAK_ALGORITHMS, true)) {
             return [];
         }
 
         return [$this->error($functionName, self::WEAK_HASH_ADVICE)];
+    }
+
+    /** The argument named `algo`, wherever it is, or else the first positional one. */
+    private function algorithmArgument(FuncCall $node): ?Node\Expr
+    {
+        foreach ($node->args as $position => $argument) {
+            if (!$argument instanceof Node\Arg) {
+                continue;
+            }
+
+            $name = $argument->name?->toString();
+            if ('algo' === $name || (null === $name && 0 === $position)) {
+                return $argument->value;
+            }
+        }
+
+        return null;
     }
 
     private function error(string $functionName, string $reason): \PHPStan\Rules\IdentifierRuleError
