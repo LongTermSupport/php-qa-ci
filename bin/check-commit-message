@@ -13,9 +13,10 @@ require __DIR__.'/bootstrap.php';
 
 $output = new \Symfony\Component\Console\Output\ConsoleOutput();
 
-die(\LTS\PHPQA\GitHook\CommitMessageTrailerCheck::main(
-    $output->getErrorOutput(),
-    $argv[1] ?? '',
-    $argv[2] ?? '',
-    $argv[3] ?? '',
-));
+if (!isset($argv[1], $argv[2], $argv[3])) {
+    $output->getErrorOutput()->writeln('Usage: check-commit-message <project-root> <message-file> <parsed-trailers>');
+
+    die(2);
+}
+
+die(\LTS\PHPQA\GitHook\CommitMessageTrailerCheck::main($output->getErrorOutput(), $argv[1], $argv[2], $argv[3]));

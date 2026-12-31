@@ -22,6 +22,7 @@ final readonly class CommitMessageTrailerCheck
      */
     public const int BLOCKED = 3;
 
+    /** The file whose `## Unreleased` section says the project keeps a changelog the lane reads. */
     private const string CHANGELOG = '/CHANGELOG.md';
 
     /** Git's `commit -v` line, below which nothing is part of the message. */
@@ -34,11 +35,11 @@ final readonly class CommitMessageTrailerCheck
             return 0;
         }
 
-        $changelogTrailers = implode("\n", \Safe\preg_grep('/^Changelog[ \t]*:/i', explode("\n", $trailers)));
-        $misplaced         = \Safe\preg_grep(
+        $changelogTrailers = implode("\n", self::matching('/^Changelog[ \t]*:/i', ...explode("\n", $trailers)));
+        $misplaced         = self::matching(
             // Only a line meant as a declaration: prose about a changelog is not one.
             '/^Changelog[ \t]*:\s*none\b/i',
-            new ChangelogTrailers()->misplaced(self::body(\Safe\file_get_contents($messageFile)), $changelogTrailers),
+            ...new ChangelogTrailers()->misplaced(self::body(\Safe\file_get_contents($messageFile)), $changelogTrailers),
         );
         if ([] === $misplaced) {
             return 0;
@@ -54,6 +55,15 @@ final readonly class CommitMessageTrailerCheck
         return self::BLOCKED;
     }
 
+    /** @return list<string> */
+    private static function matching(string $pattern, string ...$lines): array
+    {
+        return array_values(array_filter(
+            array_values($lines),
+            static fn (string $line): bool => 1 === \Safe\preg_match($pattern, $line),
+        ));
+    }
+
     private static function keepsAChangelog(string $projectRoot): bool
     {
         $file = $projectRoot . self::CHANGELOG;
@@ -65,7 +75,7 @@ final readonly class CommitMessageTrailerCheck
     private static function body(string $message): string
     {
         $written = explode(self::SCISSORS, $message, 2)[0];
-        $lines   = \Safe\preg_grep('/^#/', explode("\n", $written), \PREG_GREP_INVERT);
+        $lines   = array_filter(explode("\n", $written), static fn (string $line): bool => !str_starts_with($line, '#'));
         $text    = ltrim(implode("\n", $lines), "\r\n");
         $subject = strpos($text, "\n");
 

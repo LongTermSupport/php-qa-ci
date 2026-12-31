@@ -25,6 +25,8 @@ final class CommitMsgChangelogTrailerHookTest extends TestCase
 
     private const string CO_AUTHOR = 'Co-Authored-By: A <a@example.invalid>';
 
+    private const array COMMIT = ['commit', '--allow-empty', '-m', 'Subject', '-m'];
+
     private TempDir $project;
 
     private string $pathPrefix = '';
@@ -49,7 +51,7 @@ final class CommitMsgChangelogTrailerHookTest extends TestCase
     #[Test]
     public function aMisplacedTrailerStopsTheCommit(): void
     {
-        $commit = $this->git('commit', '--allow-empty', '-m', 'Subject', '-m', self::TRAILER, '-m', self::CO_AUTHOR);
+        $commit = $this->git(...$this->misplaced());
 
         self::assertSame(1, $commit->getExitCode(), $commit->getErrorOutput());
         self::assertStringContainsString('COMMIT BLOCKED', $commit->getErrorOutput());
@@ -59,7 +61,7 @@ final class CommitMsgChangelogTrailerHookTest extends TestCase
     #[Test]
     public function aTrailerInTheFinalParagraphIsCommitted(): void
     {
-        $commit = $this->git('commit', '--allow-empty', '-m', 'Subject', '-m', self::TRAILER . "\n" . self::CO_AUTHOR);
+        $commit = $this->git(...[...self::COMMIT, self::TRAILER . "\n" . self::CO_AUTHOR]);
 
         self::assertSame(0, $commit->getExitCode(), $commit->getErrorOutput());
     }
@@ -93,7 +95,7 @@ final class CommitMsgChangelogTrailerHookTest extends TestCase
     /** @return list<string> */
     private function misplaced(): array
     {
-        return ['commit', '--allow-empty', '-m', 'Subject', '-m', self::TRAILER, '-m', self::CO_AUTHOR];
+        return [...self::COMMIT, self::TRAILER, '-m', self::CO_AUTHOR];
     }
 
     private function brokenPhp(): void

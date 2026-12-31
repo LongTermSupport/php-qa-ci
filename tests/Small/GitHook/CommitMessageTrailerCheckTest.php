@@ -68,6 +68,14 @@ final class CommitMessageTrailerCheckTest extends TestCase
         self::assertSame(0, $this->check("Subject\n\nChangelog: updated the wording\n\nMore.\n", ''));
     }
 
+    /** The subject is the first line with text; a line straight under it is already body. */
+    #[Test]
+    public function theSubjectIsTheFirstLineWithText(): void
+    {
+        self::assertSame(0, $this->check("\n\n" . self::TRAILER . "\n", ''));
+        self::assertSame(CommitMessageTrailerCheck::BLOCKED, $this->check("\nSubject\n" . self::TRAILER . "\n\nMore.\n", ''));
+    }
+
     #[Test]
     public function aChangelogLineInTheTrailerBlockPasses(): void
     {
