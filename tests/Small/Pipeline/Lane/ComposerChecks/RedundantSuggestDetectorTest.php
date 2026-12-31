@@ -23,6 +23,8 @@ final class RedundantSuggestDetectorTest extends TestCase
 
     private const string CONSTRAINT = '^1.0';
 
+    private const string IN_REQUIRE = ' (require)';
+
     #[Test]
     public function aSuggestionThatIsAlsoRequiredIsReported(): void
     {
@@ -31,7 +33,7 @@ final class RedundantSuggestDetectorTest extends TestCase
             'suggest' => [self::REQUIRED => 'you already have this'],
         ]);
 
-        self::assertSame([self::REQUIRED . ' (require)'], $found);
+        self::assertSame([self::REQUIRED . self::IN_REQUIRE], $found);
     }
 
     #[Test]
@@ -93,7 +95,7 @@ final class RedundantSuggestDetectorTest extends TestCase
             'suggest'     => [self::REQUIRED => 'both'],
         ]);
 
-        self::assertSame([self::REQUIRED . ' (require)'], $found);
+        self::assertSame([self::REQUIRED . self::IN_REQUIRE], $found);
     }
 
     /** Composer compares package names without regard to case. */
@@ -106,6 +108,6 @@ final class RedundantSuggestDetectorTest extends TestCase
             'suggest'     => [self::REQUIRED => 'a', 'ACME/Suggested' => 'b'],
         ]);
 
-        self::assertSame([self::REQUIRED . ' (require)', 'ACME/Suggested (require-dev)'], $found);
+        self::assertSame([self::REQUIRED . self::IN_REQUIRE, 'ACME/Suggested (require-dev)'], $found);
     }
 }
