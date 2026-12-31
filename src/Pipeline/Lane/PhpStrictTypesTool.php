@@ -29,7 +29,9 @@ final readonly class PhpStrictTypesTool implements ToolInterface
 {
     public const string IDENTIFIER = RuleIdentifierInterface::PREFIX . '.phpStrictTypes';
 
-    private const string DECLARATION = '<?php declare(strict_types=1);';
+    private const string OPENING_TAG = '<?php';
+
+    private const string DECLARATION = self::OPENING_TAG . ' declare(strict_types=1);';
 
     public function name(): string
     {
@@ -88,19 +90,21 @@ final readonly class PhpStrictTypesTool implements ToolInterface
         // A second declaration would be overridden by the one already there.
         foreach (array_diff($missing, $disabled) as $file) {
             $contents = \Safe\file_get_contents($file);
-            $position = strpos($contents, '<?php');
-            if (false === $position) {
+            // The declaration has to be the first statement, so the tag it joins opens the
+            // file, after a shebang line at most.
+            $position = str_starts_with($contents, '#!') ? strpos($contents, "\n") + 1 : 0;
+            if (self::OPENING_TAG !== substr($contents, $position, \strlen(self::OPENING_TAG))) {
                 $unfixable[] = $file;
 
                 continue;
             }
 
-            \Safe\file_put_contents($file, substr_replace($contents, self::DECLARATION, $position, \strlen('<?php')));
+            \Safe\file_put_contents($file, substr_replace($contents, self::DECLARATION, $position, \strlen(self::OPENING_TAG)));
             $context->writeln('fixed: ' . $file);
         }
 
         if ([] !== $unfixable || [] !== $disabled) {
-            $this->listUnfixed($context, 'ERROR: could not add declare(strict_types=1) to the following files (no opening <?php tag found) — fix them manually:', ...$unfixable);
+            $this->listUnfixed($context, 'ERROR: could not add declare(strict_types=1) to the following files (they do not start with a <?php tag) — fix them manually:', ...$unfixable);
             $this->listUnfixed($context, 'ERROR: these files declare strict_types with a value other than 1 — change it by hand:', ...$disabled);
             $context->writeIdentifier(self::IDENTIFIER);
 

@@ -55,7 +55,7 @@ final class A {}
         . "(or run 'QA_READONLY=0 vendor/bin/qa -t st' where writes are allowed), then commit.\n";
 
     private const string UNFIXABLE_HEADER = "\n"
-        . "ERROR: could not add declare(strict_types=1) to the following files (no opening <?php tag found) — fix them manually:\n";
+        . "ERROR: could not add declare(strict_types=1) to the following files (they do not start with a <?php tag) — fix them manually:\n";
 
     private const string IDENTIFIER_FOOTER = "\n🪪  phpqaci.phpStrictTypes  (vendor/bin/rule-doc phpqaci.phpStrictTypes)\n";
 
@@ -256,6 +256,30 @@ final class A {}
         $result = new PhpStrictTypesTool()->run($this->factory->context($this->factory->builder(readOnly: true)->build()));
 
         self::assertSame(ToolOutcomeEnum::Failed, $result->outcome);
+    }
+
+    #[Test]
+    public function theDirectiveInPageTextOrAnInterpolatedStringDoesNotPass(): void
+    {
+        $this->factory->project->write(self::SRC_A_PHP, "<p>declare ( strict_types = 1 )</p>\n<?php\n");
+        $this->factory->project->write('src/B.php', "<?php\n\$code = \"declare ( strict_types = 1 ) \$x\";\n");
+
+        $result = new PhpStrictTypesTool()->run($this->factory->context($this->factory->builder(readOnly: true)->build()));
+
+        self::assertSame('2 file(s) missing declare(strict_types=1)', $result->summary);
+    }
+
+    /** The declaration must come first, so adding it after page text would leave a file that does not compile. */
+    #[Test]
+    public function aTemplateThatDoesNotStartWithPhpIsNotRewritten(): void
+    {
+        $page = "<p>hi</p>\n<?php echo 1;\n";
+        $this->factory->project->write('src/page.phtml', $page);
+
+        $result = new PhpStrictTypesTool()->run($this->factory->context($this->factory->builder(readOnly: false)->build()));
+
+        self::assertSame(ToolOutcomeEnum::Failed, $result->outcome);
+        self::assertSame($page, $this->factory->project->read('src/page.phtml'));
     }
 
     #[Test]
