@@ -40,6 +40,12 @@ final class ForbidHttpPrefixedEnvVarsRuleTest extends RuleTestCase
 
     private const string HTTP_API_KEY = 'HTTP_API_KEY';
 
+    private const string DOTENV = '/.env';
+
+    private const string DOTENV_MARKER = 'vendor/symfony/dotenv/.keep';
+
+    private const string CONFIG_A_YAML = '/config/a.yaml';
+
     private const string CONFIG_SERVICES_YAML = '/offending/config/services.yaml';
 
     private const string ASSETS = __DIR__ . '/../../../assets/httpPrefixedEnvVars';
@@ -105,7 +111,7 @@ final class ForbidHttpPrefixedEnvVarsRuleTest extends RuleTestCase
         $root = TempDir::create('phpqaci-http-env');
 
         try {
-            $root->write('vendor/symfony/dotenv/.keep', '');
+            $root->write(self::DOTENV_MARKER, '');
             $root->write('config/a.yaml', "x: '%env(HTTP_ONE)%-%env(int:HTTP_TWO)%'\n");
             $root->write('outside/b.yaml', "x: '%env(HTTP_OUTSIDE_CONFIG)%'\n");
             $root->write('.env.b', "APP_X=1\nHTTP_BETA=1\n");
@@ -124,8 +130,8 @@ final class ForbidHttpPrefixedEnvVarsRuleTest extends RuleTestCase
                     [
                         $this->expectedMessage($root->path . '/.env.a', 1, 'HTTP_ALPHA'),
                         $this->expectedMessage($root->path . '/.env.b', 2, 'HTTP_BETA'),
-                        $this->expectedMessage($root->path . '/config/a.yaml', 1, 'HTTP_ONE'),
-                        $this->expectedMessage($root->path . '/config/a.yaml', 1, 'HTTP_TWO'),
+                        $this->expectedMessage($root->path . self::CONFIG_A_YAML, 1, 'HTTP_ONE'),
+                        $this->expectedMessage($root->path . self::CONFIG_A_YAML, 1, 'HTTP_TWO'),
                     ],
                     [],
                 ],
@@ -144,7 +150,7 @@ final class ForbidHttpPrefixedEnvVarsRuleTest extends RuleTestCase
         $root = TempDir::create('phpqaci-http-env-forms');
 
         try {
-            $root->write('vendor/symfony/dotenv/.keep', '');
+            $root->write(self::DOTENV_MARKER, '');
             $root->write('config/a.yaml', "parameters:\n    'env(HTTP_SINGLE)': ''\n    \"env(HTTP_DOUBLE)\" : ''\n");
             $root->write('.env', "export HTTP_EXPORTED=1\n  HTTP_INDENTED=1\n# HTTP_COMMENTED=1\n");
 
@@ -156,10 +162,10 @@ final class ForbidHttpPrefixedEnvVarsRuleTest extends RuleTestCase
             self::assertSame(
                 [
                     [
-                        $this->expectedMessage($root->path . '/.env', 1, 'HTTP_EXPORTED'),
-                        $this->expectedMessage($root->path . '/.env', 2, 'HTTP_INDENTED'),
-                        $this->expectedMessage($root->path . '/config/a.yaml', 2, 'HTTP_SINGLE'),
-                        $this->expectedMessage($root->path . '/config/a.yaml', 3, 'HTTP_DOUBLE'),
+                        $this->expectedMessage($root->path . self::DOTENV, 1, 'HTTP_EXPORTED'),
+                        $this->expectedMessage($root->path . self::DOTENV, 2, 'HTTP_INDENTED'),
+                        $this->expectedMessage($root->path . self::CONFIG_A_YAML, 2, 'HTTP_SINGLE'),
+                        $this->expectedMessage($root->path . self::CONFIG_A_YAML, 3, 'HTTP_DOUBLE'),
                     ],
                 ],
                 $spy->calls,
@@ -180,7 +186,7 @@ final class ForbidHttpPrefixedEnvVarsRuleTest extends RuleTestCase
         $root = TempDir::create('phpqaci-http-env-cache');
 
         try {
-            $root->write('vendor/symfony/dotenv/.keep', '');
+            $root->write(self::DOTENV_MARKER, '');
             $root->write('.env.staging', "APP_X=1\n");
             $inner     = new ForbidHttpPrefixedEnvVarsRule($root->path);
             $spy       = new RecordingFileNodeRule($inner);
@@ -205,7 +211,7 @@ final class ForbidHttpPrefixedEnvVarsRuleTest extends RuleTestCase
             self::assertSame(
                 [
                     $root->path . '/config/',
-                    $root->path . '/.env',
+                    $root->path . self::DOTENV,
                     $root->path . '/.env.local',
                     $root->path . '/.env.dev',
                     $root->path . '/.env.test',
