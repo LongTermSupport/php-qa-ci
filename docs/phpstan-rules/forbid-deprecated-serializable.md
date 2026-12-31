@@ -5,7 +5,8 @@
 
 ## What fires
 
-A class declaring `implements Serializable`.
+A class declaring `implements Serializable`, or an interface declaring `extends Serializable`
+(which makes every implementer one).
 
 ```php
 final class Token implements Serializable
