@@ -241,21 +241,18 @@ final class RuleDocumentationTest extends TestCase
      */
     public function testAnIndexLineBansNothingItsPageDoesNotSayFires(): void
     {
-        $index = \Safe\file_get_contents(self::INDEX);
-        \Safe\preg_match_all('#^\| `phpqaci\.\w+`.*\| \[(.+)\]\(([a-z0-9-]+\.md)\)\s*\|#m', $index, $rows, \PREG_SET_ORDER);
-        self::assertNotNull($rows);
-        self::assertNotEmpty($rows);
+        $index  = \Safe\file_get_contents(self::INDEX);
+        $row    = '#^\| `phpqaci\.\w+`.*\| \[(No .+)\]\(([a-z0-9-]+\.md)\)\s*\|#m';
+        $titles = $this->matchAllGroup($row, $index, 1);
+        $pages  = $this->matchAllGroup($row, $index, 2);
+        self::assertNotEmpty($titles);
 
         $overstated = [];
-        foreach ($rows as $row) {
-            [, $title, $page] = $row;
-            if (!str_starts_with($title, 'No ')) {
-                continue;
-            }
-
+        foreach ($titles as $position => $title) {
+            $page = $pages[$position];
             $text = \Safe\file_get_contents(\dirname(self::INDEX) . '/' . $page);
-            \Safe\preg_match('#^\#\# What (?:fires|it requires)\n(.*?)(?=^\#\# |\z)#ms', $text, $fires);
-            $says = explode("\n", $text, 2)[0] . ($fires[1] ?? '');
+            $says = explode("\n", $text, 2)[0]
+                . implode('', $this->matchAllGroup('#^\#\# What (?:fires|it requires)\n(.*?)(?=^\#\# |\z)#ms', $text, 1));
 
             foreach ($this->matchAllGroup('#`([^`]+)`#', explode(';', $title)[0], 1) as $code) {
                 if (!str_contains($says, $code)) {

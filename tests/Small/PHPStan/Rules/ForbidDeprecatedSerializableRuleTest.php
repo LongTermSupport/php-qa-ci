@@ -30,6 +30,8 @@ final class ForbidDeprecatedSerializableRuleTest extends TestCase
 
     private const string SERIALIZABLE = 'Serializable';
 
+    private const string OTHER = 'Countable';
+
     private ForbidDeprecatedSerializableRule $rule;
 
     protected function setUp(): void
@@ -51,16 +53,21 @@ final class ForbidDeprecatedSerializableRuleTest extends TestCase
         $errors    = $this->rule->processNode($interface, $this->scopeResolvingTo(self::SERIALIZABLE));
 
         self::assertCount(1, $errors);
-        self::assertStringContainsString('Interface Storable extends the deprecated Serializable interface', $errors[0]->getMessage());
+        self::assertSame(
+            'Interface Storable extends the deprecated Serializable interface (PHP 8.1). '
+            . 'Use __serialize() and its counterpart magic methods instead. '
+            . 'Remove "extends Serializable" and the legacy serialization methods.',
+            $errors[0]->getMessage(),
+        );
         self::assertSame(ForbidDeprecatedSerializableRule::IDENTIFIER, $errors[0]->getIdentifier());
     }
 
     #[Test]
     public function interfaceExtendingAnotherInterfaceAndATraitAreNotFlagged(): void
     {
-        $scope = $this->scopeResolvingTo('Countable');
+        $scope = $this->scopeResolvingTo(self::OTHER);
 
-        self::assertSame([], $this->rule->processNode(new Interface_('Sized', ['extends' => [new Name('Countable')]]), $scope));
+        self::assertSame([], $this->rule->processNode(new Interface_('Sized', ['extends' => [new Name(self::OTHER)]]), $scope));
         self::assertSame([], $this->rule->processNode(new Trait_('Helps'), $scope));
     }
 
@@ -78,9 +85,9 @@ final class ForbidDeprecatedSerializableRuleTest extends TestCase
     #[Test]
     public function classImplementingAnotherInterfaceIsNotFlagged(): void
     {
-        $class = new Class_('Money', ['implements' => [new Name('Countable')]]);
+        $class = new Class_('Money', ['implements' => [new Name(self::OTHER)]]);
 
-        self::assertSame([], $this->rule->processNode($class, $this->scopeResolvingTo('Countable')));
+        self::assertSame([], $this->rule->processNode($class, $this->scopeResolvingTo(self::OTHER)));
     }
 
     #[Test]
