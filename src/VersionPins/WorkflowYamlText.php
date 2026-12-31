@@ -40,13 +40,19 @@ final readonly class WorkflowYamlText
         $joined = [];
         $column = null;
         foreach (explode("\n", $yaml) as $line) {
-            if (null !== $column && '' !== trim($line) && $this->indentOf($line) > $column) {
-                $joined[array_key_last($joined)] .= ' ' . trim($line);
+            if (null !== $column && ('' === trim($line) || $this->indentOf($line) > $column)) {
+                $last = array_key_last($joined);
+                // A blank line ends a folded line but not its block: the next one starts another.
+                if ('' === trim($line) || '' === trim($joined[$last])) {
+                    $joined[] = $line;
+                } else {
+                    $joined[$last] .= ' ' . trim($line);
+                }
 
                 continue;
             }
 
-            $column = 1 === \Safe\preg_match(self::FOLDING_RUN, $line, $match) && isset($match[1]) ? \strlen($match[1]) : null;
+            $column   = 1 === \Safe\preg_match(self::FOLDING_RUN, $line, $match) && isset($match[1]) ? \strlen($match[1]) : null;
             $joined[] = $line;
         }
 

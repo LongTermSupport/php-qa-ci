@@ -87,7 +87,11 @@ final class WorkflowBaseGateDetectorFalsePassTest extends TestCase
 
         yield 'an install in a plain scalar over two lines' => [self::GATE_JOB . self::UNGATED . "      - run: composer\n          install\n"];
 
-        yield 'setup-php in capitals' =>[self::GATE_JOB . self::UNGATED . "      - uses: Shivammathur/setup-php@v2\n"];
+        yield 'an install folded after a blank line of its block' => [self::GATE_JOB . self::UNGATED . "      - run: >\n          echo\n\n          composer\n          install\n"];
+
+        yield 'an install ahead of the gate on one folded line' => [self::UNGATED . self::NAMED . self::ENV . "        run: >\n          composer install &&\n          git merge-base --is-ancestor \"origin/\${BASE_REF}\" HEAD\n"];
+
+        yield 'setup-php in capitals' => [self::GATE_JOB . self::UNGATED . "      - uses: Shivammathur/setup-php@v2\n"];
 
         yield 'steps through an alias' => [self::GATE_JOB . self::NEEDING . "    steps: &work\n" . self::INSTALL . "  again:\n    steps: *work\n"];
 
