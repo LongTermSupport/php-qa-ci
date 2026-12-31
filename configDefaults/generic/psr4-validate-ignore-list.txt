@@ -1,6 +1,6 @@
 #tests/bootstrap\.php#
 #tests/phpstan-bootstrap\.php#
-#tests/Asset#
+#tests/Assets?/#
 #qaConfig/qa\.php#
 #qaConfig/hookPre\.php#
 #qaConfig/hookPost\.php#

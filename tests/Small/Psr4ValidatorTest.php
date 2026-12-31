@@ -112,6 +112,117 @@ final class Psr4ValidatorTest extends TestCase
         }
     }
 
+    /** The autoloader follows a symlinked directory, so its files are checked under the path that names them. */
+    public function testAFileInASymlinkedDirectoryIsChecked(): void
+    {
+        $project = TempDir::create('phpqa-psr4-symlinked-dir');
+
+        try {
+            $project->write(self::COMPOSER_FILE, self::PROBE_PSR4);
+            $project->write('shared/Thing.php', "<?php\n\nnamespace Elsewhere;\n\nfinal class Thing\n{\n}\n");
+            $project->write('src/Real.php', "<?php\n\nnamespace Probe;\n\nfinal class Real\n{\n}\n");
+            \Safe\symlink('../shared', $project->path . '/src/Shared');
+            $validator = new Psr4Validator([], $project->path, Helper::getComposerJsonDecoded($project->path . self::COMPOSER_JSON));
+
+            $errors = $validator->main();
+
+            self::assertSame(
+                [
+                    'Probe\\' => [
+                        [
+                            'fileInfo'          => \Safe\realpath($project->path) . '/shared/Thing.php',
+                            'expectedNamespace' => 'Probe\Shared',
+                            'actualNamespace'   => 'Elsewhere',
+                        ],
+                    ],
+                ],
+                $errors['PSR-4 Errors:'] ?? null,
+            );
+        } finally {
+            $project->remove();
+        }
+    }
+
+    /** A second name for a directory already under the root adds no file to check. */
+    public function testALinkToADirectoryInsideTheRootIsNotWalkedAgain(): void
+    {
+        $project = TempDir::create('phpqa-psr4-alias');
+
+        try {
+            $project->write(self::COMPOSER_FILE, self::PROBE_PSR4);
+            $project->write('src/New/One.php', "<?php\n\nnamespace Probe\\New;\n\nfinal class One\n{\n}\n");
+            \Safe\symlink('New', $project->path . '/src/Old');
+            $validator = new Psr4Validator([], $project->path, Helper::getComposerJsonDecoded($project->path . self::COMPOSER_JSON));
+
+            self::assertSame([], $validator->main());
+        } finally {
+            $project->remove();
+        }
+    }
+
+    /** An ignore pattern names the path the walk used, even where that is a link to somewhere else. */
+    public function testASymlinkedAssetDirectoryIsStillIgnored(): void
+    {
+        $project = TempDir::create('phpqa-psr4-linked-assets');
+
+        try {
+            $project->write(self::COMPOSER_FILE, '{"autoload-dev": {"psr-4": {"Probe\\\": "tests/"}}}');
+            $project->write('fixtures/Broken.php', "<?php\n\nnamespace Elsewhere;\n");
+            $project->write('tests/.keep', '');
+            \Safe\symlink('../fixtures', $project->path . '/tests/Assets');
+            $validator = new Psr4Validator($this->loadShippedDefaultIgnoreList(), $project->path, Helper::getComposerJsonDecoded($project->path . self::COMPOSER_JSON));
+
+            self::assertSame([], $validator->main());
+        } finally {
+            $project->remove();
+        }
+    }
+
+    /** Links back into their own ancestors, directly or through each other, are walked once. */
+    public function testSymlinkLoopsEndTheWalk(): void
+    {
+        $project = TempDir::create('phpqa-psr4-symlink-loop');
+
+        try {
+            $project->write(self::COMPOSER_FILE, self::PROBE_PSR4);
+            $project->write('src/.keep', '');
+            $project->write('a/One.php', "<?php\n\nnamespace Probe\\A;\n\nfinal class One\n{\n}\n");
+            $project->write('b/Two.php', "<?php\n\nnamespace Probe\\A\\ToB;\n\nfinal class Two\n{\n}\n");
+            \Safe\symlink('../a', $project->path . '/src/A');
+            \Safe\symlink('.', $project->path . '/a/Self');
+            \Safe\symlink('../b', $project->path . '/a/ToB');
+            \Safe\symlink('../a', $project->path . '/b/ToA');
+            $validator = new Psr4Validator([], $project->path, Helper::getComposerJsonDecoded($project->path . self::COMPOSER_JSON));
+
+            self::assertSame([], $validator->main());
+        } finally {
+            $project->remove();
+        }
+    }
+
+    /** The shipped pattern names the fixture directories, not every test whose name starts the same. */
+    public function testShippedDefaultIgnoreListSkipsAssetDirectoriesOnly(): void
+    {
+        $project = TempDir::create('phpqa-psr4-assets');
+
+        try {
+            $project->write(self::COMPOSER_FILE, '{"autoload-dev": {"psr-4": {"Probe\\\": "tests/"}}}');
+            $wrong = "<?php\n\nnamespace Elsewhere;\n";
+            $project->write('tests/Asset/Fixture.php', $wrong);
+            $project->write('tests/Assets/Fixture.php', $wrong);
+            $project->write('tests/AssetManagerTest.php', $wrong);
+            $validator = new Psr4Validator($this->loadShippedDefaultIgnoreList(), $project->path, Helper::getComposerJsonDecoded($project->path . self::COMPOSER_JSON));
+            $root      = \Safe\realpath($project->path);
+
+            $errors = $validator->main();
+
+            self::assertSame([$root . '/tests/Asset/Fixture.php', $root . '/tests/Assets/Fixture.php'], $errors['Ignored Files:'] ?? null);
+            self::assertArrayHasKey('PSR-4 Errors:', $errors);
+        } finally {
+            $project->remove();
+        }
+    }
+
     public function testItFindsErrorsAndThrowsAnExceptionOnAnInvalidProject(): void
     {
         $assetsPath  = __DIR__ . '/../assets/psr4/projectInValid/';
