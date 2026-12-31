@@ -32,6 +32,10 @@ the release and its tag. The full rules are in
 - **`phpqaci.deprecatedSerializable` reports an interface that extends `Serializable`, and can newly fail a project that passed.** Only classes declaring it were judged. The identifier index no longer says `phpqaci.newDateTime` bans `new DateTimeImmutable`.
 - **`phpqaci.dangerousFunctions` and `phpqaci.insecureFunction` report what they let through, and can newly fail a project that passed:** `eval`, the backtick operator, the `Safe\` wrappers of listed functions, and a weak `algo:` passed by name.
 
+### Fixed
+
+- **A PHPArkitect check that gives up part way is reported as a crash, not as rule violations.** A parent or interface the autoloader cannot load stops it with the same exit code as a violation.
+
 ## 85.25.0 — 2026-12-31
 
 ### Added
