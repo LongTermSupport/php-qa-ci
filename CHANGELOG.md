@@ -33,6 +33,10 @@ the release and its tag. The full rules are in
   and the list form, which has no reason, fails. See
   [docs/tools/composerChecks.md](docs/tools/composerChecks.md#how-to-fix-a-failure).
 
+### Changed
+
+- **Bundled tool versions updated** by the dependency update: infection 0.35.11 → 0.35.16; phpstan 2.3.6 → 2.4.1; php-cs-fixer 3.95.30 → 3.95.33; composer-require-checker 4.24.0 → 4.25.0; twig-cs-fixer 4.1.2 → 4.2.1; composer-normalize 2.57.0 → 2.59.0; shellcheck v0.11.0 → v0.12.0; shipmonk/dead-code-detector 1.4.2 → 1.6.1; phpcpd-next/phpcpd v2.0 → v2.0.1.
+
 ## 85.30.0 — 2026-12-31
 
 ### Changed — breaking
