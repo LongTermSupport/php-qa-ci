@@ -49,13 +49,9 @@ use PHPUnit\Framework\TestCase;
 #[UsesClass(\LTS\PHPQA\ComposerPlugin\ChildExit::class)]
 final class ShellCheckToolTest extends TestCase
 {
-    private const string BANNER = "ShellCheck - shell script analysis tool\nversion: 0.11.0\n";
-
     private const string MISMATCHED_BANNER = "ShellCheck - shell script analysis tool\nversion: 0.9.0\n";
 
     private const string EXPECTED = 'Expected: ';
-
-    private const string PIN = 'v0.11.0';
 
     private const string LINUX = 'Linux';
 
@@ -126,7 +122,7 @@ final class ShellCheckToolTest extends TestCase
     {
         $this->factory->processes
             ->willSucceed(self::TRACKED . $this->writeDaemonHookFixtures())
-            ->willSucceed(self::BANNER)
+            ->willSucceed($this->banner())
             ->willSucceed('')
         ;
 
@@ -151,7 +147,7 @@ final class ShellCheckToolTest extends TestCase
         $libraryRoot = $this->fakeLibrary(true);
         $this->factory->processes
             ->willSucceed(self::TRACKED . $this->writeDaemonHookFixtures())
-            ->willSucceed(self::BANNER)
+            ->willSucceed($this->banner())
             ->willSucceed('')
         ;
 
@@ -210,7 +206,7 @@ final class ShellCheckToolTest extends TestCase
     public function aWorkflowRunScriptCapturingPhpFailsTheLane(): void
     {
         $this->factory->project->write('.github/workflows/update.yml', "jobs:\n  a:\n    steps:\n      - run: v=\$(php x.phar --version)\n");
-        $this->factory->processes->willSucceed(self::TRACKED . ".github/workflows/update.yml\0")->willSucceed(self::BANNER)->willSucceed('');
+        $this->factory->processes->willSucceed(self::TRACKED . ".github/workflows/update.yml\0")->willSucceed($this->banner())->willSucceed('');
 
         $result = $this->tool()->run($this->factory->context());
 
@@ -225,7 +221,7 @@ final class ShellCheckToolTest extends TestCase
     {
         $this->factory->project->write('bin/describe', "#!/usr/bin/env php\n<?php\n");
         $this->factory->project->write(self::BUILD, "#!/usr/bin/env bash\necho \"\$(\"\$binDir/describe\" 1)\"\n");
-        $this->factory->processes->willSucceed(self::TRACKED . "bin/describe\0")->willSucceed(self::BANNER)->willSucceed('');
+        $this->factory->processes->willSucceed(self::TRACKED . "bin/describe\0")->willSucceed($this->banner())->willSucceed('');
 
         $result = $this->tool()->run($this->factory->context());
 
@@ -305,7 +301,7 @@ final class ShellCheckToolTest extends TestCase
     #[Test]
     public function aProjectWithNoShellFilesAtAllPasses(): void
     {
-        $this->factory->processes->willSucceed("README.md\0src/A.php\0")->willSucceed(self::BANNER);
+        $this->factory->processes->willSucceed("README.md\0src/A.php\0")->willSucceed($this->banner());
 
         $result = $this->tool()->run($this->factory->context());
 
@@ -436,7 +432,7 @@ final class ShellCheckToolTest extends TestCase
     #[Test]
     public function aMissingBinaryBesideAPinIsACrashWithTheRestoreCommand(): void
     {
-        $this->factory->project->write(self::FAKE_LIBRARY . '/' . ShellCheckBinary::VERSION_FILE, "v0.11.0\n");
+        $this->factory->project->write(self::FAKE_LIBRARY . '/' . ShellCheckBinary::VERSION_FILE, $this->pin() . "\n");
         $libraryRoot = $this->factory->project->path . '/' . self::FAKE_LIBRARY;
 
         $result = $this->tool()->run($this->factory->context($this->configWithLibraryRoot($libraryRoot)));
@@ -447,7 +443,7 @@ final class ShellCheckToolTest extends TestCase
             "The vendored ShellCheck is not usable: the binary is missing\n"
             . self::EXPECTED . ShellCheckBinary::path($libraryRoot) . " (linux.x86_64)\n"
             . self::RESTORE_HEADING
-            . '  ' . ShellCheckBinary::fetchCommand($libraryRoot, self::PIN) . "\n"
+            . '  ' . ShellCheckBinary::fetchCommand($libraryRoot, $this->pin()) . "\n"
             . self::IDENTIFIER_FOOTER,
             $this->factory->output->fetch(),
         );
@@ -503,7 +499,7 @@ final class ShellCheckToolTest extends TestCase
         $this->factory->project->write($script, self::SCRIPT_BODY);
         $this->factory->processes
             ->willSucceed($script . "\0")
-            ->willSucceed(self::BANNER)
+            ->willSucceed($this->banner())
             ->willSucceed('')
         ;
 
@@ -523,7 +519,7 @@ final class ShellCheckToolTest extends TestCase
         $this->factory->project->write(self::SIBLING, self::SCRIPT_BODY);
         $this->factory->processes
             ->willSucceed(self::TRACKED . self::SIBLING . "\0")
-            ->willSucceed(self::BANNER)
+            ->willSucceed($this->banner())
             ->willSucceed('')
         ;
         $config = $this->factory->builder(specifiedPath: 'scripts/')->build();
@@ -566,7 +562,7 @@ final class ShellCheckToolTest extends TestCase
             "The vendored ShellCheck is not usable: the binary is missing\n"
             . self::EXPECTED . $libraryRoot . "/vendor-bin/shellcheck.linux.aarch64 (linux.aarch64)\n"
             . self::RESTORE_HEADING
-            . '  ' . ShellCheckBinary::fetchCommand($libraryRoot, self::PIN, ShellCheckBinary::ARCHITECTURE_AARCH64) . "\n"
+            . '  ' . ShellCheckBinary::fetchCommand($libraryRoot, $this->pin(), ShellCheckBinary::ARCHITECTURE_AARCH64) . "\n"
             . self::IDENTIFIER_FOOTER,
             $this->factory->output->fetch(),
         );
@@ -586,7 +582,7 @@ final class ShellCheckToolTest extends TestCase
         new ShellCheckTool(self::LINUX, self::AARCH64)->run($this->factory->context($this->configWithLibraryRoot($libraryRoot)));
 
         self::assertStringContainsString(
-            self::RESTORE_HEADING . '  ' . ShellCheckBinary::fetchCommand($libraryRoot, self::PIN, ShellCheckBinary::ARCHITECTURE_AARCH64) . "\n",
+            self::RESTORE_HEADING . '  ' . ShellCheckBinary::fetchCommand($libraryRoot, $this->pin(), ShellCheckBinary::ARCHITECTURE_AARCH64) . "\n",
             $this->factory->output->fetch(),
         );
     }
@@ -674,10 +670,25 @@ final class ShellCheckToolTest extends TestCase
         ))->build();
     }
 
+    /** The release this checkout pins, which the dependency update moves. */
+    private function pin(): string
+    {
+        $pin = ShellCheckBinary::pinnedVersion($this->factory->paths()->libraryRoot);
+        self::assertNotNull($pin);
+
+        return $pin;
+    }
+
+    /** What the pinned release answers to --version. */
+    private function banner(): string
+    {
+        return "ShellCheck - shell script analysis tool\nversion: " . ltrim($this->pin(), 'v') . "\n";
+    }
+
     /** The two probes every run makes before the check itself: the tracked file list, then the version. */
     private function queue(): FakeProcessRunner
     {
-        return $this->factory->processes->willSucceed(self::TRACKED)->willSucceed(self::BANNER);
+        return $this->factory->processes->willSucceed(self::TRACKED)->willSucceed($this->banner());
     }
 
     /** The lane on the CI runners' host, so the expected paths and messages do not depend on where the suite runs. */
@@ -689,7 +700,7 @@ final class ShellCheckToolTest extends TestCase
     /** A library root whose vendor-bin/ holds the pin and, when asked, the aarch64 build but never the committed one. */
     private function fakeLibrary(bool $withAarch64Build): string
     {
-        $this->factory->project->write(self::FAKE_LIBRARY . '/' . ShellCheckBinary::VERSION_FILE, "v0.11.0\n");
+        $this->factory->project->write(self::FAKE_LIBRARY . '/' . ShellCheckBinary::VERSION_FILE, $this->pin() . "\n");
         if ($withAarch64Build) {
             $this->factory->project->write(self::FAKE_LIBRARY . self::AARCH64_BUILD, "#!/bin/sh\n");
         }

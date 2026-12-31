@@ -105,8 +105,8 @@ final class KillsCHeld
 
     public function restatesAfterSplicingOffTheIntKey(): void
     {
-        $map = $this->byName;
-        /** @var array{a: int, 5: int} $map */
+        // A literal, whose key order is known; a docblock shape does not state one.
+        $map = ['a' => 1, 5 => 2];
         array_splice($map, 1);
         /** @var array<string, int> $map */
         $this->takesMap($map);
@@ -114,8 +114,7 @@ final class KillsCHeld
 
     public function restatesAfterSplicingOutTheIntKeyByLength(): void
     {
-        $map = $this->byName;
-        /** @var array{5: int, a: int} $map */
+        $map = [5 => 2, 'a' => 1];
         array_splice($map, 0, 1);
         /** @var array<string, int> $map */
         $this->takesMap($map);

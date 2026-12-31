@@ -17,7 +17,17 @@ require 'phar://' . $phar . '/vendor/autoload.php';
 
 $config      = json_decode((string)file_get_contents($configPath), true, 512, JSON_THROW_ON_ERROR);
 $collector   = 'Infected\Infection\Source\Collector\BasicSourceCollector';
-$collected   = $collector::create($configPath, $config['source']['directories'], $config['source']['excludes'] ?? [], null)->collect();
+$directories = $config['source']['directories'];
+$excludes    = $config['source']['excludes'] ?? [];
+if (method_exists($collector, 'create')) {
+    $files = $collector::create($configPath, $directories, $excludes, null);
+} else {
+    // From Infection 0.35.16 the collector takes the source already resolved.
+    $entry    = 'Infected\Infection\Configuration\Entry\Source';
+    $resolved = 'Infected\Infection\Configuration\ResolvedSource';
+    $files    = new $collector($resolved::create(new $entry($directories, $excludes), dirname($configPath)), null);
+}
+$collected = $files->collect();
 $relative    = array_map(static fn (SplFileInfo $file): string => substr((string)$file->getRealPath(), strlen(rtrim($root, '/')) + 1), $collected);
 sort($relative);
 
