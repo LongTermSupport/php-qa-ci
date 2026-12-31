@@ -122,25 +122,6 @@ final readonly class InfectionTool implements ToolInterface
         $paths   = $config->paths;
         $options = $config->infection;
 
-        if ($options->floorsUnenforceable) {
-            $context->writeln('Infection: no coverage driver (pcov or Xdebug) is loaded, so the mutation floors this project set cannot be enforced. Load a driver, or turn the check off with phpUnitCoverage=0 or useInfection=0.');
-
-            return ToolResultDto::failed('Infection: mutation floors set and no coverage driver (pcov or Xdebug)');
-        }
-
-        if (!$config->coverageDriver->generatesCoverage()) {
-            $context->writeln('Infection: no coverage driver (pcov or Xdebug) is loaded — cannot generate coverage, so mutation testing cannot run. SKIPPING.');
-
-            return ToolResultDto::skipped('no coverage driver (pcov or Xdebug)');
-        }
-
-        $runConfig = $this->runConfig($context);
-        if ($runConfig instanceof ToolResultDto) {
-            return $runConfig;
-        }
-
-        [$configPath, $jsonLog, $source] = $runConfig;
-
         $environment = $this->environment ?? new EnvironmentReader(EnvironmentReader::fromProcess());
 
         try {
@@ -157,6 +138,25 @@ final readonly class InfectionTool implements ToolInterface
             ($this->sharded ?? new ShardedInfectionRun())->discardReport($context, $shard);
         }
 
+        if ($options->floorsUnenforceable) {
+            $context->writeln('Infection: no coverage driver (pcov or Xdebug) is loaded, so the mutation floors this project set cannot be enforced. Load a driver, or turn the check off with phpUnitCoverage=0 or useInfection=0.');
+
+            return ToolResultDto::failed('Infection: mutation floors set and no coverage driver (pcov or Xdebug)');
+        }
+
+        if (!$config->coverageDriver->generatesCoverage()) {
+            $context->writeln('Infection: no coverage driver (pcov or Xdebug) is loaded — cannot generate coverage, so mutation testing cannot run. SKIPPING.');
+
+            return ToolResultDto::skipped('no coverage driver (pcov or Xdebug)');
+        }
+
+        $runConfig = $this->runConfig($context);
+        if ($runConfig instanceof ToolResultDto) {
+            return $this->reportNothingToMutate($context, $shard, $runConfig);
+        }
+
+        [$configPath, $jsonLog, $source] = $runConfig;
+
         $base = $this->diffBaseResolver->resolve($options, $context->processes, $paths->projectRoot, $environment);
         $context->writeln($base->description);
 
@@ -164,11 +164,7 @@ final readonly class InfectionTool implements ToolInterface
         if (null !== $base->ref) {
             $scope = $this->resolveDiffScope($context, $base->ref, $base->strict, $source);
             if ($scope instanceof ToolResultDto) {
-                if ($shard instanceof InfectionShardDto && ToolOutcomeEnum::Skipped === $scope->outcome) {
-                    ($this->sharded ?? new ShardedInfectionRun())->nothingToMutate($context, $shard, $options->diffCoveredMsi, $options->diffCoveredMsi);
-                }
-
-                return $scope;
+                return $this->reportNothingToMutate($context, $shard, $scope);
             }
 
             $positionalPaths = $scope;
@@ -224,6 +220,17 @@ final readonly class InfectionTool implements ToolInterface
         $context->writeIdentifier(self::IDENTIFIER);
 
         return ToolResultDto::failed(\sprintf('Infection failed (%s)', $result->describeExit()));
+    }
+
+    /** A shard of a run with nothing to mutate still writes its report, which the combine step requires. */
+    private function reportNothingToMutate(ToolContext $context, ?InfectionShardDto $shard, ToolResultDto $result): ToolResultDto
+    {
+        if ($shard instanceof InfectionShardDto && ToolOutcomeEnum::Skipped === $result->outcome) {
+            $floor = $context->config->infection->diffCoveredMsi;
+            ($this->sharded ?? new ShardedInfectionRun())->nothingToMutate($context, $shard, $floor, $floor);
+        }
+
+        return $result;
     }
 
     /**

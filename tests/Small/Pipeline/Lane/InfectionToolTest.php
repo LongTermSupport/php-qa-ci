@@ -1477,6 +1477,16 @@ final class InfectionToolTest extends TestCase
     }
 
     #[Test]
+    public function aShardRemovesItsEarlierReportEvenWhenTheLaneSkips(): void
+    {
+        $this->factory->project->write('var/qa/infection-shard/shard-1-of-2.json', '{}');
+
+        $this->tool(env: ['infectionShard' => '1/2'])->run($this->context($this->factory->builder(coverageDriver: CoverageDriverEnum::None)));
+
+        self::assertFileDoesNotExist($this->root . '/var/qa/infection-shard/shard-1-of-2.json');
+    }
+
+    #[Test]
     public function aShardWithNothingToMutateStillReports(): void
     {
         $this->factory->processes->willSucceed('')->willSucceed('');
