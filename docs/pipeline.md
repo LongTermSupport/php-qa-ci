@@ -120,7 +120,7 @@ PHPUnit, then Infection's mutation testing.
 
 #### Gates
 
-Each tool's [ToolGateEnum](../src/Pipeline/Tool/ToolGateEnum.php) gate is declared on its registry row. A `NotQuick` tool is skipped when `phpqaQuickTests=1`; an `Infection` tool is skipped when quick tests are on or Infection is disabled. Gates apply to phase runs, not to a single tool selected with `-t`.
+Each tool's [ToolGateEnum](../src/Pipeline/Tool/ToolGateEnum.php) gate is declared on its registry row. A `NotQuick` tool is skipped when `phpqaQuickTests=1`; an `Infection` tool is skipped when quick tests are on or Infection is disabled, unless it is disabled only because no coverage driver can measure a floor the project set, when it runs and fails. Gates apply to phase runs, not to a single tool selected with `-t`.
 
 ### 4. Copy/Paste Report and Post Hook
 

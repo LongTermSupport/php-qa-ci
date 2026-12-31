@@ -112,7 +112,11 @@ PHPUnit coverage, and so Infection, needs a coverage extension in the PHP that r
    workers through `--passthru-php`.
 2. **Xdebug**, when pcov is not available and Xdebug is loaded; the coverage run uses
    `XDEBUG_MODE=coverage`.
-3. **None**: coverage and Infection are switched off, and the run says so.
+3. **None**: coverage and Infection are switched off, and the run says so. Where the project set a
+   mutation floor itself (`mutationScoreIndicator`, `coveredCodeMSI`, `infectionDiffCoveredMsi`,
+   `withInfectionFloors()`, or a floor given to `withInfectionDiffBase()`), the Infection lane
+   fails instead, because the floor cannot be enforced; `phpUnitCoverage=0` or `useInfection=0`
+   turns the check off.
 
 A project whose `phpunit.xml` asks for path or branch coverage (`pathCoverage="true"`) needs
 Xdebug, which pcov cannot provide: on a host with both, set `pcov.enabled=0` in the PHP ini and

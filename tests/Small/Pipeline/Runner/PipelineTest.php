@@ -236,6 +236,17 @@ final class PipelineTest extends TestCase
         self::assertSame(1, $this->tools->stub('phpunit')->runs);
     }
 
+    /** The gate lets the lane run so that it can fail: skipping it would be the false pass. */
+    #[Test]
+    public function infectionIsReachedWhenASetFloorHasNoCoverageDriver(): void
+    {
+        $builder = $this->factory->builder(env: ['mutationScoreIndicator' => '60'], readOnly: false, aggregate: false, coverageDriver: \LTS\PHPQA\Pipeline\Config\CoverageDriverEnum::None);
+
+        $this->pipeline()->run($this->factory->context($builder->build()));
+
+        self::assertSame(1, $this->tools->stub('infection')->runs);
+    }
+
     #[Test]
     public function aSingleLeafToolRunsAloneAndIgnoresGates(): void
     {
