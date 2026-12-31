@@ -118,7 +118,7 @@ final readonly class WorkflowBaseGateDetector
      */
     public function check(string $workflowYaml): array
     {
-        $text = $this->text->withoutComments($workflowYaml);
+        $text = $this->text->withFoldedRunsJoined($this->text->withoutComments($workflowYaml));
         if ($this->triggers->occurrences($text) > 1) {
             return [\sprintf(self::DUPLICATE_KEY, self::KEY_ON)];
         }
