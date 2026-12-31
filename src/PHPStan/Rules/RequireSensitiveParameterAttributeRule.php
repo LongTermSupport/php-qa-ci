@@ -91,7 +91,6 @@ final readonly class RequireSensitiveParameterAttributeRule implements Rule
         'paths',
     ];
 
-    /** The words of a camelCase or snake_case name; an acronym, plural or not, is one word. */
     private const string WORD_PATTERN = '/[A-Z]{2,}s(?![a-z])|[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+/';
 
     /**
@@ -180,7 +179,10 @@ final readonly class RequireSensitiveParameterAttributeRule implements Rule
         ;
     }
 
-    /** The name's words, each bounded by underscores, so a substring of it is a run of whole words. */
+    /**
+     * The name's words, each bounded by underscores, so a substring of it is a run of whole
+     * words. A camelCase or snake_case name splits alike; an acronym, plural or not, is one word.
+     */
     private function words(string $name): string
     {
         \Safe\preg_match_all(self::WORD_PATTERN, $name, $matches);
