@@ -60,6 +60,7 @@ namespace LTS\PHPQA\Tests\Assets\PHPStan\RawSql {
         $pdo->query(implode(' ', ['SELECT', $id]));
         $pdo->prepare(str_replace('{id}', $id, 'SELECT {id}'));
         $pdo->query(strtr('SELECT {id}', ['{id}' => $id]));
+        $pdo->query(join(' ', ['SELECT', $id]));
 
         // None of these fires.
         $pdo->query("SELECT 1");

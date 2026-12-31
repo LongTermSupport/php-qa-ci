@@ -50,4 +50,9 @@ class Repository
     {
         $pdo->query($sql);
     }
+
+    public function onOneLine(\PDO $pdo, string $id): void
+    {
+        $line = "DELETE FROM {$id}"; $pdo->exec($line);
+    }
 }

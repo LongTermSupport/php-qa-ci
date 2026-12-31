@@ -33,6 +33,7 @@ final class ForbidRawSqlBuiltVariableRuleTest extends RuleTestCase
         26 => ['prepare', 'interpolated', 25],
         28 => ['exec', 'formatted', 27],
         31 => ['query', 'joined', 29],
+        56 => ['exec', 'line', 56],
     ];
 
     #[Test]
@@ -60,6 +61,21 @@ final class ForbidRawSqlBuiltVariableRuleTest extends RuleTestCase
         require_once $fixture;
 
         $this->analyse([$fixture], $expected);
+    }
+
+    /** The finding is in the trait's file, whose lines it counts, once however many classes use it. */
+    #[Test]
+    public function aStatementInATraitIsReportedOnceInTheTrait(): void
+    {
+        require_once __DIR__ . '/../../../assets/PHPStan/RawSql/RawSql.php';
+        $fixture = __DIR__ . '/../../../assets/PHPStan/RawSqlBuiltVariable/RawSqlInTrait.php';
+        require_once $fixture;
+
+        $errors = $this->gatherAnalyserErrors([$fixture]);
+
+        self::assertCount(1, $errors);
+        self::assertSame(13, $errors[0]->getLine());
+        self::assertSame(\Safe\realpath($fixture), \Safe\realpath($errors[0]->getFile()));
     }
 
     #[Test]
