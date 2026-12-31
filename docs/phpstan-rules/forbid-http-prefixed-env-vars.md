@@ -14,6 +14,10 @@ parameters:
     api_key: '%env(HTTP_API_KEY)%'
 ```
 
+A `.env` line counts when indented or prefixed with `export`, and an `env(HTTP_X)` parameter key
+counts quoted or not. The files read are part of PHPStan's result-cache key, so a change to one
+is analysed on the next run.
+
 The rule skips itself entirely on a project with neither `symfony/dependency-injection` nor
 `symfony/dotenv` installed, so it costs a non-Symfony project nothing and cannot be forgotten on a
 project that later adds Symfony.

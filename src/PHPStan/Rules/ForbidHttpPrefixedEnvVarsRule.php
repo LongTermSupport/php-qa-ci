@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace LTS\PHPQA\PHPStan\Rules;
 
 use PhpParser\Node;
+use PHPStan\Analyser\ResultCache\ResultCacheMetaExtension;
 use PHPStan\Analyser\Scope;
 use PHPStan\Node\FileNode;
 use PHPStan\Rules\Rule;
@@ -51,7 +52,7 @@ use SplFileInfo;
  *
  * @implements Rule<FileNode>
  */
-final class ForbidHttpPrefixedEnvVarsRule implements Rule
+final class ForbidHttpPrefixedEnvVarsRule implements Rule, ResultCacheMetaExtension
 {
     public const string IDENTIFIER = RuleIdentifierInterface::PREFIX . '.httpPrefixedEnvVars';
 
@@ -109,6 +110,38 @@ final class ForbidHttpPrefixedEnvVarsRule implements Rule
         return $errors;
     }
 
+    public function getKey(): string
+    {
+        return self::IDENTIFIER;
+    }
+
+    /**
+     * PHPStan's result cache tracks PHP files only, so a change to a YAML or .env file this
+     * rule reads has to reach the cache's key, or a warm run repeats the old verdict.
+     */
+    public function getHash(): string
+    {
+        if (!$this->symfonyEnvCarveOutApplies()) {
+            return '';
+        }
+
+        $paths     = $this->findEnvFilePaths($this->projectRoot);
+        $configDir = $this->projectRoot . '/config';
+        if (is_dir($configDir)) {
+            foreach ($this->walkFiles($configDir) as $fileInfo) {
+                $paths[] = $fileInfo->getPathname();
+            }
+        }
+
+        sort($paths);
+        $hashes = [];
+        foreach ($paths as $path) {
+            $hashes[$path] = \Safe\hash_file('sha256', $path);
+        }
+
+        return hash('sha256', serialize($hashes));
+    }
+
     /**
      * The carve-out is Symfony-specific, so a consumer with neither
      * dependency-injection nor dotenv installed has nothing for this rule to
@@ -157,7 +190,7 @@ final class ForbidHttpPrefixedEnvVarsRule implements Rule
                     }
                 }
 
-                foreach ($this->matchAllGroup1('/env\(([A-Za-z_]\w*)\):/', $lineContent) as $name) {
+                foreach ($this->matchAllGroup1('/env\(([A-Za-z_]\w*)\)[\'"]?\s*:/', $lineContent) as $name) {
                     if (str_starts_with($name, 'HTTP_')) {
                         $offenders[] = [$path, $lineNumber, $name];
                     }
@@ -182,17 +215,9 @@ final class ForbidHttpPrefixedEnvVarsRule implements Rule
         foreach ($this->findEnvFilePaths($projectRoot) as $path) {
             $lines = explode("\n", \Safe\file_get_contents($path));
             foreach ($lines as $lineIndex => $lineContent) {
-                if (1 !== \Safe\preg_match('/^HTTP_\w*=/', $lineContent, $matches)) {
-                    continue;
+                foreach ($this->matchAllGroup1('/^\s*(?:export\s+)?(HTTP_\w*)=/', $lineContent) as $name) {
+                    $offenders[] = [$path, $lineIndex + 1, $name];
                 }
-
-                // \Safe\preg_match's stub types $matches loosely (unlike PHPStan core's
-                // conditional-return narrowing for native preg_match); a 1 === return
-                // GUARANTEES $matches[0] is the matched string — mirrors the identical,
-                // established narrowing in Markdown/LinksChecker.php::getLinks().
-                /** @var array<int|string, string> $matches */
-                $name        = substr($matches[0], 0, -1);
-                $offenders[] = [$path, $lineIndex + 1, $name];
             }
         }
 
