@@ -34,4 +34,12 @@ final class CredentialForms
     public function ignoredByWholeWords(string $passwordHashes, string $secretURL, string $password_file_path): void
     {
     }
+
+    public function ignoredPlurals(string $secretURLs, string $secretUris, string $secretPaths, string $passwordUrls): void
+    {
+    }
+
+    public function keys(string $monkey, string $api_key): void
+    {
+    }
 }

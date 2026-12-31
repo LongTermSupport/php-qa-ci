@@ -123,6 +123,18 @@ final class RequireSensitiveParameterAttributeRuleTest extends RuleTestCase
         );
     }
 
+    /** A project's own pattern keeps its underscore: `_key` names a word, not the end of `monkey`. */
+    #[Test]
+    public function aCustomPatternWithAnUnderscoreKeepsIt(): void
+    {
+        $this->customNamePatterns = ['_key'];
+
+        $this->analyse(
+            [__DIR__ . '/../../../assets/PHPStan/SensitiveParameter/CredentialForms.php'],
+            [$this->expected('api_key', 'keys', 42)],
+        );
+    }
+
     protected function getRule(): Rule
     {
         if (null !== $this->customNamePatterns) {
