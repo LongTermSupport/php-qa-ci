@@ -1,0 +1,46 @@
+name: PHAR reproducibility
+
+# Each self-built PHAR in vendor-phar/ is committed, and must be what a clean
+# build of its build/<tool>/ manifest produces: a PHAR built from a tree edited
+# by hand fails here. Builds are byte for byte reproducible
+# (scripts/build-phar.bash), so any difference is a finding. This repository
+# only: consumers have no build/ directory.
+on:
+  pull_request:
+    paths:
+      - 'build/**'
+      - 'vendor-phar/**'
+      - 'scripts/build-phar.bash'
+      - '.github/workflows/phar-reproducibility.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  rebuild:
+    name: Rebuild the self-built PHARs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
+        with:
+          php-version: '8.5'
+          tools: composer:v2
+          extensions: json, tokenizer, mbstring
+
+      - name: Build every self-built PHAR from a clean checkout
+        run: bash scripts/build-phar.bash --all --force
+
+      - name: Require the committed PHARs to be what was built
+        run: |
+          git diff --exit-code --stat -- vendor-phar || {
+            echo "::error::A committed PHAR is not what a clean build of its manifest produces. Rebuild it from a clean checkout (scripts/build-phar.bash <tool> --force) and commit the result; never edit build/<tool>/vendor by hand."
+            exit 1
+          }
