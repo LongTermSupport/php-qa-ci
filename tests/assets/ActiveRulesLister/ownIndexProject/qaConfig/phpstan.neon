@@ -1,0 +1,3 @@
+rules:
+    - LTS\PHPQA\Tests\Assets\ActiveRulesLister\FixtureIndexedRule
+    - LTS\PHPQA\Tests\Assets\ActiveRulesLister\FixtureBuilderRule

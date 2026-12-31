@@ -173,7 +173,8 @@ final class RuleDocResolverTest extends TestCase
             "noSuch.anywhere\n\n"
             . "This identifier is in none of the catalogues php-qa-ci carries offline: its own,\n"
             . "PHPStan's at 2.1.99, and the pages for the PHPStan extensions it installs. A newer PHPStan\n"
-            . "or an extension php-qa-ci does not ship may print it. PHPStan documents its own at:\n"
+            . "or an extension php-qa-ci does not ship may print it. A project's own rules resolve once\n"
+            . "it lists their index in qaConfig/rule-docs.json. PHPStan documents its own at:\n"
             . "  https://phpstan.org/error-identifiers/noSuch.anywhere\n",
             new RuleDocResolver($this->library()->path)->render('noSuch.anywhere'),
         );

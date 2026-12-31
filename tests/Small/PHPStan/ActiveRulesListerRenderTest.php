@@ -54,12 +54,12 @@ final class ActiveRulesListerRenderTest extends TestCase
                   doc:        /docs/example.md
               - My\Rule\Bare
                   identifier: not declared
-                  summary:    no summary (no IDENTIFIER constant declared)
+                  summary:    no summary (no identifier constant found)
                   doc:        no documentation page
               - Vendor\Rule\Delivered
                   from:       vendor/rules (phpstan/extension-installer)
                   identifier: not declared
-                  summary:    no summary (no IDENTIFIER constant declared)
+                  summary:    no summary (no identifier constant found)
                   doc:        documented by vendor/rules; its findings carry PHPStan identifiers, which bin/rule-doc routes
 
             PHPArkitect rules:
