@@ -20,7 +20,11 @@ use Symfony\Component\Console\Output\OutputInterface;
  */
 final readonly class ShardCombiner
 {
+    /** The start of every line this prints. */
     private const string PREFIX = 'Infection shards: ';
+
+    /** A number of shards: a whole number from 1. */
+    private const string SHARD_COUNT = '#\A[1-9]\d*\z#';
 
     /**
      * The command line: `infection-combine <report directory> <number of shards>`.
@@ -30,7 +34,7 @@ final readonly class ShardCombiner
     public function fromArguments(OutputInterface $output, string ...$arguments): int
     {
         [$reportDir, $shards, $excess] = [...array_values($arguments), null, null, null];
-        if (null === $reportDir || null === $shards || null !== $excess || !ctype_digit($shards) || 0 === (int)$shards) {
+        if (null === $reportDir || null === $shards || null !== $excess || 1 !== \Safe\preg_match(self::SHARD_COUNT, $shards)) {
             $output->writeln('usage: infection-combine <report directory> <number of shards>');
 
             return 2;
