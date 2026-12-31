@@ -73,6 +73,31 @@ final class PathNormaliserTest extends TestCase
         }
     }
 
+    #[Test]
+    public function aParentSegmentIsResolved(): void
+    {
+        foreach (['src/../src/Domain', $this->project->path . '/src/Domain/../Domain'] as $spelling) {
+            self::assertSame(self::DOMAIN, new PathNormaliser()->normalise($spelling, $this->project->path), $spelling);
+        }
+    }
+
+    #[Test]
+    public function aParentSegmentThatLandsOnTheRootOrOutsideItIsRefused(): void
+    {
+        $refusals = [
+            'src/..' => 'not the project root itself',
+            '..'     => 'is outside the project root',
+        ];
+        foreach ($refusals as $spelling => $reason) {
+            try {
+                new PathNormaliser()->normalise($spelling, $this->project->path);
+                self::fail('expected UsageException for ' . $spelling);
+            } catch (UsageException $usageException) {
+                self::assertStringContainsString($reason, $usageException->getMessage(), $spelling);
+            }
+        }
+    }
+
     /** A lane given a path that is not there finds no file, and a run of no files passes. */
     #[Test]
     public function aPathThatDoesNotExistIsRefused(): void

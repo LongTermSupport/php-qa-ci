@@ -22,18 +22,18 @@ final readonly class PathNormaliser
 
         if (!str_starts_with($path, '/')) {
             if ('' === $trimmed) {
-                throw UsageException::plain(\sprintf("\nERROR:\n-p must name a path inside the project, not the project root itself (%s)\n", $projectRoot));
+                throw $this->rootItself($projectRoot);
             }
 
             return $this->existing($trimmed, $projectRoot);
         }
 
         if ($trimmed === $projectRoot) {
-            throw UsageException::plain(\sprintf("\nERROR:\n-p must name a path inside the project, not the project root itself (%s)\n", $projectRoot));
+            throw $this->rootItself($projectRoot);
         }
 
         if (!str_starts_with($trimmed, $projectRoot . '/')) {
-            throw UsageException::plain(\sprintf("\nERROR:\n-p path %s is outside the project root %s\n", $path, $projectRoot));
+            throw $this->outside($path, $projectRoot);
         }
 
         return $this->existing(substr($trimmed, \strlen($projectRoot) + 1), $projectRoot);
@@ -54,6 +54,35 @@ final readonly class PathNormaliser
             throw UsageException::plain(\sprintf("\nERROR:\n-p path %s does not exist under the project root %s\n", $relative, $projectRoot));
         }
 
-        return $relative;
+        return \in_array('..', explode('/', $relative), true) ? $this->resolved($relative, $projectRoot) : $relative;
+    }
+
+    /**
+     * The name git would give a path written with `..`, from the filesystem rather than the
+     * spelling, because the segment before a `..` may be a symlink.
+     */
+    private function resolved(string $relative, string $projectRoot): string
+    {
+        $root   = \Safe\realpath($projectRoot);
+        $target = \Safe\realpath($projectRoot . '/' . $relative);
+        if ($target === $root) {
+            throw $this->rootItself($projectRoot);
+        }
+
+        if (!str_starts_with($target, $root . '/')) {
+            throw $this->outside($relative, $projectRoot);
+        }
+
+        return substr($target, \strlen($root) + 1);
+    }
+
+    private function rootItself(string $projectRoot): UsageException
+    {
+        return UsageException::plain(\sprintf("\nERROR:\n-p must name a path inside the project, not the project root itself (%s)\n", $projectRoot));
+    }
+
+    private function outside(string $path, string $projectRoot): UsageException
+    {
+        return UsageException::plain(\sprintf("\nERROR:\n-p path %s is outside the project root %s\n", $path, $projectRoot));
     }
 }
