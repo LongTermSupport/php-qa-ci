@@ -31,6 +31,7 @@ the release and its tag. The full rules are in
 - **`phpqaci.rawSql` reports statements built by `implode()`, `join()`, `str_replace()` or `strtr()`, and ones built in a local variable before the call, and can newly fail a project that passed.**
 - **`phpqaci.deprecatedSerializable` reports an interface that extends `Serializable`, and can newly fail a project that passed.** Only classes declaring it were judged. The identifier index no longer says `phpqaci.newDateTime` bans `new DateTimeImmutable`.
 - **`phpqaci.dangerousFunctions` and `phpqaci.insecureFunction` report what they let through, and can newly fail a project that passed:** `eval`, the backtick operator, the `Safe\` wrappers of listed functions, and a weak `algo:` passed by name.
+- **The strict types lane and `phpqaci.missingStrictTypes` fail a file that declares `strict_types=0`, and the lane one that only mentions `strict_types`, and can newly fail a project that passed.** The lane leaves a `=0` declaration for you to change.
 
 ### Fixed
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace LTS\PHPQA\PHPStan\Rules;
 
 use PhpParser\Node;
+use PhpParser\Node\Scalar\Int_;
 use PhpParser\Node\Stmt\Declare_;
 use PHPStan\Analyser\Scope;
 use PHPStan\Node\FileNode;
@@ -40,7 +41,8 @@ final readonly class RequireDeclareStrictTypesRule implements Rule
         foreach ($nodes as $stmt) {
             if ($stmt instanceof Declare_) {
                 foreach ($stmt->declares as $declare) {
-                    if ('strict_types' === $declare->key->toString()) {
+                    if ('strict_types'                          === $declare->key->toLowerString()
+                        && $declare->value instanceof Int_ && 1 === $declare->value->value) {
                         return [];
                     }
                 }

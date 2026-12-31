@@ -249,6 +249,16 @@ final class A {}
     }
 
     #[Test]
+    public function theDirectiveWrittenInAStringDoesNotPass(): void
+    {
+        $this->factory->project->write(self::SRC_A_PHP, "<?php\n\$code = 'declare ( strict_types = 1 ) ';\n");
+
+        $result = new PhpStrictTypesTool()->run($this->factory->context($this->factory->builder(readOnly: true)->build()));
+
+        self::assertSame(ToolOutcomeEnum::Failed, $result->outcome);
+    }
+
+    #[Test]
     public function theDirectivePassesHoweverItIsSpacedOrCombined(): void
     {
         $this->factory->project->write(self::SRC_A_PHP, "<?php\ndeclare ( /* why */ STRICT_TYPES = 1 );\n");
