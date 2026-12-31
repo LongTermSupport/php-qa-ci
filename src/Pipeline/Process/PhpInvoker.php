@@ -50,9 +50,9 @@ final readonly class PhpInvoker
      * @param array<string, string> $env
      * @param array<string, string> $ini  extra `-d` overrides, after the memory limit
      */
-    public function withoutXdebug(string $script, array $args, string $cwd, array $env = [], bool $streamOutput = true, bool $lowPriority = false, array $ini = []): ProcessResultDto
+    public function withoutXdebug(string $script, array $args, string $cwd, array $env = [], bool $streamOutput = true, bool $lowPriority = false, array $ini = [], ?float $timeout = ProcessSpecDto::DEFAULT_TIMEOUT_SECONDS): ProcessResultDto
     {
-        return $this->runner->run($this->specWithoutXdebug($script, $args, $cwd, $env, $streamOutput, $lowPriority, $ini));
+        return $this->runner->run($this->specWithoutXdebug($script, $args, $cwd, $env, $streamOutput, $lowPriority, $ini, $timeout));
     }
 
     /**
@@ -82,21 +82,22 @@ final readonly class PhpInvoker
      * @param list<string>          $args
      * @param array<string, string> $env
      */
-    public function withCoverage(CoverageDriverEnum $driver, string $script, array $args, string $cwd, array $env = [], bool $streamOutput = true): ProcessResultDto
+    public function withCoverage(CoverageDriverEnum $driver, string $script, array $args, string $cwd, array $env = [], bool $streamOutput = true, ?float $timeout = ProcessSpecDto::DEFAULT_TIMEOUT_SECONDS): ProcessResultDto
     {
-        return $this->runner->run($this->specWithCoverage($driver, $script, $args, $cwd, $env, $streamOutput));
+        return $this->runner->run($this->specWithCoverage($driver, $script, $args, $cwd, $env, $streamOutput, $timeout));
     }
 
     /**
      * @param list<string>          $args
      * @param array<string, string> $env
      */
-    public function specWithCoverage(CoverageDriverEnum $driver, string $script, array $args, string $cwd, array $env = [], bool $streamOutput = true): ProcessSpecDto
+    public function specWithCoverage(CoverageDriverEnum $driver, string $script, array $args, string $cwd, array $env = [], bool $streamOutput = true, ?float $timeout = ProcessSpecDto::DEFAULT_TIMEOUT_SECONDS): ProcessSpecDto
     {
         return new ProcessSpecDto(
             command: $this->scriptCommand($script, $driver->phpIni($cwd), ...$args),
             cwd: $cwd,
             env: [...$env, ...$driver->environment()],
+            timeout: $timeout,
             streamOutput: $streamOutput,
         );
     }
@@ -109,12 +110,13 @@ final readonly class PhpInvoker
      * @param array<string, string> $env
      * @param array<string, string> $ini  extra `-d` overrides, after the memory limit
      */
-    public function specWithoutXdebug(string $script, array $args, string $cwd, array $env = [], bool $streamOutput = true, bool $lowPriority = false, array $ini = []): ProcessSpecDto
+    public function specWithoutXdebug(string $script, array $args, string $cwd, array $env = [], bool $streamOutput = true, bool $lowPriority = false, array $ini = [], ?float $timeout = ProcessSpecDto::DEFAULT_TIMEOUT_SECONDS): ProcessSpecDto
     {
         return new ProcessSpecDto(
             command: $this->scriptCommand($script, $ini, ...$args),
             cwd: $cwd,
             env: [...$env, ...self::XDEBUG_OFF],
+            timeout: $timeout,
             streamOutput: $streamOutput,
             lowPriority: $lowPriority,
         );

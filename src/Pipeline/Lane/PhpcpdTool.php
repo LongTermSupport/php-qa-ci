@@ -32,6 +32,9 @@ final readonly class PhpcpdTool implements ToolInterface
 
     private const int EXIT_CLONES_OR_ERROR = 1;
 
+    /** phpcpd reads the whole project, not only the paths it is given, and waits for ever on a named pipe. */
+    private const float TIMEOUT_SECONDS = 900.0;
+
     public function name(): string
     {
         return 'phpcpd';
@@ -50,6 +53,7 @@ final readonly class PhpcpdTool implements ToolInterface
             $paths->pharDir . '/' . self::PHAR,
             ['--log-json=' . $logDir . '/' . self::LOG_FILE, ...$this->excludes($context), ...$context->config->pathsToCheck],
             $paths->projectRoot,
+            timeout: self::TIMEOUT_SECONDS,
         );
 
         if ($result->exitCode > self::EXIT_CLONES_OR_ERROR) {
