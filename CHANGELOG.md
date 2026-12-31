@@ -25,6 +25,10 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+### Added
+
+- **A git commit-msg hook stops a `Changelog: none` line that git would not read as a trailer**, before the commit is pushed. The skills deploy installs it at `.git/hooks/commit-msg`, unless another tool's hook is there; it does nothing in a project with no `## Unreleased` section.
+
 ### Changed — breaking
 
 - **`phpqaci.mockFinalClass` reports `self::createStub()` and `static::createStub()`, and can newly fail a project that passed.** Only calls on an object were reported.

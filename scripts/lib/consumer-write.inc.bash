@@ -88,7 +88,7 @@ install_signed() {
     echo "      (marker '$marker' not found): $dst" >&2
     echo "      Refusing to overwrite a foreign hook. To use the php-qa-ci hook, either:" >&2
     echo "        • chain it from your existing hook (invoke php-qa-ci's" >&2
-    echo "          git-hooks/pre-commit-check-vendor-uncommitted from within yours), or" >&2
+    echo "          git-hooks/$(basename "$src") from within yours), or" >&2
     echo "        • remove your $dst and re-run the deploy." >&2
     return 0
 }

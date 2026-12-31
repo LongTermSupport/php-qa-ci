@@ -428,6 +428,10 @@ This will:
 - Migrate from legacy classic hooks if found
 - Install the git pre-commit hook at `.git/hooks/pre-commit`, unless another tool's hook is there
   (see [The git pre-commit hook](#the-git-pre-commit-hook))
+- Install the git commit-msg hook at `.git/hooks/commit-msg`, on the same terms. It stops a commit
+  whose `Changelog: none` line git would not read as a trailer
+  ([changelog](./docs/tools/changelog.md#what-it-checks)); a project with no `## Unreleased`
+  section is not judged
 
 ### The git pre-commit hook
 

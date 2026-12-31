@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# PHP-QA-CI-HOOK-SIGNATURE: commit-msg-changelog-trailer
+# DO NOT EDIT: This hook is managed by php-qa-ci and will be automatically updated
+#
+# Git commit-msg hook: stops a commit whose message holds a `Changelog:` line
+# outside its final paragraph, where git reads trailers. The `changelog` lane
+# fails such a line, but only once the commit is pushed. The judgement is
+# php-qa-ci's bin/check-commit-message.
+
+set -euo pipefail
+
+PROJECT_ROOT="$(git rev-parse --show-toplevel)"
+
+# No changelog the lane reads: nothing to judge, and no PHP needed to say so.
+if ! grep -qs '^## Unreleased' "$PROJECT_ROOT/CHANGELOG.md"; then
+    exit 0
+fi
+
+# Where Composer puts php-qa-ci, or this checkout when the project is php-qa-ci.
+PROGRAM="$PROJECT_ROOT/vendor/lts/php-qa-ci/bin/check-commit-message"
+if [[ ! -f "$PROGRAM" ]] && [[ -f "$PROJECT_ROOT/git-hooks/commit-msg-changelog-trailer" ]]; then
+    PROGRAM="$PROJECT_ROOT/bin/check-commit-message"
+fi
+
+if [[ ! -f "$PROGRAM" ]]; then
+    echo "NOTE: php-qa-ci's bin/check-commit-message was not found, so the commit-msg hook checks nothing." >&2
+    exit 0
+fi
+
+trailers="$(git interpret-trailers --parse --unfold --no-divider "$1")"
+
+# 3 is the program's own "block". Any other failure means the check did not run
+# (no PHP on this host, or one too old), which must not stop the commit.
+status=0
+XDEBUG_MODE=off php -d display_errors=stderr "$PROGRAM" "$PROJECT_ROOT" "$1" "$trailers" || status=$?
+if [[ "$status" -eq 3 ]]; then
+    exit 1
+fi
+if [[ "$status" -ne 0 ]]; then
+    echo "NOTE: the Changelog trailer was not checked: php could not run $PROGRAM (exit $status)." >&2
+fi

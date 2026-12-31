@@ -124,6 +124,7 @@
     "bin/arkitect-rules-dump",
     "bin/autoload-included-files",
     "bin/changelog-release",
+    "bin/check-commit-message",
     "bin/composer-require-checker",
     "bin/config-template-ignorelist-check",
     "bin/describe-exit",

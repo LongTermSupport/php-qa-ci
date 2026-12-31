@@ -122,6 +122,14 @@ final class DeploySkillsCharacterisationTest extends TestCase
             'deployed pre-commit hook differs from the shipped source',
         );
 
+        $commitMsg = $consumer . '/.git/hooks/commit-msg';
+        self::assertTrue(is_executable($commitMsg), 'commit-msg hook is not installed and executable');
+        self::assertSame(
+            $this->read($this->qaciPath . '/git-hooks/commit-msg-changelog-trailer'),
+            $this->read($commitMsg),
+            'deployed commit-msg hook differs from the shipped source',
+        );
+
         // PHPStan scaffold seeds (SEED-ONCE) match their templates.
         self::assertSame(
             $this->read($this->qaciPath . '/templates/qaConfig-PHPStan-CLAUDE.md'),

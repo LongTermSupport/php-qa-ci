@@ -103,6 +103,7 @@ return static fn (QaConfigBuilder $qa): QaConfigBuilder => $qa
         'bin/autoload-included-files',
         'bin/bootstrap.php',
         'bin/changelog-release',
+        'bin/check-commit-message',
         'bin/config-template-ignorelist-check',
         'bin/describe-exit',
         'bin/first-party-vendor-clones',
