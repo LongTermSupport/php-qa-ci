@@ -92,7 +92,7 @@ final readonly class PhpStrictTypesTool implements ToolInterface
             $contents = \Safe\file_get_contents($file);
             // The declaration has to be the first statement, so the tag it joins opens the
             // file, after a shebang line at most.
-            $position = str_starts_with($contents, '#!') ? strpos($contents, "\n") + 1 : 0;
+            $position = str_starts_with($contents, '#!') ? strcspn($contents, "\n") + 1 : 0;
             if (self::OPENING_TAG !== substr($contents, $position, \strlen(self::OPENING_TAG))) {
                 $unfixable[] = $file;
 
