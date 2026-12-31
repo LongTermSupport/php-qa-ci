@@ -42,7 +42,8 @@
 # check "QA Pipeline") and on ubuntu-24.04-arm (aarch64, the check "QA Pipeline
 # on arm64"), so code that breaks on arm64 fails here rather than on an Apple
 # silicon laptop, a Graviton server or a Raspberry Pi. To opt out, delete the
-# ubuntu-24.04-arm entry under `matrix: include:` and stop requiring its check
+# ubuntu-24.04-arm entry under `matrix: include:` of `qa` and under `leg:` of
+# `mutation`, and stop requiring its check
 # (scripts/setup-branch-protection.bash --no-arm64 requires only the other).
 # The actionsQa lane then reports the workflow (actionsqaci.arm64Runner) until
 # .github/actions-qa-ci.yml records why, as an exception for this workflow's
@@ -94,6 +95,20 @@
 # Set the repository variable PHP_QA_CI_COVERAGE_REPORT to "true" (Settings ->
 # Secrets and variables -> Actions -> Variables) and a pull request from this
 # repository gets a coverage summary comment. It never fails the pull request.
+#
+# SPLITTING INFECTION (optional):
+# -------------------------------
+# A mutation run too long for one job is split: set the repository variable
+# PHP_QA_CI_INFECTION_SHARDS (Settings -> Secrets and variables -> Actions ->
+# Variables) to the number of jobs, such as 4. Each leg's Infection run then
+# happens in that many `mutation` jobs, and the `qa` job of that leg scores
+# their reports as one run against the same floors. Both `QA Pipeline` checks
+# fail unless every shard succeeded, so their names need no change in branch
+# protection. Unset (or 1), Infection runs inside the `qa` job as before. Each
+# shard runs the test suite for coverage itself, so more shards cost more
+# runner minutes for less waiting. Set it only where the pipeline runs
+# Infection: a shard runs `qa -t infection`, which runs the lane even where
+# qaConfig/qa.php leaves it out of the pipeline.
 #
 # WORKFLOW DISPATCH:
 # ------------------
@@ -179,6 +194,8 @@ jobs:
     outputs:
       scope: ${{ steps.gate.outputs.scope }}
       base: ${{ steps.gate.outputs.base }}
+      shards: ${{ steps.shards.outputs.shards }}
+      shard_count: ${{ steps.shards.outputs.shard_count }}
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -226,11 +243,172 @@ jobs:
           printf '%s\n' "$changed" |
             actions-qa scope --event "$EVENT" --ref "$REF" --head-ref "$HEAD_REF" --title "$TITLE" >> "$GITHUB_OUTPUT"
 
+      # See "SPLITTING INFECTION" above. No shards on a push, which runs no
+      # Infection, or when one tool was asked for.
+      - name: List the Infection shards
+        id: shards
+        env:
+          EVENT: ${{ github.event_name }}
+          QA_TOOL: ${{ inputs.qa_tools || 'all' }}
+          SHARDS: ${{ vars.PHP_QA_CI_INFECTION_SHARDS }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" != push ] && [ "$QA_TOOL" = all ] && [[ "$SHARDS" =~ ^([2-9]|[1-9][0-9]+)$ ]]; then
+            printf 'shards=[%s]\n' "$(seq -s, 1 "$SHARDS")" >> "$GITHUB_OUTPUT"
+            printf 'shard_count=%s\n' "$SHARDS" >> "$GITHUB_OUTPUT"
+          fi
+
+  # One share of a split Infection run: see "SPLITTING INFECTION" above.
+  mutation:
+    name: Infection shard ${{ matrix.shard }} (${{ matrix.leg.arch }})
+    needs: scope
+    if: needs.scope.outputs.scope != 'docs' && needs.scope.outputs.shards != ''
+    strategy:
+      fail-fast: false
+      matrix:
+        # The legs of the `qa` job: delete arm64 in both to opt out of it.
+        leg:
+          - runner: ubuntu-24.04
+            arch: amd64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+        shard: ${{ fromJSON(needs.scope.outputs.shards) }}
+    runs-on: ${{ matrix.leg.runner }}
+    timeout-minutes: 60
+
+    steps:
+      # Full history: the diff run compares with its base.
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # A pull request whose head is behind its base describes a tree that will
+      # never be merged, so the run stops here, before PHP is set up or
+      # anything is installed. The base branch is fetched by the full-history
+      # checkout above. Branch names and shas reach the script as variables. A
+      # run that is not for a pull request has no base, and the step passes.
+      - name: Require the branch to be up to date with its base
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ -z "${BASE_REF}" ]; then
+            echo "Not a pull request: there is no base to be behind."
+            exit 0
+          fi
+          if ! git merge-base --is-ancestor "origin/${BASE_REF}" "${HEAD_SHA}"; then
+            echo "::error::This pull request is behind ${BASE_REF}. Update the branch (merge or rebase ${BASE_REF} into it) and the run starts again."
+            exit 1
+          fi
+
+      # The newest version listed that appears in composer.json's php
+      # constraint; add a newer version to the front of the list when you move
+      # to it. Falls back to 8.5 for a project that states no php constraint.
+      - name: Detect PHP version from composer.json
+        id: php
+        run: |
+          CONSTRAINT=$(jq -r '.require.php // "^8.5"' composer.json)
+          PHP_VERSION=8.5
+          for V in 8.5 8.4 8.3 8.2 8.1 8.0; do
+            if [[ "$CONSTRAINT" == *"$V"* ]]; then PHP_VERSION="$V"; break; fi
+          done
+          echo "Found PHP constraint $CONSTRAINT, using PHP $PHP_VERSION"
+          echo "version=$PHP_VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
+        with:
+          php-version: ${{ steps.php.outputs.version }}
+          tools: composer:v2
+          # pcov collects the coverage PHPUnit and Infection need, several
+          # times faster than Xdebug. A project whose phpunit.xml asks for
+          # path or branch coverage needs Xdebug instead: `coverage: xdebug`.
+          coverage: pcov
+          # Add all common PHP extensions needed by most projects
+          # Add more if your project needs them
+          extensions: mbstring, intl, json, zip, dom, curl, libxml, xmlwriter, xmlreader, xml, simplexml, iconv, pdo, pdo_sqlite, calendar
+          ini-values: |
+            memory_limit=4G
+
+      - name: Get composer cache directory
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache composer dependencies
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: ${{ runner.os }}-${{ runner.arch }}-composer-${{ hashFiles('**/composer.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-composer-
+
+      - name: Install dependencies
+        run: composer install --no-interaction --no-progress --prefer-dist --optimize-autoloader
+
+      # The qa entry point lives in composer's bin-dir: vendor/bin unless
+      # composer.json sets config.bin-dir. The QA tools themselves ship inside
+      # the package (vendor-phar/), and composer install above put the
+      # actions-qa-ci bundle the actionsQa lane runs in place, so nothing else
+      # needs installing.
+      - name: Verify php-qa-ci installation
+        id: locate
+        run: |
+          QA="$(composer config bin-dir)/qa"
+          if [ ! -f "$QA" ]; then
+            echo "Error: $QA not found. Add 'lts/php-qa-ci' to your composer.json"
+            exit 1
+          fi
+          echo "qa=$QA" >> "$GITHUB_OUTPUT"
+
+      - name: Cache QA tools
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: var/qa/cache
+          # Per CPU: the cache holds what the tools built for this runner.
+          key: ${{ runner.os }}-${{ runner.arch }}-qa-cache-${{ steps.php.outputs.version }}-${{ hashFiles('**/composer.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-qa-cache-${{ steps.php.outputs.version }}-
+
+      - name: Run this shard of Infection
+        env:
+          QA: ${{ steps.locate.outputs.qa }}
+          QA_READONLY: '1'
+          SCOPE: ${{ needs.scope.outputs.scope }}
+          BASE: ${{ needs.scope.outputs.base }}
+          infectionShard: ${{ matrix.shard }}/${{ needs.scope.outputs.shard_count }}
+        run: |
+          if [ "$SCOPE" = changed ] && [ -n "$BASE" ] && [ -z "${infectionDiffBase:-}" ]; then
+            export infectionDiffBase="$BASE"
+          fi
+          "$QA" -t infection
+
+      # The shard writes its report only when it judged every mutant it was given.
+      - name: Upload the shard report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: infection-shard-${{ matrix.leg.arch }}-${{ matrix.shard }}
+          path: var/qa/infection-shard/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 2
+
+      - name: Upload the shard logs
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: infection-logs-${{ matrix.leg.arch }}-${{ matrix.shard }}
+          path: var/qa/infection/
+          overwrite: true
+          retention-days: 2
+
   qa:
     # Constants, one per leg: these are the status checks branch protection
     # requires. To opt out of arm64, delete its entry: see "ARM64" above.
     name: ${{ matrix.check }}
-    needs: scope
+    # The shards, when there are any, so that this leg can score them.
+    needs: [scope, mutation]
     # Never skipped as a whole: a skipped matrix job reports neither leg's
     # check, and branch protection would wait for them for ever. On a `docs`
     # change each leg runs and skips its steps, so both checks pass.
@@ -368,7 +546,7 @@ jobs:
           QA_TOOL: ${{ inputs.qa_tools || 'all' }}
           SCOPE: ${{ needs.scope.outputs.scope }}
           BASE: ${{ needs.scope.outputs.base }}
-          useInfection: ${{ github.event_name == 'push' && '0' || '1' }}
+          useInfection: ${{ (github.event_name == 'push' || needs.scope.outputs.shards != '') && '0' || '1' }}
         run: |
           echo "Scope of the change: ${SCOPE:-unknown}"
           if [ "$SCOPE" = changed ] && [ -n "$BASE" ] && [ -z "${infectionDiffBase:-}" ]; then
@@ -381,6 +559,38 @@ jobs:
             echo "Running specific tool: $QA_TOOL"
             "$QA" -t "$QA_TOOL"
           fi
+
+      - name: Require every Infection shard to have succeeded
+        if: ${{ !cancelled() && needs.scope.outputs.scope != 'docs' && needs.scope.outputs.shards != '' }}
+        env:
+          RESULT: ${{ needs.mutation.result }}
+        run: |
+          if [ "$RESULT" != success ]; then
+            echo "::error::An Infection shard did not succeed (${RESULT}), so its mutants were not judged."
+            exit 1
+          fi
+
+      - name: Download the Infection shard reports (amd64)
+        if: ${{ !cancelled() && matrix.arch == 'amd64' && needs.scope.outputs.scope != 'docs' && needs.scope.outputs.shards != '' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: infection-shard-amd64-*
+          path: var/qa/infection-shard-reports
+          merge-multiple: true
+
+      - name: Download the Infection shard reports (arm64)
+        if: ${{ !cancelled() && matrix.arch == 'arm64' && needs.scope.outputs.scope != 'docs' && needs.scope.outputs.shards != '' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: infection-shard-arm64-*
+          path: var/qa/infection-shard-reports
+          merge-multiple: true
+
+      - name: Score the Infection shards as one run
+        if: ${{ !cancelled() && needs.scope.outputs.scope != 'docs' && needs.scope.outputs.shards != '' }}
+        env:
+          SHARDS: ${{ needs.scope.outputs.shard_count }}
+        run: '"$(composer config bin-dir)/infection-combine" var/qa/infection-shard-reports "$SHARDS"'
 
       - name: Upload test results
         if: ${{ (always()) && needs.scope.outputs.scope != 'docs' }}
@@ -409,8 +619,13 @@ jobs:
     name: Coverage Report
     needs: [scope, qa]
     # A documentation-only change measures no coverage, so there is nothing to report.
+    # The results are asked for: the shard job above `qa` is skipped unless
+    # Infection is split, which would otherwise skip this job too.
     if: >-
-      needs.scope.outputs.scope != 'docs'
+      !cancelled()
+      && needs.scope.result == 'success'
+      && needs.qa.result == 'success'
+      && needs.scope.outputs.scope != 'docs'
       && vars.PHP_QA_CI_COVERAGE_REPORT == 'true'
       && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest

@@ -42,6 +42,10 @@ final class PipelineTemplateRunsOncePerPushTest extends TestCase
 
     private const string SCOPE_JOB = 'scope';
 
+    private const string SHARD_JOB = 'mutation';
+
+    private const string STRATEGY = 'strategy';
+
     private const string NAME = 'name';
 
     private const string COVERAGE_JOB = 'coverage-report';
@@ -112,8 +116,8 @@ final class PipelineTemplateRunsOncePerPushTest extends TestCase
         $jobs = $this->template()->child(self::JOBS);
         $qa   = $jobs->child(self::QA_JOB);
 
-        self::assertSame([self::SCOPE_JOB, self::QA_JOB, self::COVERAGE_JOB], $jobs->keys(), 'The scope gate runs first, then the QA job: a job of its own for the PHP version costs a runner and a check name.');
-        self::assertSame(self::SCOPE_JOB, $qa->child('needs')->string());
+        self::assertSame([self::SCOPE_JOB, self::SHARD_JOB, self::QA_JOB, self::COVERAGE_JOB], $jobs->keys(), 'The scope gate runs first, then any Infection shards, then the QA job: a job of its own for the PHP version costs a runner and a check name.');
+        self::assertSame([self::SCOPE_JOB, self::SHARD_JOB], $qa->child('needs')->strings());
         self::assertFalse($qa->has('outputs'));
 
         // Each leg's check name is a constant of its matrix entry: one that followed the PHP
@@ -121,12 +125,12 @@ final class PipelineTemplateRunsOncePerPushTest extends TestCase
         self::assertSame('${{ matrix.check }}', $qa->child(self::NAME)->string());
         self::assertSame('${{ matrix.runner }}', $qa->child('runs-on')->string());
         $legs = [];
-        foreach ($qa->child('strategy', 'matrix', 'include')->items() as $leg) {
+        foreach ($qa->child(self::STRATEGY, 'matrix', 'include')->items() as $leg) {
             $legs[$leg->child('runner')->text()] = $leg->child('check')->string();
         }
 
         self::assertSame(['ubuntu-24.04' => self::QA_JOB_NAME, 'ubuntu-24.04-arm' => self::QA_JOB_NAME . ' on arm64'], $legs, 'The pipeline runs on x86_64 and arm64 by default, each leg under a constant check name.');
-        self::assertFalse($qa->child('strategy', 'fail-fast')->boolean(), 'A failing leg must not cancel the other, or an arm64-only failure hides an x86_64 result.');
+        self::assertFalse($qa->child(self::STRATEGY, 'fail-fast')->boolean(), 'A failing leg must not cancel the other, or an arm64-only failure hides an x86_64 result.');
 
         $setupPhp = array_values(array_filter(
             $qa->child(self::STEPS)->items(),
@@ -137,6 +141,38 @@ final class PipelineTemplateRunsOncePerPushTest extends TestCase
 
         $detecting = array_filter($qa->child(self::STEPS)->items(), static fn (WorkflowNode $step): bool => str_contains($step->child('run')->text(), 'composer.json'));
         self::assertNotSame([], $detecting, 'A step must read composer.json for the PHP version.');
+    }
+
+    /** A split run must not pass on less than the whole run, and unsplit nothing changes. */
+    #[Test]
+    public function aSplitInfectionRunIsRequiredAndScoredByEveryLegOfTheQaJob(): void
+    {
+        $jobs   = $this->template()->child(self::JOBS);
+        $shards = $jobs->child(self::SHARD_JOB);
+
+        self::assertStringContainsString("needs.scope.outputs.shards != ''", $shards->child('if')->text(), 'Without the repository variable there is no shard job.');
+        self::assertFalse($shards->child(self::STRATEGY, 'fail-fast')->boolean());
+        $timeout = $shards->child('timeout-minutes')->integer();
+        self::assertNotNull($timeout);
+        self::assertLessThanOrEqual(60, $timeout);
+
+        $uploads = array_values(array_filter(
+            $shards->child(self::STEPS)->items(),
+            static fn (WorkflowNode $step): bool => 'Upload the shard report' === $step->child(self::NAME)->string(),
+        ));
+        self::assertCount(1, $uploads);
+        self::assertSame('error', $uploads[0]->child('with', 'if-no-files-found')->string(), 'A shard that left no report must not stay green.');
+
+        $steps = [];
+        foreach ($jobs->child(self::QA_JOB, self::STEPS)->items() as $step) {
+            $steps[$step->child(self::NAME)->text()] = $step;
+        }
+
+        foreach (['Require every Infection shard to have succeeded', 'Score the Infection shards as one run'] as $name) {
+            self::assertArrayHasKey($name, $steps);
+            self::assertStringContainsString('!cancelled()', $steps[$name]->child('if')->text(), $name . ' must run even when the pipeline failed.');
+            self::assertStringContainsString("needs.scope.outputs.shards != ''", $steps[$name]->child('if')->text());
+        }
     }
 
     /** A hung lane (an Infection run was seen to sit for 20 minutes without output) must not hold the check open for hours. */
@@ -161,6 +197,11 @@ final class PipelineTemplateRunsOncePerPushTest extends TestCase
         self::assertStringContainsString("needs.scope.outputs.scope != 'docs'", $condition, 'A documentation-only change measures no coverage.');
         self::assertTrue($job->child('continue-on-error')->boolean(), 'A comment that cannot be posted must not fail the pull request.');
         self::assertSame([self::SCOPE_JOB, self::QA_JOB], $job->child('needs')->strings());
+        // The shard job is an ancestor that is skipped when Infection is not split, and without a
+        // status function GitHub skips every job below a skipped one.
+        foreach (['!cancelled()', "needs.scope.result == 'success'", "needs.qa.result == 'success'"] as $part) {
+            self::assertStringContainsString($part, $condition);
+        }
     }
 
     #[Test]
@@ -211,7 +252,7 @@ final class PipelineTemplateRunsOncePerPushTest extends TestCase
             ));
             self::assertCount(1, $steps, $file);
             self::assertSame(
-                "\${{ github.event_name == 'push' && '0' || '1' }}",
+                "\${{ (github.event_name == 'push' || needs.scope.outputs.shards != '') && '0' || '1' }}",
                 $steps[0]->child('env', 'useInfection')->string(),
                 basename($file) . ' must skip Infection on push and keep it for pull requests.',
             );
