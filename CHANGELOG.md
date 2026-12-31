@@ -28,6 +28,7 @@ the release and its tag. The full rules are in
 ### Changed — breaking
 
 - **The Twig Lint lane fails when `bin/console` cannot list its commands, and can newly fail a run that passed.** A console that crashed was read as one with no `lint:twig`, so no template was linted.
+- **The strict types lane and `phpqaci.missingStrictTypes` fail a file that declares `strict_types=0`, and the lane one that only mentions `strict_types`, and can newly fail a project that passed.** The lane leaves a `=0` declaration for you to change.
 
 ## 85.26.0 — 2026-12-31
 
