@@ -51,7 +51,7 @@ use PHPStan\Rules\RuleErrorBuilder;
  * via the constructor (wired from neon parameters) with sensible defaults baked in.
  *
  * Both default lists are matched case-insensitively. DEFAULT_NAME_PATTERNS marks a
- * name as a credential wherever it appears, underscores aside;
+ * name as a credential wherever it appears, in the name as written or with its underscores removed;
  * DEFAULT_IGNORE_SUBSTRINGS marks one as already hashed, encoded or encrypted,
  * or as a URL or file-system path, and only as whole words of the name
  * (`secretUri`, not `securityPassword`).
@@ -112,7 +112,7 @@ final readonly class RequireSensitiveParameterAttributeRule implements Rule
         array $namePatterns = self::DEFAULT_NAME_PATTERNS,
         array $ignoreSubstrings = self::DEFAULT_IGNORE_SUBSTRINGS,
     ) {
-        $this->namePatterns     = array_map($this->joined(...), $namePatterns);
+        $this->namePatterns     = array_map(strtolower(...), $namePatterns);
         $this->ignoreSubstrings = array_map($this->words(...), $ignoreSubstrings);
     }
 
@@ -149,7 +149,7 @@ final readonly class RequireSensitiveParameterAttributeRule implements Rule
 
         $paramName = $param->var->name;
 
-        if (!$this->nameLooksLikeCredential($this->joined($paramName))) {
+        if (!$this->nameLooksLikeCredential($paramName)) {
             return null;
         }
 
@@ -180,12 +180,6 @@ final readonly class RequireSensitiveParameterAttributeRule implements Rule
         ;
     }
 
-    /** Lower case with no underscores, so one pattern matches both naming styles. */
-    private function joined(string $name): string
-    {
-        return strtolower(str_replace('_', '', $name));
-    }
-
     /** The name's words, each bounded by underscores, so a substring of it is a run of whole words. */
     private function words(string $name): string
     {
@@ -195,9 +189,16 @@ final readonly class RequireSensitiveParameterAttributeRule implements Rule
         return '_' . strtolower(implode('_', \is_array($words) ? array_filter($words, \is_string(...)) : [])) . '_';
     }
 
-    private function nameLooksLikeCredential(string $joinedName): bool
+    /** The name as written, and with no underscores so `apiToken` covers `api_token` too. */
+    private function nameLooksLikeCredential(string $paramName): bool
     {
-        return array_any($this->namePatterns, static fn (string $pattern): bool => str_contains($joinedName, $pattern));
+        $lower  = strtolower($paramName);
+        $joined = str_replace('_', '', $lower);
+
+        return array_any(
+            $this->namePatterns,
+            static fn (string $pattern): bool => str_contains($lower, $pattern) || str_contains($joined, $pattern),
+        );
     }
 
     private function nameIsIgnored(string $nameWords): bool
