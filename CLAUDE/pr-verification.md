@@ -27,7 +27,8 @@ A human approving the pull request on GitHub replaces this step for that pull re
 - **It may reproduce.** To run a single lane or test against the head, it makes its own throwaway
   checkout with Bash (`git worktree add --detach untracked/worktrees/verify-<pr> origin/<branch>`,
   then `composer install` there, since a fresh checkout has no `vendor/`), runs the commands
-  there with Bash, keeps any fixture under `untracked/scratch/` in the main working tree, and
+  there with Bash, keeps any fixture in a scratch entry of the main working tree (the path
+  `.claude/hooks-daemon/bin/hooks-daemon scratch new <name> --ttl 24h` prints), and
   removes the worktree when done. It never `Write`s into that worktree: the guard binds a
   sub-agent to the first linked worktree it writes in, and from then on the report in the main
   working tree could not be written.
