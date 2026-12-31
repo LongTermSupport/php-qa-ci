@@ -109,16 +109,21 @@ parameters:
             - secret
             - apiSecret
             - privateKey
+            - apiToken
             - credential
             - credentials
         ignoreSubstrings:
             - hash
             - hashed
+            - hashes
             - encoded
             - encrypted
             - url
+            - urls
             - uri
+            - uris
             - path
+            - paths
     # RequireApiOrInternalTagRule — fully-qualified namespace PREFIXES whose
     # class-likes are exempt from @api/@internal classification. Generated and
     # managed trees cannot carry hand-authored tags, so list them here, e.g.:

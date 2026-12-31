@@ -12,6 +12,7 @@ use PhpParser\Node\NullableType;
 use PhpParser\Node\Param;
 use PhpParser\Node\Stmt\ClassMethod;
 use PhpParser\Node\Stmt\Function_;
+use PhpParser\Node\UnionType;
 use PHPStan\Analyser\Scope;
 use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleErrorBuilder;
@@ -49,10 +50,11 @@ use PHPStan\Rules\RuleErrorBuilder;
  * Both the credential name patterns and the ignore-substrings are configurable
  * via the constructor (wired from neon parameters) with sensible defaults baked in.
  *
- * Both default lists are matched case-insensitively as substrings of the
- * parameter name. DEFAULT_NAME_PATTERNS marks a name as a credential;
+ * Both default lists are matched case-insensitively. DEFAULT_NAME_PATTERNS marks a
+ * name as a credential wherever it appears, underscores aside;
  * DEFAULT_IGNORE_SUBSTRINGS marks one as already hashed, encoded or encrypted,
- * or as a URL or file-system path, and therefore not plaintext sensitive.
+ * or as a URL or file-system path, and only as whole words of the name
+ * (`secretUri`, not `securityPassword`).
  *
  * @implements Rule<FunctionLike>
  */
@@ -69,6 +71,7 @@ final readonly class RequireSensitiveParameterAttributeRule implements Rule
         'secret',
         'apiSecret',
         'privateKey',
+        'apiToken',
         'credential',
         'credentials',
     ];
@@ -77,12 +80,19 @@ final readonly class RequireSensitiveParameterAttributeRule implements Rule
     private const array DEFAULT_IGNORE_SUBSTRINGS = [
         'hash',
         'hashed',
+        'hashes',
         'encoded',
         'encrypted',
         'url',
+        'urls',
         'uri',
+        'uris',
         'path',
+        'paths',
     ];
+
+    /** The words of a camelCase or snake_case name; an acronym, plural or not, is one word. */
+    private const string WORD_PATTERN = '/[A-Z]{2,}s(?![a-z])|[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+/';
 
     /**
      * @var list<string>
@@ -96,14 +106,14 @@ final readonly class RequireSensitiveParameterAttributeRule implements Rule
 
     /**
      * @param list<string> $namePatterns     credential name substrings (case-insensitive); defaults baked in
-     * @param list<string> $ignoreSubstrings substrings marking already-hashed/encoded names; defaults baked in
+     * @param list<string> $ignoreSubstrings words marking already-hashed/encoded names; defaults baked in
      */
     public function __construct(
         array $namePatterns = self::DEFAULT_NAME_PATTERNS,
         array $ignoreSubstrings = self::DEFAULT_IGNORE_SUBSTRINGS,
     ) {
-        $this->namePatterns     = array_map(strtolower(...), $namePatterns);
-        $this->ignoreSubstrings = array_map(strtolower(...), $ignoreSubstrings);
+        $this->namePatterns     = array_map($this->joined(...), $namePatterns);
+        $this->ignoreSubstrings = array_map($this->words(...), $ignoreSubstrings);
     }
 
     public function getNodeType(): string
@@ -137,14 +147,13 @@ final readonly class RequireSensitiveParameterAttributeRule implements Rule
             return null;
         }
 
-        $paramName      = $param->var->name;
-        $paramNameLower = strtolower($paramName);
+        $paramName = $param->var->name;
 
-        if (!$this->nameLooksLikeCredential($paramNameLower)) {
+        if (!$this->nameLooksLikeCredential($this->joined($paramName))) {
             return null;
         }
 
-        if ($this->nameIsIgnored($paramNameLower)) {
+        if ($this->nameIsIgnored($this->words($paramName))) {
             return null;
         }
 
@@ -171,14 +180,29 @@ final readonly class RequireSensitiveParameterAttributeRule implements Rule
         ;
     }
 
-    private function nameLooksLikeCredential(string $paramNameLower): bool
+    /** Lower case with no underscores, so one pattern matches both naming styles. */
+    private function joined(string $name): string
     {
-        return array_any($this->namePatterns, static fn (string $pattern): bool => str_contains($paramNameLower, $pattern));
+        return strtolower(str_replace('_', '', $name));
     }
 
-    private function nameIsIgnored(string $paramNameLower): bool
+    /** The name's words, each bounded by underscores, so a substring of it is a run of whole words. */
+    private function words(string $name): string
     {
-        return array_any($this->ignoreSubstrings, static fn (string $ignore): bool => str_contains($paramNameLower, $ignore));
+        \Safe\preg_match_all(self::WORD_PATTERN, $name, $matches);
+        $words = $matches[0] ?? [];
+
+        return '_' . strtolower(implode('_', \is_array($words) ? array_filter($words, \is_string(...)) : [])) . '_';
+    }
+
+    private function nameLooksLikeCredential(string $joinedName): bool
+    {
+        return array_any($this->namePatterns, static fn (string $pattern): bool => str_contains($joinedName, $pattern));
+    }
+
+    private function nameIsIgnored(string $nameWords): bool
+    {
+        return array_any($this->ignoreSubstrings, static fn (string $ignore): bool => str_contains($nameWords, $ignore));
     }
 
     private function typeIsPlausiblePlaintext(Identifier|Node\Name|ComplexType|null $type): bool
@@ -199,6 +223,14 @@ final readonly class RequireSensitiveParameterAttributeRule implements Rule
             return $type->type instanceof Identifier && 'string' === strtolower($type->type->name);
         }
 
+        // A union with string in it, such as string|null, carries a plaintext string too.
+        if ($type instanceof UnionType) {
+            return array_any(
+                $type->types,
+                static fn (Node $member): bool => $member instanceof Identifier && 'string' === strtolower($member->name),
+            );
+        }
+
         return false;
     }
 
@@ -206,9 +238,8 @@ final readonly class RequireSensitiveParameterAttributeRule implements Rule
     {
         foreach ($param->attrGroups as $attrGroup) {
             foreach ($attrGroup->attrs as $attr) {
-                $name = $attr->name->toString();
-
-                if ('SensitiveParameter' === $name || str_ends_with($name, '\SensitiveParameter')) {
+                // The name arrives resolved: only the global class redacts.
+                if (0 === strcasecmp($attr->name->toString(), 'SensitiveParameter')) {
                     return true;
                 }
             }

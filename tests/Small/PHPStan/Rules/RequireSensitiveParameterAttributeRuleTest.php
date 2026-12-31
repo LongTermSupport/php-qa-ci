@@ -113,12 +113,12 @@ final class RequireSensitiveParameterAttributeRuleTest extends RuleTestCase
         $this->analyse(
             [__DIR__ . '/../../../assets/PHPStan/SensitiveParameter/CredentialForms.php'],
             [
-                $this->expected('securityPassword', 'ignoreWordInsideAnotherWord', 15),
-                $this->expected('curlSecret', 'ignoreWordInsideAnotherWord', 16),
-                $this->expected('password', 'nullableUnion', 20),
-                $this->expected('apiToken', 'apiTokens', 25),
-                $this->expected('api_token', 'apiTokens', 26),
-                $this->expected('secret', 'unimported', 31),
+                $this->expected('securityPassword', 'ignoreWordInsideAnotherWord', 14),
+                $this->expected('curlSecret', 'ignoreWordInsideAnotherWord', 15),
+                $this->expected('password', 'nullableUnion', 19),
+                $this->expected('apiToken', 'apiTokens', 24),
+                $this->expected('api_token', 'apiTokens', 25),
+                $this->expected('secret', 'unimported', 30),
             ],
         );
     }
