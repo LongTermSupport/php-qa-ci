@@ -35,6 +35,10 @@ final class ForbidInsecureFunctionsRuleTest extends TestCase
 
     private const string HASH = 'hash';
 
+    private const string WEAK = 'md5';
+
+    private const string ALGORITHM = 'algo';
+
     private ForbidInsecureFunctionsRule $rule;
 
     protected function setUp(): void
@@ -51,7 +55,7 @@ final class ForbidInsecureFunctionsRuleTest extends TestCase
     #[Test]
     public function aBrokenHashIsReportedWithThePasswordHashAdvice(): void
     {
-        $errors = $this->rule->processNode(new FuncCall(new Name('md5'), [new Arg(new Variable('v'))]), $this->scope());
+        $errors = $this->rule->processNode(new FuncCall(new Name(self::WEAK), [new Arg(new Variable('v'))]), $this->scope());
 
         self::assertCount(1, $errors);
         self::assertStringContainsString('SHA-256', $errors[0]->getMessage());
@@ -99,7 +103,7 @@ final class ForbidInsecureFunctionsRuleTest extends TestCase
     #[Test]
     public function hashWithAVariableAlgorithmIsNotReportedBecauseTheValueIsUnknown(): void
     {
-        $call = new FuncCall(new Name(self::HASH), [new Arg(new Variable('algo')), new Arg(new Variable('v'))]);
+        $call = new FuncCall(new Name(self::HASH), [new Arg(new Variable(self::ALGORITHM)), new Arg(new Variable('v'))]);
 
         self::assertSame([], $this->rule->processNode($call, $this->scope()), 'guessing would report code that may be correct');
     }
@@ -124,7 +128,7 @@ final class ForbidInsecureFunctionsRuleTest extends TestCase
     {
         $call = new FuncCall(new Name(self::HASH), [
             new Arg(new Variable('v'), name: new Identifier('data')),
-            new Arg(new String_('md5'), name: new Identifier('algo')),
+            new Arg(new String_(self::WEAK), name: new Identifier(self::ALGORITHM)),
         ]);
 
         self::assertCount(1, $this->rule->processNode($call, $this->scope()));
@@ -135,8 +139,8 @@ final class ForbidInsecureFunctionsRuleTest extends TestCase
     public function anotherNamedArgumentIsNotReadAsTheAlgorithm(): void
     {
         $call = new FuncCall(new Name(self::HASH), [
-            new Arg(new String_('md5'), name: new Identifier('data')),
-            new Arg(new String_('sha256'), name: new Identifier('algo')),
+            new Arg(new String_(self::WEAK), name: new Identifier('data')),
+            new Arg(new String_('sha256'), name: new Identifier(self::ALGORITHM)),
         ]);
 
         self::assertSame([], $this->rule->processNode($call, $this->scope()));
