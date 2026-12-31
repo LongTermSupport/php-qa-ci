@@ -77,6 +77,9 @@ final readonly class PhpArkitectTool implements ToolInterface
     /** What the phar prints once a check that found violations has finished. */
     private const string VIOLATIONS_REPORTED = 'violations detected!';
 
+    /** The summary of a check that gave no verdict, with how the phar ended. */
+    private const string CRASHED = 'PHPArkitect crashed (%s)';
+
     /** How much of a rule text a fallback slug keeps; the texts run to a full sentence. */
     private const int SLUG_MAX_LENGTH = 80;
 
@@ -169,7 +172,7 @@ final readonly class PhpArkitectTool implements ToolInterface
             $context->writeln("no violations, make your classes autoloadable: run 'composer dump-autoload'.");
             $context->writeln('');
 
-            return ToolResultDto::crashed(\sprintf('PHPArkitect crashed (%s)', $result->describeExit()));
+            return ToolResultDto::crashed(\sprintf(self::CRASHED, $result->describeExit()));
         }
 
         $context->writeIdentifier(self::IDENTIFIER);
@@ -219,7 +222,7 @@ final readonly class PhpArkitectTool implements ToolInterface
         $writer->clearScope(null);
 
         if ($result->exitCode > 1) {
-            return $this->agentCrash($writer, $terse, \sprintf('PHPArkitect crashed (%s)', $result->describeExit()), $runAt, $logPath);
+            return $this->agentCrash($writer, $terse, \sprintf(self::CRASHED, $result->describeExit()), $runAt, $logPath);
         }
 
         try {
@@ -229,7 +232,7 @@ final readonly class PhpArkitectTool implements ToolInterface
         }
 
         if (!$result->succeeded() && 0 === $parsed->violationCount()) {
-            return $this->agentCrash($writer, $terse, \sprintf('PHPArkitect crashed (%s)', $result->describeExit()), $runAt, $logPath);
+            return $this->agentCrash($writer, $terse, \sprintf(self::CRASHED, $result->describeExit()), $runAt, $logPath);
         }
 
         $locator = new ClassFileLocator($paths->srcDir);
