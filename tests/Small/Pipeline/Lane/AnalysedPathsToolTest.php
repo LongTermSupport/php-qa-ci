@@ -363,7 +363,7 @@ final class AnalysedPathsToolTest extends TestCase
 
         self::assertSame(ToolOutcomeEnum::Failed, $result->outcome);
         self::assertStringContainsString("withIgnoredPaths('src/Removed') names a path where nothing exists", $printed);
-        self::assertStringNotContainsString('withIgnoredPaths(self::ASSETS)', $printed);
+        self::assertStringNotContainsString("withIgnoredPaths('" . self::ASSETS . "')", $printed);
         self::assertStringContainsString(AnalysedPathsTool::IDENTIFIER, $printed);
         self::assertCount(3, $this->factory->processes->specs, 'two listings, then only the missing path is put to git');
     }
