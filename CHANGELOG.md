@@ -25,6 +25,12 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+### Changed — breaking
+
+- **New rule `phpqaci.unparsableReadAsEmpty`: a `json_validate()` failure may not be answered
+  with an empty array and nothing else.** Say what is wrong, throw, or return `null`. See
+  [docs/phpstan-rules/forbid-unparsable-read-as-empty.md](docs/phpstan-rules/forbid-unparsable-read-as-empty.md).
+
 ## 85.31.0 — 2026-12-31
 
 ### Changed — breaking

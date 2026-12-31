@@ -110,6 +110,9 @@
       "LTS\\PHPQA\\Tests\\Assets\\PHPStan\\SensitiveParameter\\": [
         "tests/assets/PHPStan/SensitiveParameter/"
       ],
+      "LTS\\PHPQA\\Tests\\Assets\\PHPStan\\UnparsableReadAsEmpty\\": [
+        "tests/assets/PHPStan/UnparsableReadAsEmpty/"
+      ],
       "LTS\\PHPQA\\Tests\\Assets\\PHPStan\\VariadicOverArrayParameter\\": [
         "tests/assets/PHPStan/VariadicOverArrayParameter/"
       ]
