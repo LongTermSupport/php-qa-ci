@@ -52,6 +52,21 @@ final readonly class NeonIncludeChain
     }
 
     /**
+     * What a key holds, written plainly or with the `!` suffix that replaces the merged value
+     * instead of adding to it. Plain NEON keeps the suffix as part of the key.
+     *
+     * @return list<mixed>
+     */
+    public function valuesOf(mixed $decoded, string $key): array
+    {
+        if (!\is_array($decoded)) {
+            return [];
+        }
+
+        return array_values(array_intersect_key($decoded, [$key => true, $key . '!' => true]));
+    }
+
+    /**
      * @param list<NeonRecordFileDto>  $files
      * @param list<string>             $problems
      * @param list<string>             $phpIncludes
@@ -153,21 +168,6 @@ final readonly class NeonIncludeChain
         }
 
         return $count;
-    }
-
-    /**
-     * What a key holds, written plainly or with the `!` suffix that replaces the merged value
-     * instead of adding to it. Plain NEON keeps the suffix as part of the key.
-     *
-     * @return list<mixed>
-     */
-    private function valuesOf(mixed $decoded, string $key): array
-    {
-        if (!\is_array($decoded)) {
-            return [];
-        }
-
-        return array_values(array_intersect_key($decoded, [$key => true, $key . '!' => true]));
     }
 
     private function display(string $path, string $root): string

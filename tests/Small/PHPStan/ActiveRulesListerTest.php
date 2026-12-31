@@ -394,6 +394,47 @@ final class ActiveRulesListerTest extends TestCase
         );
     }
 
+    /** Nette's `!` replaces rather than merges a key; PHPStan applies it all the same. */
+    public function testKeysWrittenWithTheMergeOverrideMarkAreListed(): void
+    {
+        $project = \LTS\PHPQA\Tests\Support\TempDir::create('phpqa-lister-bang');
+
+        try {
+            $project->write(self::PROJECT_NEON, <<<'NEON'
+                rules!:
+                    - LTS\PHPQA\Tests\Assets\ActiveRulesLister\FixtureProjectRule
+
+                services!:
+                    -
+                        class!: LTS\PHPQA\Tests\Assets\ActiveRulesLister\TaggedServiceRule
+                        tags!:
+                            - phpstan.rules.rule
+
+                parameters!:
+                    ignoreErrors!:
+                        # recorded reason
+                        - identifier: missingType.return
+                NEON);
+
+            $listing = new ActiveRulesLister(self::QA_CI_ROOT, new NullOutput())->list($project->path);
+        } finally {
+            $project->remove();
+        }
+
+        self::assertContains(
+            \LTS\PHPQA\Tests\Assets\ActiveRulesLister\FixtureProjectRule::class,
+            array_map(static fn (\LTS\PHPQA\PHPStan\Dto\ActiveRuleEntryDto $rule): string => $rule->ruleClass, $listing->rules),
+        );
+        self::assertContains(
+            'LTS\PHPQA\Tests\Assets\ActiveRulesLister\TaggedServiceRule',
+            array_map(static fn (\LTS\PHPQA\PHPStan\Dto\ActiveRuleEntryDto $rule): string => $rule->ruleClass, $listing->rules),
+        );
+        self::assertContains(
+            'missingType.return',
+            array_map(static fn (\LTS\PHPQA\PHPStan\Dto\ProjectRecordEntryDto $entry): ?string => $entry->identifier, $listing->projectRecord),
+        );
+    }
+
     public function testAnIncludeThatCannotBeFollowedIsAnError(): void
     {
         try {
