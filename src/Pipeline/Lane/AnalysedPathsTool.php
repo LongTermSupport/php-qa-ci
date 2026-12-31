@@ -37,6 +37,8 @@ final readonly class AnalysedPathsTool implements ToolInterface
 {
     public const string IDENTIFIER = RuleIdentifierInterface::PREFIX . '.analysedPaths';
 
+    private const string GIT = 'git';
+
     private const string PHP_EXTENSION = '.php';
 
     private const string PROJECT_CONFIG = 'qaConfig/qa.php';
@@ -114,7 +116,7 @@ final readonly class AnalysedPathsTool implements ToolInterface
     {
         $root    = rtrim($context->config->paths->projectRoot, self::SEPARATOR) . self::SEPARATOR;
         $listing = $context->processes->run(new ProcessSpecDto(
-            ['git', 'ls-files', '-z', '--cached', '--recurse-submodules'],
+            [self::GIT, 'ls-files', '-z', '--cached', '--recurse-submodules'],
             $context->config->paths->projectRoot,
             streamOutput: false,
         ));
@@ -194,7 +196,7 @@ final readonly class AnalysedPathsTool implements ToolInterface
         }
 
         return $context->processes->run(new ProcessSpecDto(
-            ['git', 'check-ignore', '--quiet', '--no-index', '--', $relative],
+            [self::GIT, 'check-ignore', '--quiet', '--no-index', '--', $relative],
             $context->config->paths->projectRoot,
             streamOutput: false,
         ))->succeeded();
@@ -234,7 +236,7 @@ final readonly class AnalysedPathsTool implements ToolInterface
     private function listing(ToolContext $context, string $directory): ProcessResultDto
     {
         return $context->processes->run(new ProcessSpecDto(
-            ['git', 'ls-files', '-z', '--cached', '--others', '--exclude-standard'],
+            [self::GIT, 'ls-files', '-z', '--cached', '--others', '--exclude-standard'],
             $directory,
             streamOutput: false,
         ));
