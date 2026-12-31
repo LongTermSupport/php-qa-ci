@@ -21,6 +21,7 @@ use PhpParser\NodeTraverser;
 use PhpParser\NodeVisitor\NameResolver;
 use PhpParser\Parser;
 use PhpParser\ParserFactory;
+use RecursiveCallbackFilterIterator;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use SplFileInfo;
@@ -180,7 +181,8 @@ final class Psr4Validator
                         $unresolvable = UnresolvablePath::is($fileInfo->getPathname());
                         $path         = $unresolvable ? UnresolvablePath::nominal($fileInfo->getPathname()) : (string)$fileInfo->getRealPath();
                         foreach ($this->ignorePatterns as $pattern) {
-                            if ($pattern->matches($path)) {
+                            // Either name: the walk's own may pass through a symlinked directory.
+                            if ($pattern->matches($path) || $pattern->matches($fileInfo->getPathname())) {
                                 $this->ignoredFiles[] = $path;
                                 continue 2;
                             }
@@ -234,18 +236,22 @@ final class Psr4Validator
      */
     private function getDirectoryIterator(string $realPath): SplHeap
     {
+        // The autoloader follows symlinked directories, so their files are checked too.
         $directoryIterator = new RecursiveDirectoryIterator(
             $realPath,
-            RecursiveDirectoryIterator::SKIP_DOTS
+            RecursiveDirectoryIterator::SKIP_DOTS | RecursiveDirectoryIterator::FOLLOW_SYMLINKS
         );
         $iterator          = new RecursiveIteratorIterator(
-            $directoryIterator,
+            new RecursiveCallbackFilterIterator(
+                $directoryIterator,
+                fn (SplFileInfo $item): bool => !$this->isRedundantLink($item, \Safe\realpath($realPath)),
+            ),
             RecursiveIteratorIterator::SELF_FIRST
         );
 
         return new class($iterator) extends SplHeap {
             /**
-             * @param RecursiveIteratorIterator<RecursiveDirectoryIterator> $iterator
+             * @param RecursiveIteratorIterator<RecursiveCallbackFilterIterator<mixed, mixed, RecursiveDirectoryIterator>> $iterator
              */
             public function __construct(RecursiveIteratorIterator $iterator)
             {
@@ -263,6 +269,33 @@ final class Psr4Validator
                 return strcmp((string)$item2->getRealPath(), (string)$item1->getRealPath());
             }
         };
+    }
+
+    /**
+     * A link to a directory inside the root, whose files are checked under their own path, or
+     * to one the walk is already inside, which followed would never end.
+     */
+    private function isRedundantLink(SplFileInfo $item, string $realRoot): bool
+    {
+        if (!$item->isLink() || !$item->isDir()) {
+            return false;
+        }
+
+        $target = (string)$item->getRealPath();
+        if (str_starts_with($target . '/', $realRoot . '/')) {
+            return true;
+        }
+
+        $directory = $item->getPathname();
+        do {
+            $child     = $directory;
+            $directory = \dirname($directory);
+            if (\Safe\realpath($directory) === $target) {
+                return true;
+            }
+        } while ($child !== $directory);
+
+        return false;
     }
 
     private function check(string $absPathRoot, string $namespaceRoot, SplFileInfo $fileInfo): void
