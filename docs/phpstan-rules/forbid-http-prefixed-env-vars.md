@@ -14,6 +14,12 @@ parameters:
     api_key: '%env(HTTP_API_KEY)%'
 ```
 
+A `.env` line counts when indented or prefixed with `export`, and an `env(HTTP_X)` parameter key
+counts quoted or not. Each analysed file declares the files read as dependencies, so a change to
+one is seen by a run with a warm result cache. The exception is a newly created file named
+other than `.env`, `.env.local`, `.env.dev`, `.env.test` or `.env.prod`: it is seen once
+something else has the project analysed again.
+
 The rule skips itself entirely on a project with neither `symfony/dependency-injection` nor
 `symfony/dotenv` installed, so it costs a non-Symfony project nothing and cannot be forgotten on a
 project that later adds Symfony.

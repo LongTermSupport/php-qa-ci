@@ -28,6 +28,7 @@ the release and its tag. The full rules are in
 ### Changed — breaking
 
 - **`phpqaci.psr4Validate` checks symlinked directories, and the shipped ignore list skips only `tests/Asset/` and `tests/Assets/`, so it can newly fail a project that passed.** A wrong namespace behind a symlink, or in a file such as `tests/AssetManagerTest.php`, was not reported.
+- **`phpqaci.httpPrefixedEnvVars` reports quoted `'env(HTTP_X)'` keys and indented or `export` lines in `.env` files, and can newly fail a project that passed.** A change to `config/` or a `.env` file is now seen through PHPStan's result cache; a warm run kept the old verdict.
 - **The Twig Lint lane fails when `bin/console` cannot list its commands, and can newly fail a run that passed.** A console that crashed was read as one with no `lint:twig`, so no template was linted.
 - **The strict types lane and `phpqaci.missingStrictTypes` fail a file that declares `strict_types=0`, and the lane one that only mentions `strict_types`, and can newly fail a project that passed.** The lane leaves a `=0` declaration for you to change.
 

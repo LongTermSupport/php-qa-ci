@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace LTS\PHPQA\PHPStan\Rules;
 
 use PhpParser\Node;
+use PHPStan\Analyser\DependencyTracker;
 use PHPStan\Analyser\Scope;
 use PHPStan\Node\FileNode;
 use PHPStan\Rules\Rule;
@@ -67,19 +68,23 @@ final class ForbidHttpPrefixedEnvVarsRule implements Rule
     }
 
     /**
+     * @param Scope&DependencyTracker $scope
+     *
      * @return list<\PHPStan\Rules\IdentifierRuleError>
      */
     public function processNode(Node $node, Scope $scope): array
     {
+        if (!$this->symfonyEnvCarveOutApplies()) {
+            return [];
+        }
+
+        $this->trackScannedFiles($scope);
+
         if ($this->alreadyScanned) {
             return [];
         }
 
         $this->alreadyScanned = true;
-
-        if (!$this->symfonyEnvCarveOutApplies()) {
-            return [];
-        }
 
         $offenders = [
             ...$this->scanConfigDir($this->projectRoot . '/config'),
@@ -107,6 +112,24 @@ final class ForbidHttpPrefixedEnvVarsRule implements Rule
         }
 
         return $errors;
+    }
+
+    /**
+     * PHPStan's result cache follows PHP files only, so each analysed file declares what else the
+     * verdict depends on: a change to it, or its creation, has the files analysed again.
+     */
+    private function trackScannedFiles(DependencyTracker $tracker): void
+    {
+        $tracker->trackDirectoryDependency($this->projectRoot . '/config');
+
+        // Dotenv's usual names, so that creating one is seen, then whatever else is there.
+        $usual = array_map(
+            fn (string $name): string => $this->projectRoot . '/' . $name,
+            ['.env', '.env.local', '.env.dev', '.env.test', '.env.prod'],
+        );
+        foreach (array_unique([...$usual, ...$this->findEnvFilePaths($this->projectRoot)]) as $path) {
+            $tracker->trackFileDependency($path);
+        }
     }
 
     /**
@@ -157,7 +180,7 @@ final class ForbidHttpPrefixedEnvVarsRule implements Rule
                     }
                 }
 
-                foreach ($this->matchAllGroup1('/env\(([A-Za-z_]\w*)\):/', $lineContent) as $name) {
+                foreach ($this->matchAllGroup1('/env\(([A-Za-z_]\w*)\)[\'"]?\s*:/', $lineContent) as $name) {
                     if (str_starts_with($name, 'HTTP_')) {
                         $offenders[] = [$path, $lineNumber, $name];
                     }
@@ -182,17 +205,9 @@ final class ForbidHttpPrefixedEnvVarsRule implements Rule
         foreach ($this->findEnvFilePaths($projectRoot) as $path) {
             $lines = explode("\n", \Safe\file_get_contents($path));
             foreach ($lines as $lineIndex => $lineContent) {
-                if (1 !== \Safe\preg_match('/^HTTP_\w*=/', $lineContent, $matches)) {
-                    continue;
+                foreach ($this->matchAllGroup1('/^\s*(?:export\s+)?(HTTP_\w*)=/', $lineContent) as $name) {
+                    $offenders[] = [$path, $lineIndex + 1, $name];
                 }
-
-                // \Safe\preg_match's stub types $matches loosely (unlike PHPStan core's
-                // conditional-return narrowing for native preg_match); a 1 === return
-                // GUARANTEES $matches[0] is the matched string — mirrors the identical,
-                // established narrowing in Markdown/LinksChecker.php::getLinks().
-                /** @var array<int|string, string> $matches */
-                $name        = substr($matches[0], 0, -1);
-                $offenders[] = [$path, $lineIndex + 1, $name];
             }
         }
 
