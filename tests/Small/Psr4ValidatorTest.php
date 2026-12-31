@@ -143,6 +143,41 @@ final class Psr4ValidatorTest extends TestCase
         }
     }
 
+    /** A second name for a directory already under the root adds no file to check. */
+    public function testALinkToADirectoryInsideTheRootIsNotWalkedAgain(): void
+    {
+        $project = TempDir::create('phpqa-psr4-alias');
+
+        try {
+            $project->write(self::COMPOSER_FILE, self::PROBE_PSR4);
+            $project->write('src/New/One.php', "<?php\n\nnamespace Probe\\New;\n\nfinal class One\n{\n}\n");
+            \Safe\symlink('New', $project->path . '/src/Old');
+            $validator = new Psr4Validator([], $project->path, Helper::getComposerJsonDecoded($project->path . self::COMPOSER_JSON));
+
+            self::assertSame([], $validator->main());
+        } finally {
+            $project->remove();
+        }
+    }
+
+    /** An ignore pattern names the path the walk used, even where that is a link to somewhere else. */
+    public function testASymlinkedAssetDirectoryIsStillIgnored(): void
+    {
+        $project = TempDir::create('phpqa-psr4-linked-assets');
+
+        try {
+            $project->write(self::COMPOSER_FILE, '{"autoload-dev": {"psr-4": {"Probe\\\": "tests/"}}}');
+            $project->write('fixtures/Broken.php', "<?php\n\nnamespace Elsewhere;\n");
+            $project->write('tests/.keep', '');
+            \Safe\symlink('../fixtures', $project->path . '/tests/Assets');
+            $validator = new Psr4Validator($this->loadShippedDefaultIgnoreList(), $project->path, Helper::getComposerJsonDecoded($project->path . self::COMPOSER_JSON));
+
+            self::assertSame([], $validator->main());
+        } finally {
+            $project->remove();
+        }
+    }
+
     /** Links back into their own ancestors, directly or through each other, are walked once. */
     public function testSymlinkLoopsEndTheWalk(): void
     {
@@ -150,18 +185,16 @@ final class Psr4ValidatorTest extends TestCase
 
         try {
             $project->write(self::COMPOSER_FILE, self::PROBE_PSR4);
-            $project->write('src/A/One.php', "<?php\n\nnamespace Probe\\A;\n\nfinal class One\n{\n}\n");
-            $project->write('src/B/Two.php', "<?php\n\nnamespace Probe\\B;\n\nfinal class Two\n{\n}\n");
-            \Safe\symlink('.', $project->path . '/src/A/Self');
-            \Safe\symlink('../B', $project->path . '/src/A/ToB');
-            \Safe\symlink('../A', $project->path . '/src/B/ToA');
+            $project->write('src/.keep', '');
+            $project->write('a/One.php', "<?php\n\nnamespace Probe\\A;\n\nfinal class One\n{\n}\n");
+            $project->write('b/Two.php', "<?php\n\nnamespace Probe\\A\\ToB;\n\nfinal class Two\n{\n}\n");
+            \Safe\symlink('../a', $project->path . '/src/A');
+            \Safe\symlink('.', $project->path . '/a/Self');
+            \Safe\symlink('../b', $project->path . '/a/ToB');
+            \Safe\symlink('../a', $project->path . '/b/ToA');
             $validator = new Psr4Validator([], $project->path, Helper::getComposerJsonDecoded($project->path . self::COMPOSER_JSON));
 
-            $errors = $validator->main();
-
-            // Only the two files seen through the other's link disagree with their path.
-            self::assertArrayHasKey('PSR-4 Errors:', $errors);
-            self::assertCount(2, $errors['PSR-4 Errors:']['Probe\\'] ?? []);
+            self::assertSame([], $validator->main());
         } finally {
             $project->remove();
         }
