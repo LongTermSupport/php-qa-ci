@@ -59,6 +59,16 @@ final class RequireDeclareStrictTypesRuleTest extends RuleTestCase
         );
     }
 
+    /** `strict_types=0` turns the checks off as surely as no declaration does. */
+    #[Test]
+    public function fileDeclaringStrictTypesOffIsFlagged(): void
+    {
+        $this->analyse(
+            [__DIR__ . '/../../../assets/PHPStan/StrictTypes/DeclaresStrictTypesOff.php'],
+            [[self::MISSING_MESSAGE, 3]],
+        );
+    }
+
     protected function getRule(): Rule
     {
         return new RequireDeclareStrictTypesRule();
