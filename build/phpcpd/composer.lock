@@ -8,16 +8,16 @@
     "packages": [
         {
             "name": "phpcpd-next/phpcpd",
-            "version": "v2.0",
+            "version": "v2.0.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/phpcpd-next/phpcpd.git",
-                "reference": "a975e5094e3639054bd54d24b2b894e14cf683f5"
+                "reference": "b37130013a23f1ba62f375e55f60677069efea3f"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/phpcpd-next/phpcpd/zipball/a975e5094e3639054bd54d24b2b894e14cf683f5",
-                "reference": "a975e5094e3639054bd54d24b2b894e14cf683f5",
+                "url": "https://api.github.com/repos/phpcpd-next/phpcpd/zipball/b37130013a23f1ba62f375e55f60677069efea3f",
+                "reference": "b37130013a23f1ba62f375e55f60677069efea3f",
                 "shasum": ""
             },
             "require": {
@@ -72,8 +72,18 @@
                 "issues": "https://github.com/phpcpd-next/phpcpd/issues",
                 "source": "https://github.com/phpcpd-next/phpcpd"
             },
-            "time": "2026-09-15T20:06:09+00:00",
-            "published-time": "2026-09-15T20:08:47+00:00"
+            "funding": [
+                {
+                    "url": "https://github.com/lucianofedericopereira",
+                    "type": "github"
+                },
+                {
+                    "url": "https://ko-fi.com/lucianofedericopereira",
+                    "type": "ko_fi"
+                }
+            ],
+            "time": "2026-12-12T14:02:48+00:00",
+            "published-time": "2026-12-12T14:04:02+00:00"
         }
     ],
     "packages-dev": [],
