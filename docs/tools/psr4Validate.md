@@ -18,7 +18,8 @@ up only when code autoloads the class and gets a fatal error. The check reads th
 
 ## What it checks
 
-For each PHP file under a PSR-4 root:
+For each PHP file under a PSR-4 root, including those in symlinked directories (a link back to
+a directory containing it is not followed):
 
 - **The namespace.** The file is parsed with `nikic/php-parser`, and its first named
   namespace declaration, `namespace X;` or `namespace X { ... }`, must be the one the file's directory

@@ -21,6 +21,7 @@ use PhpParser\NodeTraverser;
 use PhpParser\NodeVisitor\NameResolver;
 use PhpParser\Parser;
 use PhpParser\ParserFactory;
+use RecursiveCallbackFilterIterator;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use SplFileInfo;
@@ -234,18 +235,22 @@ final class Psr4Validator
      */
     private function getDirectoryIterator(string $realPath): SplHeap
     {
+        // The autoloader follows symlinked directories, so their files are checked too.
         $directoryIterator = new RecursiveDirectoryIterator(
             $realPath,
-            RecursiveDirectoryIterator::SKIP_DOTS
+            RecursiveDirectoryIterator::SKIP_DOTS | RecursiveDirectoryIterator::FOLLOW_SYMLINKS
         );
         $iterator          = new RecursiveIteratorIterator(
-            $directoryIterator,
+            new RecursiveCallbackFilterIterator(
+                $directoryIterator,
+                fn (SplFileInfo $item): bool => !$this->linksToAnAncestor($item),
+            ),
             RecursiveIteratorIterator::SELF_FIRST
         );
 
         return new class($iterator) extends SplHeap {
             /**
-             * @param RecursiveIteratorIterator<RecursiveDirectoryIterator> $iterator
+             * @param RecursiveIteratorIterator<RecursiveCallbackFilterIterator<mixed, mixed, RecursiveDirectoryIterator>> $iterator
              */
             public function __construct(RecursiveIteratorIterator $iterator)
             {
@@ -263,6 +268,26 @@ final class Psr4Validator
                 return strcmp((string)$item2->getRealPath(), (string)$item1->getRealPath());
             }
         };
+    }
+
+    /** A link to a directory the walk is already inside, which followed would never end. */
+    private function linksToAnAncestor(SplFileInfo $item): bool
+    {
+        if (!$item->isLink() || !$item->isDir()) {
+            return false;
+        }
+
+        $target    = $item->getRealPath();
+        $directory = $item->getPathname();
+        do {
+            $child     = $directory;
+            $directory = \dirname($directory);
+            if (\Safe\realpath($directory) === $target) {
+                return true;
+            }
+        } while ($child !== $directory);
+
+        return false;
     }
 
     private function check(string $absPathRoot, string $namespaceRoot, SplFileInfo $fileInfo): void
