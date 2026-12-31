@@ -31,6 +31,9 @@ the release and its tag. The full rules are in
   fail a run that passed.** Self-describing prose went unreported after a four-backtick fence
   holding a triple-backtick line, when hard-wrapped in a `>` blockquote, and after a
   double-backtick span holding a backtick.
+- **`phpqaci.documentedQaCommands` reads quoted words and an absolute path to `qa`, and can newly
+  fail a run that passed.** A refused token in `qa -t "allCs"`, `/srv/app/bin/qa -t allCs` or after
+  `-p 'src'` was not reported.
 
 ### Fixed
 
