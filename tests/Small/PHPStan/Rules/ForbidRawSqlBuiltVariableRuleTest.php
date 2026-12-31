@@ -1,0 +1,80 @@
+<?php
+
+declare(strict_types=1);
+
+namespace LTS\PHPQA\Tests\Small\PHPStan\Rules;
+
+use LTS\PHPQA\PHPStan\Rules\ForbidRawSqlBuiltVariableRule;
+use LTS\PHPQA\PHPStan\Rules\ForbidRawSqlRule;
+use LTS\PHPQA\PHPStan\Rules\RawSqlBuiltVariableCollector;
+use LTS\PHPQA\PHPStan\Rules\RawSqlVariableCallCollector;
+use PHPStan\Rules\Rule;
+use PHPStan\Testing\RuleTestCase;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Small;
+use PHPUnit\Framework\Attributes\Test;
+
+/**
+ * @extends RuleTestCase<ForbidRawSqlBuiltVariableRule>
+ *
+ * @internal
+ */
+#[CoversClass(ForbidRawSqlBuiltVariableRule::class)]
+#[CoversClass(RawSqlBuiltVariableCollector::class)]
+#[CoversClass(RawSqlVariableCallCollector::class)]
+#[Small]
+final class ForbidRawSqlBuiltVariableRuleTest extends RuleTestCase
+{
+    /** Each flagged line of the fixture: the method it calls, the variable and where that was built. */
+    private const array FLAGGED = [
+        20 => ['query', 'sql', 19],
+        26 => ['prepare', 'interpolated', 25],
+        28 => ['exec', 'formatted', 27],
+        31 => ['query', 'joined', 29],
+    ];
+
+    #[Test]
+    public function aStatementBuiltInAVariableBeforehandIsFlagged(): void
+    {
+        $expected = [];
+        foreach (self::FLAGGED as $line => [$method, $variable, $builtOn]) {
+            $expected[] = [
+                \sprintf(
+                    'SQL built from strings in $%s (line %d) and passed to %s() is banned (OWASP A03 SQL Injection). '
+                    . 'Use parameterised queries with placeholders instead. '
+                    . 'See docs/phpstan-rules/forbid-raw-sql.md for safe alternatives.',
+                    $variable,
+                    $builtOn,
+                    $method,
+                ),
+                $line,
+            ];
+        }
+
+        $fixture = __DIR__ . '/../../../assets/PHPStan/RawSqlBuiltVariable/RawSqlBuiltVariable.php';
+        require_once $fixture;
+
+        $this->analyse([$fixture], $expected);
+    }
+
+    #[Test]
+    public function theRuleAndItsCollectorsAreInTheDefaultSet(): void
+    {
+        $neon = \Safe\file_get_contents(__DIR__ . '/../../../../rules-default.neon');
+
+        self::assertStringContainsString('    - ' . ForbidRawSqlBuiltVariableRule::class . "\n", $neon);
+        self::assertStringContainsString('class: ' . RawSqlBuiltVariableCollector::class . "\n", $neon);
+        self::assertStringContainsString('class: ' . RawSqlVariableCallCollector::class . "\n", $neon);
+        self::assertSame(ForbidRawSqlRule::IDENTIFIER, ForbidRawSqlBuiltVariableRule::IDENTIFIER);
+    }
+
+    protected function getRule(): Rule
+    {
+        return new ForbidRawSqlBuiltVariableRule();
+    }
+
+    protected function getCollectors(): array
+    {
+        return [new RawSqlBuiltVariableCollector(), new RawSqlVariableCallCollector()];
+    }
+}
