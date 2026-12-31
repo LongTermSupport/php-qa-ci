@@ -109,10 +109,10 @@ final class WorkflowPhpVersionDetectorTest extends TestCase
     #[Test]
     public function anArmAssignmentInSingleQuotesOrNoneIsNotADefault(): void
     {
-        foreach (["'8.4'", '8.4'] as $value) {
-            $yaml = str_replace('PHP_VERSION="8.4"' . "\n            else", 'PHP_VERSION=' . $value . "\n            else", self::CHAIN_CURRENT);
+        foreach (["PHP_VERSION='8.4'", 'PHP_VERSION=8.4', 'export PHP_VERSION="8.4"'] as $assignment) {
+            $yaml = str_replace('PHP_VERSION="8.4"' . "\n            else", $assignment . "\n            else", self::CHAIN_CURRENT);
 
-            self::assertSame([], $this->detector->check($yaml, self::PHP_MAJOR_MINOR), $value);
+            self::assertSame([], $this->detector->check($yaml, self::PHP_MAJOR_MINOR), $assignment);
         }
     }
 }

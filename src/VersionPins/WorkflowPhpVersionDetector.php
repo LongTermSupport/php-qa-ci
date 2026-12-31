@@ -28,7 +28,7 @@ final readonly class WorkflowPhpVersionDetector
 
     private const string DEFAULT_PATTERN = '/^\s*(?:export[ \t]+)?PHP_VERSION=["\']?(\d+\.\d+)["\']?(?:[ \t]+#.*)?\s*$/m';
 
-    private const string CHAIN_ARM_ASSIGNMENT_PATTERN = '/== \*"(\d+\.\d+)"\* \]\]; then\s*\n\s*PHP_VERSION=["\']?(\d+\.\d+)/';
+    private const string CHAIN_ARM_ASSIGNMENT_PATTERN = '/== \*"(\d+\.\d+)"\* \]\]; then\s*\n\s*(?:export[ \t]+)?PHP_VERSION=["\']?(\d+\.\d+)/';
 
     /**
      * @param string $workflowYaml    a workflow file's contents
