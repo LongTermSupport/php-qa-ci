@@ -25,6 +25,10 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+### Changed — breaking
+
+- **`phpqaci.rawSql` reports statements built by `implode()`, `join()`, `str_replace()` or `strtr()`, and ones built in a local variable before the call, and can newly fail a project that passed.**
+
 ## 85.25.0 — 2026-12-31
 
 ### Added

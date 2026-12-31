@@ -61,11 +61,11 @@ final readonly class ForbidRawSqlRule implements Rule
     private const array SQL_PARAMETERS = ['query', 'sql', 'statement'];
 
     /**
-     * The functions that format a string, by their last name part, so Safe's count too.
+     * The functions that build a string from parts, by their last name part, so Safe's count too.
      *
      * @var list<string>
      */
-    private const array FORMATTERS = ['sprintf', 'vsprintf'];
+    private const array BUILDERS = ['implode', 'join', 'sprintf', 'str_replace', 'strtr', 'vsprintf'];
 
     public function getNodeType(): string
     {
@@ -81,12 +81,8 @@ final readonly class ForbidRawSqlRule implements Rule
             return [];
         }
 
-        if (!$this->takesSql($node, strtolower($node->name->toString()), $scope)) {
-            return [];
-        }
-
-        $sql = $this->sqlArgument($node);
-        if (!$sql instanceof Arg || !$this->buildsSql($sql->value)) {
+        $sql = $this->statementOf($node, $node->name->toString(), $scope);
+        if (!$sql instanceof Arg || !self::buildsSql($sql->value)) {
             return [];
         }
 
@@ -100,6 +96,26 @@ final readonly class ForbidRawSqlRule implements Rule
                 ),
             )->identifier(self::IDENTIFIER)->build(),
         ];
+    }
+
+    /** The argument that is the statement, when the call is a database object's SQL method. */
+    public function statementOf(MethodCall $call, string $method, Scope $scope): ?Arg
+    {
+        return $this->takesSql($call, strtolower($method), $scope) ? $this->sqlArgument($call) : null;
+    }
+
+    /** Whether the expression puts a statement together out of strings, at any depth. */
+    public static function buildsSql(Node $node): bool
+    {
+        return new NodeFinder()->findFirst(
+            $node,
+            static fn (Node $n): bool => $n instanceof Concat
+                || $n instanceof AppendAssign
+                || $n instanceof InterpolatedString
+                || ($n instanceof FuncCall
+                    && $n->name instanceof Name
+                    && \in_array(strtolower($n->name->getLast()), self::BUILDERS, true)),
+        ) instanceof Node;
     }
 
     /**
@@ -143,19 +159,5 @@ final readonly class ForbidRawSqlRule implements Rule
         $receiver = TypeCombinator::removeFalsey($scope->getType($call->var));
 
         return TypeCombinator::union(...$types)->isSuperTypeOf($receiver)->yes();
-    }
-
-    /** Whether the expression puts a statement together out of strings, at any depth. */
-    private function buildsSql(Node $node): bool
-    {
-        return new NodeFinder()->findFirst(
-            $node,
-            static fn (Node $n): bool => $n instanceof Concat
-                || $n instanceof AppendAssign
-                ||$n instanceof InterpolatedString
-                || ($n instanceof FuncCall
-                    && $n->name instanceof Name
-                    && \in_array(strtolower($n->name->getLast()), self::FORMATTERS, true)),
-        ) instanceof Node;
     }
 }

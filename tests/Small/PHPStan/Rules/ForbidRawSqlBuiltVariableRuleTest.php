@@ -22,6 +22,8 @@ use PHPUnit\Framework\Attributes\Test;
 #[CoversClass(ForbidRawSqlBuiltVariableRule::class)]
 #[CoversClass(RawSqlBuiltVariableCollector::class)]
 #[CoversClass(RawSqlVariableCallCollector::class)]
+#[\PHPUnit\Framework\Attributes\UsesClass(ForbidRawSqlRule::class)]
+#[\PHPUnit\Framework\Attributes\UsesClass(\LTS\PHPQA\PHPStan\Rules\ClassNameVariableWriteCollector::class)]
 #[Small]
 final class ForbidRawSqlBuiltVariableRuleTest extends RuleTestCase
 {
@@ -52,6 +54,9 @@ final class ForbidRawSqlBuiltVariableRuleTest extends RuleTestCase
         }
 
         $fixture = __DIR__ . '/../../../assets/PHPStan/RawSqlBuiltVariable/RawSqlBuiltVariable.php';
+        // ForbidRawSqlRuleTest's DBAL stand-in, loaded before PHPStan can cache the name as
+        // unknown for the rest of the test process.
+        require_once __DIR__ . '/../../../assets/PHPStan/RawSql/RawSql.php';
         require_once $fixture;
 
         $this->analyse([$fixture], $expected);
