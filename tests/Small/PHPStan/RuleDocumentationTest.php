@@ -236,6 +236,35 @@ final class RuleDocumentationTest extends TestCase
     }
 
     /**
+     * A "No `x`" line claims `x` is reported, so its page has to say so: in the title or under
+     * "What fires". What follows a `;` is the correct construction, not a ban.
+     */
+    public function testAnIndexLineBansNothingItsPageDoesNotSayFires(): void
+    {
+        $index  = \Safe\file_get_contents(self::INDEX);
+        $row    = '#^\| `phpqaci\.\w+`.*\| \[(No .+)\]\(([a-z0-9-]+\.md)\)\s*\|#m';
+        $titles = $this->matchAllGroup($row, $index, 1);
+        $pages  = $this->matchAllGroup($row, $index, 2);
+        self::assertNotEmpty($titles);
+
+        $overstated = [];
+        foreach ($titles as $position => $title) {
+            $page = $pages[$position];
+            $text = \Safe\file_get_contents(\dirname(self::INDEX) . '/' . $page);
+            $says = explode("\n", $text, 2)[0]
+                . implode('', $this->matchAllGroup('#^\#\# What (?:fires|it requires)\n(.*?)(?=^\#\# |\z)#ms', $text, 1));
+
+            foreach ($this->matchAllGroup('#`([^`]+)`#', explode(';', $title)[0], 1) as $code) {
+                if (!str_contains($says, $code)) {
+                    $overstated[] = $page . ': ' . $code;
+                }
+            }
+        }
+
+        self::assertSame([], $overstated, "Index lines banning what the page does not say fires:\n" . implode("\n", $overstated));
+    }
+
+    /**
      * Which of the given identifiers reach no page from the index at $repoRoot.
      *
      * Takes the root so the guard can be pointed at a fixture and shown to fire; a check
