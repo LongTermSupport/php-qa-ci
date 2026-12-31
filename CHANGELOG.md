@@ -27,6 +27,10 @@ the release and its tag. The full rules are in
 
 ### Changed — breaking
 
+- **`phpqaci.versionPins` reads pins however they are spelled, and can newly fail a run that
+  passed.** A stale `SYMFONY_PHPUNIT_VERSION` with `value` first, single quotes or a commented-out
+  pin before it, a workflow default such as `PHP_VERSION='8.3'` or one with a trailing comment,
+  and a phase group only named in a comment after a command were not reported.
 - **`phpqaci.docsProse` reads blockquotes, fences and code spans as Markdown does, and can newly
   fail a run that passed.** Self-describing prose went unreported after a four-backtick fence
   holding a triple-backtick line, when hard-wrapped in a `>` blockquote, and after a
