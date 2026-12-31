@@ -7,6 +7,7 @@ namespace LTS\PHPQA\Pipeline\Lane;
 use Exception;
 use LTS\PHPQA\Helper;
 use LTS\PHPQA\PHPStan\Rules\RuleIdentifierInterface;
+use LTS\PHPQA\Pipeline\Lane\ComposerChecks\AuditIgnoreExpiryChecker;
 use LTS\PHPQA\Pipeline\Lane\ComposerChecks\CooldownPolicyChecker;
 use LTS\PHPQA\Pipeline\Lane\ComposerChecks\CooldownReport;
 use LTS\PHPQA\Pipeline\Lane\ComposerChecks\NestedManifestSelector;
@@ -20,11 +21,12 @@ use LTS\PHPQA\Pipeline\Tool\ToolInterface;
 use Symfony\Component\Process\ExecutableFinder;
 
 /**
- * Composer hygiene, in six steps: `composer diagnose` (informational, never
+ * Composer hygiene, in seven steps: `composer diagnose` (informational, never
  * fails), the cooldown policy check (config.policy.cooldown and the installed
  * Composer; report-only until withComposerCooldownEnforced(true); it covers every
  * nested composer.json the project's git file list holds, bar ignored and
- * unanalysed paths), `composer audit` against the lock file (a known advisory fails the
+ * unanalysed paths), every advisory exception in composer.json carries an expiry
+ * that has not passed, `composer audit` against the lock file (a known advisory fails the
  * lane; abandoned packages are reported; off with withComposerAudit(false)),
  * no `suggest` entry may name a package the project already requires, the
  * composer.json must be normalised by the shipped composer-normalize PHAR (a
@@ -62,6 +64,7 @@ final readonly class ComposerChecksTool implements ToolInterface
         private ClockInterface $clock = new SystemClock(),
         private ProjectFilesInterface $files = new GitProjectFiles(),
         private NestedManifestSelector $nestedManifests = new NestedManifestSelector(),
+        private AuditIgnoreExpiryChecker $advisoryExceptions = new AuditIgnoreExpiryChecker(),
     ) {
     }
 
@@ -90,6 +93,11 @@ final readonly class ComposerChecksTool implements ToolInterface
         }
 
         $pending = $this->cooldownStep($context, $composer);
+
+        $expired = $this->advisoryExceptionsStep($context);
+        if (null !== $expired) {
+            return $this->failed($context, $pending, $expired);
+        }
 
         $context->writeln('');
         $context->writeln('');
@@ -223,6 +231,45 @@ final readonly class ComposerChecksTool implements ToolInterface
         }
 
         return $this->enforcementOutcome($context, \sprintf('%d Composer cooldown finding(s)', $findings));
+    }
+
+    /**
+     * Every advisory exception in the root manifest carries an expiry that has
+     * not passed. Run whether or not the audit is, as it reads the manifest
+     * alone; an unreadable manifest is reported by the steps around it.
+     *
+     * @return ?string the summary that fails the lane
+     */
+    private function advisoryExceptionsStep(ToolContext $context): ?string
+    {
+        $manifest = $this->readManifest($context->config->paths->projectRoot . self::COMPOSER_JSON);
+        if (\is_string($manifest)) {
+            return null;
+        }
+
+        $report = $this->advisoryExceptions->check($manifest, gmdate('Y-m-d', $this->clock->now()));
+        foreach ($report->warnings as $warning) {
+            $context->writeln('');
+            $context->writeln('WARNING: ' . $warning);
+        }
+
+        if ([] === $report->problems) {
+            return null;
+        }
+
+        $context->writeln('');
+        $context->writeln('ERROR: composer.json passes over security advisories without a current expiry:');
+        $context->writeln('');
+        foreach ($report->problems as $problem) {
+            $context->writeln(self::LIST_ITEM . $problem);
+        }
+
+        $context->writeln('');
+        $context->writeln('TO FIX: update the affected package and delete the entry. Where no patched release');
+        $context->writeln('exists, give the entry a reason that starts with the date it is to be looked at');
+        $context->writeln('again: "expires:YYYY-MM-DD; why, and where the real fix is tracked".');
+
+        return \sprintf('%d advisory exception(s) without a current expiry', \count($report->problems));
     }
 
     /**
@@ -409,7 +456,7 @@ final readonly class ComposerChecksTool implements ToolInterface
         $context->writeln('  - Update the affected package to a patched release and commit composer.lock:');
         $context->writeln('        composer update <vendor/package> --with-all-dependencies');
         $context->writeln('  - If no patched release exists yet, pin an explicit exception in composer.json');
-        $context->writeln('    under config.audit.ignore with the advisory id and a comment saying why.');
+        $context->writeln('    under config.policy.advisories.ignore-id: the advisory id, and "expires:YYYY-MM-DD; why".');
         $context->writeln('  - An abandoned package is reported, not failed: plan its replacement.');
         $context->writeln('  - Offline builds: ->withComposerAudit(false) in qaConfig/qa.php, or');
         $context->writeln('    useComposerAudit=0 for one run.');

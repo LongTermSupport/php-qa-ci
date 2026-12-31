@@ -1,0 +1,119 @@
+<?php
+
+declare(strict_types=1);
+
+namespace LTS\PHPQA\Pipeline\Lane\ComposerChecks;
+
+use DateInterval;
+use DateTimeImmutable;
+use LTS\PHPQA\Pipeline\Lane\ComposerChecks\Dto\AuditIgnoreReportDto;
+
+/**
+ * Holds every entry that makes Composer pass over a security advisory to an
+ * expiry: its reason starts `expires:YYYY-MM-DD;`, so an exception meant to be
+ * temporary cannot quietly become permanent. Covers `config.audit` and the
+ * `config.policy.advisories` keys that replace it. A list entry carries no
+ * reason, so it fails.
+ *
+ * @internal
+ */
+final readonly class AuditIgnoreExpiryChecker
+{
+    /** How far ahead of its date an exception is mentioned. */
+    private const string NOTICE = 'P14D';
+
+    /** The `config` paths whose entries are advisory exceptions. */
+    private const array SECTIONS = [
+        ['audit', 'ignore'],
+        ['audit', 'ignore-severity'],
+        ['policy', 'advisories', 'ignore-id'],
+        ['policy', 'advisories', 'ignore'],
+        ['policy', 'advisories', 'ignore-severity'],
+    ];
+
+    /** The key that holds the reason where an entry is an object. */
+    private const string REASON = 'reason';
+
+    /** A date, a semicolon and something after it. */
+    private const string EXPIRY = '/^expires:(\d{4})-(\d{2})-(\d{2});\s*\S/';
+
+    /**
+     * @param array<int|string, mixed> $composerJson
+     * @param string                   $today        `YYYY-MM-DD`
+     */
+    public function check(array $composerJson, string $today): AuditIgnoreReportDto
+    {
+        $soon     = new DateTimeImmutable($today)->add(new DateInterval(self::NOTICE))->format('Y-m-d');
+        $problems = [];
+        $warnings = [];
+        foreach (self::SECTIONS as $path) {
+            foreach ($this->entries($composerJson, ...$path) as $key => $value) {
+                $named = 'config.' . implode('.', $path) . ': ' . (\is_int($key) && \is_string($value) ? $value : $key);
+                foreach ($this->reasons($value, \is_int($key)) as $reason) {
+                    $date = $this->expiry($reason);
+                    if (null === $date) {
+                        $problems[] = $named . ': the reason must be "expires:YYYY-MM-DD; why"';
+                    } elseif ($date < $today) {
+                        $problems[] = $named . ': the exception expired on ' . $date . '; fix the dependency, or renew the date deliberately';
+                    } elseif ($date <= $soon) {
+                        $warnings[] = $named . ': the exception expires on ' . $date;
+                    }
+                }
+            }
+        }
+
+        return new AuditIgnoreReportDto($problems, $warnings);
+    }
+
+    /**
+     * @param array<int|string, mixed> $composerJson
+     *
+     * @return array<int|string, mixed> what the manifest holds under `config` at the path, or nothing
+     */
+    private function entries(array $composerJson, string ...$path): array
+    {
+        $found = $composerJson['config'] ?? null;
+        foreach ($path as $key) {
+            $found = \is_array($found) ? $found[$key] ?? null : null;
+        }
+
+        return \is_array($found) ? $found : [];
+    }
+
+    /**
+     * The reason of each rule an entry holds: a string, an object with a reason,
+     * or a list of such objects for one package. A list entry has none.
+     *
+     * @return list<mixed>
+     */
+    private function reasons(mixed $value, bool $listed): array
+    {
+        if ($listed) {
+            return [null];
+        }
+
+        if (!\is_array($value)) {
+            return [$value];
+        }
+
+        $rules = array_is_list($value) ? $value : [$value];
+        // Composer ignores an entry whose value is empty, and it states no reason.
+        if ([] === $rules) {
+            return [null];
+        }
+
+        return array_map(static fn (mixed $rule): mixed => \is_array($rule) ? $rule[self::REASON] ?? null : null, $rules);
+    }
+
+    /** The date a reason expires on, or null when it states no real date followed by a reason. */
+    private function expiry(mixed $reason): ?string
+    {
+        if (!\is_string($reason) || 1 !== \Safe\preg_match(self::EXPIRY, $reason, $matches) || null === $matches) {
+            return null;
+        }
+
+        [, $year, $month, $day] = $matches;
+
+        return checkdate((int)$month, (int)$day, (int)$year) ? $year . '-' . $month . '-' . $day : null;
+    }
+}
