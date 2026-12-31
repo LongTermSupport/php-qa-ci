@@ -8,7 +8,9 @@ use LTS\PHPQA\PHPStan\Rules\ForbidInsecureFunctionsRule;
 use PhpParser\Node\Arg;
 use PhpParser\Node\Expr\FuncCall;
 use PhpParser\Node\Expr\Variable;
+use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
+use PhpParser\Node\Name\FullyQualified;
 use PhpParser\Node\Scalar\String_;
 use PHPStan\Analyser\CollectedDataEmitter;
 use PHPStan\Analyser\DependencyTracker;
@@ -106,6 +108,38 @@ final class ForbidInsecureFunctionsRuleTest extends TestCase
     public function aSafeFunctionIsNotReported(): void
     {
         self::assertSame([], $this->rule->processNode(new FuncCall(new Name('random_int'), []), $this->scope()));
+    }
+
+    #[Test]
+    public function theSafeWrapperOfABrokenHashIsReported(): void
+    {
+        $errors = $this->rule->processNode(new FuncCall(new FullyQualified('Safe\md5_file'), [new Arg(new Variable('path'))]), $this->scope());
+
+        self::assertCount(1, $errors);
+        self::assertStringContainsString('md5_file() is banned', $errors[0]->getMessage());
+    }
+
+    #[Test]
+    public function aWeakAlgorithmNamedOutOfOrderIsReported(): void
+    {
+        $call = new FuncCall(new Name(self::HASH), [
+            new Arg(new Variable('v'), name: new Identifier('data')),
+            new Arg(new String_('md5'), name: new Identifier('algo')),
+        ]);
+
+        self::assertCount(1, $this->rule->processNode($call, $this->scope()));
+    }
+
+    /** The data may be the text `md5` without the algorithm being it. */
+    #[Test]
+    public function anotherNamedArgumentIsNotReadAsTheAlgorithm(): void
+    {
+        $call = new FuncCall(new Name(self::HASH), [
+            new Arg(new String_('md5'), name: new Identifier('data')),
+            new Arg(new String_('sha256'), name: new Identifier('algo')),
+        ]);
+
+        self::assertSame([], $this->rule->processNode($call, $this->scope()));
     }
 
     #[Test]
