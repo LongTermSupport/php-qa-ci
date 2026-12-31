@@ -155,7 +155,15 @@ final readonly class ForbidNumericStringArrayKeyRule implements Rule
     {
         // Each list is built in its own variable: written through one large array
         // shape, PHPStan loses the type of every entry.
-        $closures = $keyBindings = $unread = $writes = $bindings = $loops = $escapes = $kills = $byReference = [];
+        $closures    = [];
+        $keyBindings = [];
+        $unread      = [];
+        $writes      = [];
+        $bindings    = [];
+        $loops       = [];
+        $escapes     = [];
+        $kills       = [];
+        $byReference = [];
         foreach ($records as $record) {
             if (NumericStringArrayKeyCollector::BY_REFERENCE === $record['kind']) {
                 $byReference[$record['file'] . '|' . $record['variable']][]                         = $record;
@@ -188,8 +196,8 @@ final readonly class ForbidNumericStringArrayKeyRule implements Rule
                 $index['globals'][$this->localBody($record['variable'], $record, $index)] = true;
             }
         }
-
-        $uses = $copies = [];
+        $uses   = [];
+        $copies = [];
         foreach ($records as $record) {
             if (NumericStringArrayKeyCollector::USE === $record['kind'] && !isset($unread[$this->span($record)])) {
                 $uses[$this->body($record['variable'], $record, $index)][] = $record;
