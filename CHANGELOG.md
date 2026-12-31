@@ -25,6 +25,10 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+### Changed — breaking
+
+- **The Twig Lint lane fails when `bin/console` cannot list its commands, and can newly fail a run that passed.** A console that crashed was read as one with no `lint:twig`, so no template was linted.
+
 ## 85.26.0 — 2026-12-31
 
 ### Changed — breaking
@@ -33,7 +37,6 @@ the release and its tag. The full rules are in
 - **`phpqaci.rawSql` reports statements built by `implode()`, `join()`, `str_replace()` or `strtr()`, and ones built in a local variable before the call, and can newly fail a project that passed.**
 - **`phpqaci.deprecatedSerializable` reports an interface that extends `Serializable`, and can newly fail a project that passed.** Only classes declaring it were judged. The identifier index no longer says `phpqaci.newDateTime` bans `new DateTimeImmutable`.
 - **`phpqaci.dangerousFunctions` and `phpqaci.insecureFunction` report what they let through, and can newly fail a project that passed:** `eval`, the backtick operator, the `Safe\` wrappers of listed functions, and a weak `algo:` passed by name.
-- **The Twig Lint lane fails when `bin/console` cannot list its commands, and can newly fail a run that passed.** A console that crashed was read as one with no `lint:twig`, so no template was linted.
 
 ### Fixed
 
