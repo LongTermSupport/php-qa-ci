@@ -25,8 +25,9 @@ use LTS\PHPQA\Pipeline\Tool\ToolInterface;
  * direction) via the shipped phparkitect.phar. The paths to scan live inside
  * the entry config, so the resolved rule tiers, the detected source dir and
  * any project-declared exclude paths are handed to it through the
- * environment rather than argv. Exit 1 means rule violations; anything above
- * is a crash (bad config, unparseable file) that retrying cannot fix.
+ * environment rather than argv. Exit 1 with a violation count means rule
+ * violations; anything else that fails is a crash (bad config, unloadable
+ * parent) that retrying cannot fix.
  *
  * @internal
  */
@@ -72,6 +73,9 @@ final readonly class PhpArkitectTool implements ToolInterface
 
     /** The phparkitect flag that stops it reading {@see self::BASELINE_FILE}. */
     private const string SKIP_BASELINE = '--skip-baseline';
+
+    /** What the phar prints once a check that found violations has finished. */
+    private const string VIOLATIONS_REPORTED = 'violations detected!';
 
     /** How much of a rule text a fallback slug keeps; the texts run to a full sentence. */
     private const int SLUG_MAX_LENGTH = 80;
@@ -153,14 +157,16 @@ final readonly class PhpArkitectTool implements ToolInterface
             return ToolResultDto::passed();
         }
 
-        if ($result->exitCode > 1) {
+        // A check that gives up part way exits 1 too; only a finished one counts its violations.
+        if ($result->exitCode > 1 || !str_contains($result->output, self::VIOLATIONS_REPORTED)) {
             $context->writeln('');
             $context->writeln(\sprintf('PHPArkitect crashed (%s) — this is an ERROR, not a rule violation.', $result->describeExit()));
-            $context->writeln('Likely causes: an invalid phparkitect config, an unparseable source file, or a bad');
-            $context->writeln('ClassSet path. Inspect the output above; retrying will not help.');
-            $context->writeln("NOTE: an INCOMPLETE autoloader does NOT crash — instead the optional/symfony tiers'");
-            $context->writeln('ancestry rules (IsA) silently match nothing (a false green). If those rules seem to');
-            $context->writeln("find no violations, make your classes autoloadable: run 'composer dump-autoload'.");
+            $context->writeln('Likely causes: an invalid phparkitect config, an unparseable source file, a bad');
+            $context->writeln('ClassSet path, or a parent or interface the autoloader cannot load. Inspect the');
+            $context->writeln('output above; retrying will not help.');
+            $context->writeln("NOTE: an incomplete autoloader can also pass — the optional/symfony tiers' ancestry");
+            $context->writeln('rules (IsA) may silently match nothing (a false green). If those rules seem to find');
+            $context->writeln("no violations, make your classes autoloadable: run 'composer dump-autoload'.");
             $context->writeln('');
 
             return ToolResultDto::crashed(\sprintf('PHPArkitect crashed (%s)', $result->describeExit()));

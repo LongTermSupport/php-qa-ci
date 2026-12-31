@@ -30,6 +30,10 @@ the release and its tag. The full rules are in
 - **`phpqaci.rawSql` reports statements built by `implode()`, `join()`, `str_replace()` or `strtr()`, and ones built in a local variable before the call, and can newly fail a project that passed.**
 - **`phpqaci.deprecatedSerializable` reports an interface that extends `Serializable`, and can newly fail a project that passed.** Only classes declaring it were judged. The identifier index no longer says `phpqaci.newDateTime` bans `new DateTimeImmutable`.
 
+### Fixed
+
+- **A PHPArkitect check that gives up part way is reported as a crash, not as rule violations.** A parent or interface the autoloader cannot load stops it with the same exit code as a violation.
+
 ## 85.25.0 — 2026-12-31
 
 ### Added

@@ -53,6 +53,8 @@ final class ArkitectCheckTest extends TestCase
         [$exitCode, $output] = $this->runCheck(self::ASSETS . '/projectInvalid');
 
         self::assertSame(1, $exitCode, "Expected a violation, got:\n" . $output);
+        // The line by which the lane tells a finished check from one that gave up.
+        self::assertStringContainsString('violations detected!', $output);
         // The offending class violates the *Controller naming rule.
         self::assertStringContainsString('Home', $output);
         self::assertStringContainsString('should have a name that matches', $output);

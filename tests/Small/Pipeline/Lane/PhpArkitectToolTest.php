@@ -335,11 +335,12 @@ final class PhpArkitectToolTest extends TestCase
                 .log
 
                 PHPArkitect crashed (exit 2) — this is an ERROR, not a rule violation.
-                Likely causes: an invalid phparkitect config, an unparseable source file, or a bad
-                ClassSet path. Inspect the output above; retrying will not help.
-                NOTE: an INCOMPLETE autoloader does NOT crash — instead the optional/symfony tiers'
-                ancestry rules (IsA) silently match nothing (a false green). If those rules seem to
-                find no violations, make your classes autoloadable: run 'composer dump-autoload'.
+                Likely causes: an invalid phparkitect config, an unparseable source file, a bad
+                ClassSet path, or a parent or interface the autoloader cannot load. Inspect the
+                output above; retrying will not help.
+                NOTE: an incomplete autoloader can also pass — the optional/symfony tiers' ancestry
+                rules (IsA) may silently match nothing (a false green). If those rules seem to find
+                no violations, make your classes autoloadable: run 'composer dump-autoload'.
 
 
                 TEXT,
