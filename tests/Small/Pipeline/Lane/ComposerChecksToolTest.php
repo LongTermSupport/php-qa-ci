@@ -281,12 +281,12 @@ final class ComposerChecksToolTest extends TestCase
     public function aSwitchThatTurnsAuditingOffSaysNothingWhereTheLaneDoesNotAudit(): void
     {
         $this->writeException('expires:2999-01-01; waits for a major upgrade', '"advisories": false, ');
-        $this->factory->processes->willSucceed()->willSucceed(self::MODERN);
+        $this->factory->processes->willSucceed()->willSucceed(self::MODERN)->willSucceed()->willSucceed();
         $config = $this->factory->builder()->withComposerAudit(false)->build();
 
         $result = $this->tool()->run($this->factory->context($config));
 
-        self::assertNotSame('composer.json switches advisory auditing off', $result->summary);
+        self::assertSame(ToolOutcomeEnum::Passed, $result->outcome);
         self::assertStringNotContainsString('config.policy.advisories is false', $this->factory->output->fetch());
     }
 
