@@ -25,6 +25,14 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+### Fixed
+
+- **`bin/rules` lists what a config declares under a `!` key.** Rules, services and `ignoreErrors`
+  entries written as `rules!:`, `parameters!:` or `ignoreErrors!:` were applied by PHPStan and left
+  out of the listing.
+
+## 85.27.0 — 2026-12-31
+
 ### Changed — breaking
 
 - **`phpqaci.docsProse` reads blockquotes, fences and code spans as Markdown does, and can newly

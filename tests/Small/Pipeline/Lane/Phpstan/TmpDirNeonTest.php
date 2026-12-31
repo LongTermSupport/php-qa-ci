@@ -216,6 +216,15 @@ final class TmpDirNeonTest extends TestCase
         self::assertSame(self::SHARED_NEON, new TmpDirNeon()->declaredBy($neon, $this->factory->project->path));
     }
 
+    /** Nette's `!` replaces rather than merges a key; it declares the tmpDir all the same. */
+    #[Test]
+    public function aTmpDirWrittenWithTheMergeOverrideMarkIsFound(): void
+    {
+        $neon = $this->factory->project->write(self::PROJECT_NEON, "parameters!:\n    tmpDir!: /ci-cache\n");
+
+        self::assertSame(self::PROJECT_NEON, new TmpDirNeon()->declaredBy($neon, $this->factory->project->path));
+    }
+
     /** The including file is merged last, so its tmpDir is the one PHPStan uses. */
     #[Test]
     public function theLastDeclarationInMergeOrderIsNamed(): void
