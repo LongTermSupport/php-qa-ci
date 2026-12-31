@@ -174,6 +174,54 @@ final class QaConfigBuilderTest extends TestCase
         yield 'xdebug' => [CoverageDriverEnum::Xdebug];
     }
 
+    /** A floor the project set and no driver can measure has to fail, so the lane still has to run. */
+    #[Test]
+    public function aProjectsOwnFloorWithNoCoverageDriverCannotBeEnforced(): void
+    {
+        $none = CoverageDriverEnum::None;
+        foreach ([
+            'msi variable'        => $this->defaults(env: new EnvironmentReader(['mutationScoreIndicator' => '60']), coverageDriver: $none),
+            'covered variable'    => $this->defaults(env: new EnvironmentReader(['coveredCodeMSI' => '80']), coverageDriver: $none),
+            'diff variable'       => $this->defaults(env: new EnvironmentReader(['infectionDiffCoveredMsi' => '80']), coverageDriver: $none),
+            'withInfectionFloors' => $this->defaults(coverageDriver: $none)->withInfectionFloors(60, 80),
+            'diff floor'          => $this->defaults(coverageDriver: $none)->withInfectionDiffBase('main', 90),
+        ] as $how => $builder) {
+            $infection = $builder->build()->infection;
+
+            self::assertTrue($infection->floorsUnenforceable, $how);
+            self::assertTrue($infection->laneRuns(), $how);
+            self::assertFalse($infection->enabled, $how);
+        }
+    }
+
+    #[Test]
+    public function aShippedFloorOrOneTurnedOffByConfigIsNotAFailure(): void
+    {
+        $none = CoverageDriverEnum::None;
+        foreach ([
+            'shipped floors'    => $this->defaults(coverageDriver: $none),
+            'diff base only'    => $this->defaults(coverageDriver: $none)->withInfectionDiffBase('main'),
+            'coverage off'      => $this->defaults(coverageDriver: $none)->withInfectionFloors(60, 80)->withPhpUnitCoverage(false),
+            'infection off'     => $this->defaults(coverageDriver: $none)->withInfectionFloors(60, 80)->withInfection(false),
+            'a driver is there' => $this->defaults()->withInfectionFloors(60, 80),
+        ] as $why => $builder) {
+            self::assertFalse($builder->build()->infection->floorsUnenforceable, $why);
+        }
+
+        self::assertTrue($this->defaults()->build()->infection->laneRuns());
+        self::assertFalse($this->defaults(coverageDriver: $none)->build()->infection->laneRuns());
+    }
+
+    /** Copying the template must not count as choosing a floor: it only shows the shipped ones. */
+    #[Test]
+    public function theConfigTemplateSetsNoMutationFloor(): void
+    {
+        $template = \Safe\file_get_contents(__DIR__ . '/../../../../templates/qaConfig-qa.php');
+
+        self::assertStringContainsString('// ->withInfectionFloors(msi: 60, coveredMsi: 80)', $template);
+        self::assertSame(0, \Safe\preg_match('/^\s*->withInfection(Floors|DiffBase)\(/m', $template));
+    }
+
     #[Test]
     public function turningCoverageOffTurnsInfectionOff(): void
     {

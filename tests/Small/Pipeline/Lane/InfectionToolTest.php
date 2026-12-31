@@ -178,6 +178,16 @@ final class InfectionToolTest extends TestCase
     }
 
     #[Test]
+    public function withoutACoverageDriverAProjectsOwnFloorFailsTheLane(): void
+    {
+        $result = $this->tool()->run($this->context($this->factory->builder(env: self::FLOORS, coverageDriver: CoverageDriverEnum::None)));
+
+        self::assertSame(ToolOutcomeEnum::Failed, $result->outcome);
+        self::assertSame([], $this->factory->processes->specs);
+        self::assertStringContainsString('the mutation floors this project set cannot be enforced', $this->factory->output->fetch());
+    }
+
+    #[Test]
     public function aSingleToolRunGeneratesFreshCoverageWithPcovOverTheProjectAndXdebugOff(): void
     {
         $this->factory->processes->willSucceed('OK (3 tests)')->willRun($this->infection());

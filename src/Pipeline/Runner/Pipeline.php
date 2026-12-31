@@ -378,7 +378,7 @@ final readonly class Pipeline
     {
         $config = $context->config;
         foreach ($tools as $tool) {
-            if ($gated && !$tool->gate->allows($config->quickTests, $config->infection->enabled)) {
+            if ($gated && !$tool->gate->allows($config->quickTests, $config->infection->laneRuns())) {
                 $this->output->writeln('');
                 $this->output->writeln(\sprintf('Skipping %s (gate=%s, phpqaQuickTests=%d, useInfection=%d)', $tool->name, $tool->gate->name, (int)$config->quickTests, (int)$config->infection->enabled));
                 $this->output->writeln('');
