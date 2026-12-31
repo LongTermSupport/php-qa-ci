@@ -186,6 +186,11 @@ final class QaCommandTokenScannerTest extends TestCase
         yield 'an absolute path' => ['/srv/app/bin/qa -t allCs'];
         yield 'a quoted path before -t' => ["qa -p 'src' -t allCs"];
         yield 'a quoted path with a space before -t' => ['qa -p "my src" -t allCs'];
+        yield 'a quoted command word' => ['"$BIN/qa" -t allCs'];
+        yield 'a command substitution for the bin dir' => ['"$(composer config bin-dir)/qa" -t allCs'];
+        yield 'a partly quoted path' => ['qa -p "$DIR"/src -t allCs'];
+        yield 'a partly quoted token' => ['qa -t all"Cs"'];
+        yield 'a whole command in quotes, more quotes after' => ['sh -c "qa -t allCs" && echo "done"'];
     }
 
     #[Test]

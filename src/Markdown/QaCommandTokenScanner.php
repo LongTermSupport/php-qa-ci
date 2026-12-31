@@ -33,10 +33,16 @@ final readonly class QaCommandTokenScanner
      * options after it (group 3). The options read on either side of `-t` are
      * the ones bin/qa takes: long flags and `-p <path>`.
      */
-    private const string COMMAND = '~(?<![\w./{}$-])(/?(?:[\w.{}$-]+/)*qa' . self::OPTIONS . '[ \t]+-t[ \t]+)(' . self::WORD . ')(' . self::OPTIONS . ')~';
+    private const string COMMAND = '~(?<![\w./{}$-])((?:\$\([^()`]*\))?/?(?:[\w.{}$-]+/)*qa["\']?' . self::OPTIONS . '[ \t]+-t[ \t]+)(' . self::TOKEN . ')(' . self::OPTIONS . ')~';
 
-    /** A shell word of a documented command: quoted whole, or bare. */
-    private const string WORD = '(?:"[^"`]*"|\'[^\'`]*\'|[^\s`\'"]+)';
+    /**
+     * The word after `-t`, in bare and quoted parts. A quoted part holds no space, so the
+     * quote closing a whole command (`sh -c "qa -t x"`) is not read as opening one.
+     */
+    private const string TOKEN = '(?:"[^"`\s]*"|\'[^\'`\s]*\'|[^\s`\'"]+)+';
+
+    /** A shell word of a documented command, in bare and quoted parts. */
+    private const string WORD = '(?:"[^"`]*"|\'[^\'`]*\'|[^\s`\'"]+)+';
 
     /** Zero or more of bin/qa's options other than `-t`: long flags and `-p <path>`. */
     private const string OPTIONS = '(?:[ \t]+(?:--[\w-]+|-p[ \t]+' . self::WORD . '))*';
@@ -95,7 +101,7 @@ final readonly class QaCommandTokenScanner
         foreach ($lines as $index => $line) {
             foreach ($this->matches(self::COMMAND, $line) as [, $before, $written, $after]) {
                 // A shell takes the quotes off a word before bin/qa sees it.
-                $literal = $this->matches(self::LITERAL_TOKEN, trim($written, '"\''));
+                $literal = $this->matches(self::LITERAL_TOKEN, str_replace(['"', "'"], '', $written));
                 if ([] === $literal) {
                     continue;
                 }
