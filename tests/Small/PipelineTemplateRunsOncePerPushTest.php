@@ -156,10 +156,11 @@ final class PipelineTemplateRunsOncePerPushTest extends TestCase
         $condition = $job->child('if')->text();
 
         self::assertStringContainsString('vars.', $condition, 'The report runs only when the project switches it on with a repository variable.');
-        self::assertStringContainsString(self::PULL_REQUEST, $condition);
-        self::assertStringContainsString('github.repository', $condition, 'A pull request from a fork never has a token that can comment.');
+        // Only a pull request has a head repository, so this also keeps the job off every other event.
+        self::assertStringContainsString('github.event.pull_request.head.repo.full_name == github.repository', $condition, 'A pull request from a fork never has a token that can comment.');
+        self::assertStringContainsString("needs.scope.outputs.scope != 'docs'", $condition, 'A documentation-only change measures no coverage.');
         self::assertTrue($job->child('continue-on-error')->boolean(), 'A comment that cannot be posted must not fail the pull request.');
-        self::assertSame(self::QA_JOB, $job->child('needs')->string());
+        self::assertSame([self::SCOPE_JOB, self::QA_JOB], $job->child('needs')->strings());
     }
 
     #[Test]

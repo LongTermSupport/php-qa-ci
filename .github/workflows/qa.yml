@@ -411,7 +411,6 @@ jobs:
     # A documentation-only change measures no coverage, so there is nothing to report.
     if: >-
       needs.scope.outputs.scope != 'docs'
-      && github.event_name == 'pull_request'
       && vars.PHP_QA_CI_COVERAGE_REPORT == 'true'
       && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
