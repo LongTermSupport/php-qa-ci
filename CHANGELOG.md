@@ -25,6 +25,12 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+### Fixed
+
+- **`bin/rules` lists what a config declares under a `!` key.** Rules, services and `ignoreErrors`
+  entries written as `rules!:`, `parameters!:` or `ignoreErrors!:` were applied by PHPStan and left
+  out of the listing.
+
 ### Changed — breaking
 
 - **`phpqaci.psr4Validate` checks symlinked directories, and the shipped ignore list skips only `tests/Asset/` and `tests/Assets/`, so it can newly fail a project that passed.** A wrong namespace behind a symlink, or in a file such as `tests/AssetManagerTest.php`, was not reported.
