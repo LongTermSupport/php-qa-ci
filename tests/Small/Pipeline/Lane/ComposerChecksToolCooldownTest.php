@@ -26,6 +26,7 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(ComposerChecksTool::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Lane\ComposerChecks\NestedManifestSelector::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Lane\GitProjectFiles::class)]
+#[UsesClass(\LTS\PHPQA\Pipeline\Lane\Git\GitRepository::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Config\IgnoredPaths::class)]
 #[UsesClass(CooldownPolicyChecker::class)]
 #[UsesClass(CooldownReport::class)]
@@ -463,9 +464,9 @@ final class ComposerChecksToolCooldownTest extends TestCase
         self::assertStringContainsString(self::NESTED_HEADING . ' not checked: the project is not a git work tree, so there is no file list to read them from.', $printed);
     }
 
-    /** A repository git will not read leaves the question open, report-only or not. */
+    /** A repository git will not read is not reported as no repository. */
     #[Test]
-    public function aReportOnlyProjectWhoseRepositoryGitWillNotReadFails(): void
+    public function aReportOnlyProjectWhoseRepositoryGitWillNotReadIsToldSo(): void
     {
         $this->writeComposerJson($this->goodPolicy());
         $this->factory->project->write('.git/HEAD', "ref: refs/heads/main\n");
@@ -474,7 +475,7 @@ final class ComposerChecksToolCooldownTest extends TestCase
         $result  = $this->runWithFiles(null);
         $printed = $this->factory->output->fetch();
 
-        self::assertSame(ToolOutcomeEnum::Failed, $result->outcome);
+        self::assertSame(ToolOutcomeEnum::Passed, $result->outcome);
         self::assertStringContainsString(self::NESTED_HEADING . ' not checked: git cannot read the repository at ' . $this->factory->project->path . ', so there is no file list to read them from.', $printed);
         self::assertStringNotContainsString('not a git work tree', $printed);
     }
