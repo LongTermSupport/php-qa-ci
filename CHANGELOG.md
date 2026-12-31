@@ -27,6 +27,8 @@ the release and its tag. The full rules are in
 
 ### Changed — breaking
 
+- **`phpqaci.changelog` no longer counts a re-punctuated entry as new, and can newly fail a run
+  that passed.** An entry changed only in case, spacing or punctuation records nothing.
 - **`phpqaci.markdownLinks` checks directories linked into `docs/`, and can newly fail a run that
   passed.** A broken link behind such a symlink was not reported. A `.mdx` file under `docs/` no
   longer stops the lane.
