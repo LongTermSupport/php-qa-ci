@@ -66,6 +66,10 @@ rules:
     # throws on the case it was written for. Rector's Safe set makes the rewrite.
     # docs/phpstan-rules/forbid-safe-call-compared-to-false.md
     - LTS\PHPQA\PHPStan\Rules\ForbidSafeCallComparedToFalseRule
+    # ForbidUnparsableReadAsEmptyRule — a json_validate() failure answered as an
+    # empty array tells nobody the document could not be read.
+    # docs/phpstan-rules/forbid-unparsable-read-as-empty.md
+    - LTS\PHPQA\PHPStan\Rules\ForbidUnparsableReadAsEmptyRule
     # ForbidRawSqlRule — no SQL built from strings in the SQL argument of a PDO,
     # mysqli or DBAL connection; the receiver's type decides.
     # docs/phpstan-rules/forbid-raw-sql.md

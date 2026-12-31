@@ -82,7 +82,11 @@ final readonly class ActiveRulesLister
         $ignoreErrorEntries = [];
         $seen               = [];
         $this->collectFromNeonTree($configPath, $projectRoot, $ruleClasses, $ignoreErrorEntries, $seen);
-        $docs  = new RuleDocResolver($this->qaCiRoot, $projectRoot);
+        $docs = new RuleDocResolver($this->qaCiRoot, $projectRoot);
+        foreach ($docs->declarationProblems() as $problem) {
+            $this->warnings->writeln('ActiveRulesLister: ' . $problem);
+        }
+
         $rules = array_map(fn (string $ruleClass): ActiveRuleEntryDto => $this->resolveRuleEntry($ruleClass, $docs), $ruleClasses);
 
         if ($this->installedExtensions->isUngenerated($projectRoot)) {

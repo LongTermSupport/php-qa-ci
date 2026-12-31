@@ -58,6 +58,9 @@ final class RuleDocResolverTest extends TestCase
     /** Where a project declares its own indexes, relative to the project root. */
     private const string DECLARATION = 'qaConfig/rule-docs.json';
 
+    /** A sound declaration naming the one index a test writes. */
+    private const string ONE_INDEX = '{"indexes": ["rules.md"]}';
+
     /** Where the resolver reads this package's own index, relative to the library root. */
     private const string OWN_INDEX = 'docs/phpstan-rules/README.md';
 
@@ -188,7 +191,7 @@ final class RuleDocResolverTest extends TestCase
     public function aProjectRowCannotShadowAShippedIdentifier(): void
     {
         $project = $this->project(
-            '{"indexes": ["rules.md"]}',
+            self::ONE_INDEX,
             ['rules.md' => '| `' . ForbidEmptyCatchBlockRule::IDENTIFIER . "` | `ShadowRule` | A project row claiming a shipped identifier |\n"],
         );
 
@@ -217,6 +220,33 @@ final class RuleDocResolverTest extends TestCase
         yield 'not an object' => ['"rules.md"'];
         yield 'no indexes key' => ['{"index": ["rules.md"]}'];
         yield 'indexes not a list' => ['{"indexes": "rules.md"}'];
+    }
+
+    #[Test]
+    #[DataProvider('faultyDeclarations')]
+    public function aFaultyDeclarationIsNamedWithWhatIsWrong(string $declaration, string $problem): void
+    {
+        $project = $this->project($declaration, []);
+
+        self::assertSame([$problem], new RuleDocResolver(self::REPO_ROOT, $project->path)->declarationProblems());
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function faultyDeclarations(): iterable
+    {
+        yield 'not JSON' => ['{"indexes": [', 'qaConfig/rule-docs.json is not valid JSON (Syntax error), so none of its indexes are read.'];
+        yield 'no indexes key' => ['{"index": []}', 'qaConfig/rule-docs.json has no "indexes" list, so no index is read.'];
+        yield 'an entry with no path' => ['{"indexes": [{}]}', 'qaConfig/rule-docs.json has an entry that names no path.'];
+        yield 'a missing index' => ['{"indexes": ["gone.md"]}', 'qaConfig/rule-docs.json names gone.md, which is not a file.'];
+    }
+
+    #[Test]
+    public function aSoundDeclarationAndAProjectWithNoneHaveNoProblems(): void
+    {
+        $project = $this->project(self::ONE_INDEX, ['rules.md' => '']);
+
+        self::assertSame([], new RuleDocResolver(self::REPO_ROOT, $project->path)->declarationProblems());
+        self::assertSame([], $this->resolver()->declarationProblems());
     }
 
     /**
@@ -252,7 +282,7 @@ final class RuleDocResolverTest extends TestCase
     public function anIndentedHeaderIsReadAndAShortRowFallsBackToItsLastCell(): void
     {
         $project = $this->project(
-            '{"indexes": ["rules.md"]}',
+            self::ONE_INDEX,
             ['rules.md' => "  | Identifier | Rule class | Summary | Origin |\n"
                 . "  | --- | --- | --- | --- |\n"
                 . "| `fixtureApp.indented` | `IndentedRule` | The summary column | Plan 00009 |\n"
