@@ -168,8 +168,28 @@ files included.
 ## How to fix a failure
 
 **A known advisory**: update the affected package to a patched release and commit the lock.
-Where no patched release exists yet, record an explicit exception under `config.audit.ignore`
-in `composer.json`, naming the advisory id and why it is accepted.
+Where no patched release exists yet, record an explicit exception in `composer.json` with an
+expiry.
+
+**An advisory exception without a current expiry**: every entry that makes Composer pass over an
+advisory states its reason as `expires:YYYY-MM-DD; why`, ideally naming the issue that tracks the
+real fix:
+
+```json
+"config": {
+    "audit": {
+        "ignore": {
+            "GHSA-xxxx-xxxx-xxxx": "expires:2099-12-31; the fix needs a major upgrade, tracked in the project's issue 12"
+        }
+    }
+}
+```
+
+The rule covers `config.audit.ignore` and `ignore-severity`, and `ignore-id`, `ignore` and
+`ignore-severity` under `config.policy.advisories`; where an entry is an object, its `reason`
+carries the date. A list entry has no reason, so it fails. A date before today fails; one within
+14 days is printed as a warning. The check runs before the audit, and also when the audit is
+switched off. It reads the root `composer.json` only.
 
 **A redundant suggestion**: delete the entry from `suggest`. A suggestion is advice to install
 something the consumer does not already get, so advice they cannot act on is noise, and noise
