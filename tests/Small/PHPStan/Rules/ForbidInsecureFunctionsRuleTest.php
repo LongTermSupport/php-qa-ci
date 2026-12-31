@@ -146,6 +146,15 @@ final class ForbidInsecureFunctionsRuleTest extends TestCase
         self::assertSame([], $this->rule->processNode($call, $this->scope()));
     }
 
+    /** `hash(...)` passes no algorithm: it only makes a callable. */
+    #[Test]
+    public function aFirstClassCallableHasNoAlgorithmToRead(): void
+    {
+        $call = new FuncCall(new Name(self::HASH), [new \PhpParser\Node\VariadicPlaceholder()]);
+
+        self::assertSame([], $this->rule->processNode($call, $this->scope()));
+    }
+
     #[Test]
     public function aDynamicCallIsIgnored(): void
     {

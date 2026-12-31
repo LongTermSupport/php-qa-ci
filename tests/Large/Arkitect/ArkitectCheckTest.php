@@ -8,6 +8,7 @@ use LTS\PHPQA\Tests\Support\TempDir;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Large;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Process\Process;
 
 /**
  * Proves the bundled PHPArkitect phar enforces architecture rules end-to-end:
@@ -399,34 +400,26 @@ final class ArkitectCheckTest extends TestCase
      */
     private function runCheckConfig(string $configPath, string $autoloadPath, array $env = [], ?string $cwd = null): array
     {
-        $envPrefix = null === $cwd ? '' : 'cd ' . escapeshellarg($cwd) . ' && ';
-        foreach ($env as $name => $value) {
-            $envPrefix .= $name . '=' . escapeshellarg($value) . ' ';
-        }
-
-        $cmd = $envPrefix . \sprintf(
-            '%s -f %s -- check --config=%s --autoload=%s --no-interaction --no-ansi 2>&1',
-            escapeshellarg(\PHP_BINARY),
-            escapeshellarg(self::PHAR),
-            escapeshellarg($configPath),
-            escapeshellarg($autoloadPath),
+        $process = new Process(
+            [
+                \PHP_BINARY,
+                '-d',
+                'display_errors=stderr',
+                '-f',
+                self::PHAR,
+                '--',
+                'check',
+                '--config=' . $configPath,
+                '--autoload=' . $autoloadPath,
+                '--no-interaction',
+                '--no-ansi',
+            ],
+            $cwd,
+            $env,
+            timeout: null,
         );
+        $process->run();
 
-        $output   = [];
-        $exitCode = 0;
-        // \Safe\exec's by-ref params are typed loosely by the stubs ($output as
-        // untyped array, $exitCode nullable); it throws on failure, so on return
-        // they are populated. Rebuild a string output with a type-safe guard
-        // (exec lines are always strings) for a clean array{int, string} return.
-        \Safe\exec($cmd, $output, $exitCode);
-
-        $text = '';
-        foreach ($output ?? [] as $line) {
-            if (\is_string($line)) {
-                $text .= $line . "\n";
-            }
-        }
-
-        return [$exitCode ?? 1, $text];
+        return [$process->getExitCode() ?? 1, $process->getErrorOutput() . $process->getOutput()];
     }
 }
