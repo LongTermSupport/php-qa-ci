@@ -463,6 +463,22 @@ final class ComposerChecksToolCooldownTest extends TestCase
         self::assertStringContainsString(self::NESTED_HEADING . ' not checked: the project is not a git work tree, so there is no file list to read them from.', $printed);
     }
 
+    /** A repository git will not read leaves the question open, report-only or not. */
+    #[Test]
+    public function aReportOnlyProjectWhoseRepositoryGitWillNotReadFails(): void
+    {
+        $this->writeComposerJson($this->goodPolicy());
+        $this->factory->project->write('.git/HEAD', "ref: refs/heads/main\n");
+        $this->queue(self::MODERN);
+
+        $result  = $this->runWithFiles(null);
+        $printed = $this->factory->output->fetch();
+
+        self::assertSame(ToolOutcomeEnum::Failed, $result->outcome);
+        self::assertStringContainsString(self::NESTED_HEADING . ' not checked: git cannot read the repository at ' . $this->factory->project->path . ', so there is no file list to read them from.', $printed);
+        self::assertStringNotContainsString('not a git work tree', $printed);
+    }
+
     /** A project that asked for enforcement is not told its nested manifests are fine when they could not be listed. */
     #[Test]
     public function anEnforcingProjectWhoseFilesCannotBeListedFailsNamingTheCause(): void
