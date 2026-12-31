@@ -97,6 +97,10 @@ final readonly class AuditIgnoreExpiryChecker
         }
 
         $rules = array_is_list($value) ? $value : [$value];
+        // Composer ignores an entry whose value is empty, and it states no reason.
+        if ([] === $rules) {
+            return [null];
+        }
 
         return array_map(static fn (mixed $rule): mixed => \is_array($rule) ? $rule[self::REASON] ?? null : null, $rules);
     }
@@ -104,7 +108,7 @@ final readonly class AuditIgnoreExpiryChecker
     /** The date a reason expires on, or null when it states no real date followed by a reason. */
     private function expiry(mixed $reason): ?string
     {
-        if (!\is_string($reason) || 1 !== \Safe\preg_match(self::EXPIRY, $reason, $matches)) {
+        if (!\is_string($reason) || 1 !== \Safe\preg_match(self::EXPIRY, $reason, $matches) || null === $matches) {
             return null;
         }
 

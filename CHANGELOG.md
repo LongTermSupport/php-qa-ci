@@ -28,8 +28,9 @@ the release and its tag. The full rules are in
 ### Changed — breaking
 
 - **`composerChecks` fails on an ignored security advisory that has no expiry date, or an expired
-  one.** Each entry under `config.audit.ignore` or `config.policy.advisories` needs a reason
-  starting `expires:YYYY-MM-DD;`, and the list form, which has no reason, fails. See
+  one.** Each entry under `config.policy.advisories` (`ignore-id`, `ignore`, `ignore-severity`)
+  or `config.audit` (`ignore`, `ignore-severity`) needs a reason starting `expires:YYYY-MM-DD;`,
+  and the list form, which has no reason, fails. See
   [docs/tools/composerChecks.md](docs/tools/composerChecks.md#how-to-fix-a-failure).
 
 ## 85.30.0 — 2026-12-31

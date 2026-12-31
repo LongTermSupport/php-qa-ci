@@ -250,6 +250,19 @@ final class ComposerChecksToolTest extends TestCase
     }
 
     #[Test]
+    public function anExpiredAdvisoryExceptionFailsTheLaneWithTheAuditSwitchedOff(): void
+    {
+        $this->writeException('expires:2000-01-01; waits for a major upgrade');
+        $this->factory->processes->willSucceed()->willSucceed(self::MODERN);
+
+        $config = $this->factory->builder()->withComposerAudit(false)->build();
+        $result = $this->tool()->run($this->factory->context($config));
+
+        self::assertSame(ToolOutcomeEnum::Failed, $result->outcome);
+        self::assertSame('1 advisory exception(s) without a current expiry', $result->summary);
+    }
+
+    #[Test]
     public function anAdvisoryExceptionStillInForcePasses(): void
     {
         $this->writeException('expires:2999-12-31; waits for a major upgrade');
@@ -408,7 +421,7 @@ final class ComposerChecksToolTest extends TestCase
                   - Update the affected package to a patched release and commit composer.lock:
                         composer update <vendor/package> --with-all-dependencies
                   - If no patched release exists yet, pin an explicit exception in composer.json
-                    under config.audit.ignore: the advisory id, and "expires:YYYY-MM-DD; why".
+                    under config.policy.advisories.ignore-id: the advisory id, and "expires:YYYY-MM-DD; why".
                   - An abandoned package is reported, not failed: plan its replacement.
                   - Offline builds: ->withComposerAudit(false) in qaConfig/qa.php, or
                     useComposerAudit=0 for one run.

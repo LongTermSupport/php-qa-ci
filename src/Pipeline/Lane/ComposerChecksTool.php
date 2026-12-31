@@ -456,7 +456,7 @@ final readonly class ComposerChecksTool implements ToolInterface
         $context->writeln('  - Update the affected package to a patched release and commit composer.lock:');
         $context->writeln('        composer update <vendor/package> --with-all-dependencies');
         $context->writeln('  - If no patched release exists yet, pin an explicit exception in composer.json');
-        $context->writeln('    under config.audit.ignore: the advisory id, and "expires:YYYY-MM-DD; why".');
+        $context->writeln('    under config.policy.advisories.ignore-id: the advisory id, and "expires:YYYY-MM-DD; why".');
         $context->writeln('  - An abandoned package is reported, not failed: plan its replacement.');
         $context->writeln('  - Offline builds: ->withComposerAudit(false) in qaConfig/qa.php, or');
         $context->writeln('    useComposerAudit=0 for one run.');

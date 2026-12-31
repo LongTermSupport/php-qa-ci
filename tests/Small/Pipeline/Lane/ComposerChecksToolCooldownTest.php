@@ -25,6 +25,8 @@ use PHPUnit\Framework\TestCase;
  */
 #[CoversClass(ComposerChecksTool::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Lane\ComposerChecks\NestedManifestSelector::class)]
+#[UsesClass(\LTS\PHPQA\Pipeline\Lane\ComposerChecks\AuditIgnoreExpiryChecker::class)]
+#[UsesClass(\LTS\PHPQA\Pipeline\Lane\ComposerChecks\Dto\AuditIgnoreReportDto::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Lane\GitProjectFiles::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Lane\Git\GitRepository::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Config\IgnoredPaths::class)]

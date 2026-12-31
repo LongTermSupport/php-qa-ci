@@ -60,6 +60,13 @@ final class AuditIgnoreExpiryCheckerTest extends TestCase
         self::assertSame([], new AuditIgnoreExpiryChecker()->check([], self::TODAY)->problems);
     }
 
+    #[Test]
+    #[DataProvider('reasonsWithoutAUsableExpiry')]
+    public function aReasonWithoutAUsableExpiryIsNamed(string $reason): void
+    {
+        self::assertSame([self::NO_EXPIRY], $this->audit([self::ID => $reason])->problems);
+    }
+
     /** @return iterable<string, array{string}> */
     public static function reasonsWithoutAUsableExpiry(): iterable
     {
@@ -77,10 +84,9 @@ final class AuditIgnoreExpiryCheckerTest extends TestCase
     }
 
     #[Test]
-    #[DataProvider('reasonsWithoutAUsableExpiry')]
-    public function aReasonWithoutAUsableExpiryIsNamed(string $reason): void
+    public function anEmptyObjectOrListGivesNoReason(): void
     {
-        self::assertSame([self::NO_EXPIRY], $this->audit([self::ID => $reason])->problems);
+        self::assertSame([self::NO_EXPIRY], $this->audit([self::ID => []])->problems);
     }
 
     #[Test]
@@ -101,16 +107,6 @@ final class AuditIgnoreExpiryCheckerTest extends TestCase
         );
     }
 
-    /** @return iterable<string, array{string, int}> */
-    public static function datesStillInForce(): iterable
-    {
-        yield 'today' => ['2030-06-15', 1];
-
-        yield 'fourteen days ahead' => ['2030-06-29', 1];
-
-        yield 'fifteen days ahead' => ['2030-06-30', 0];
-    }
-
     #[Test]
     #[DataProvider('datesStillInForce')]
     public function aDateStillInForcePassesAndOneWithinAFortnightIsSaid(string $date, int $warnings): void
@@ -119,6 +115,16 @@ final class AuditIgnoreExpiryCheckerTest extends TestCase
 
         self::assertSame([], $report->problems);
         self::assertCount($warnings, $report->warnings);
+    }
+
+    /** @return iterable<string, array{string, int}> */
+    public static function datesStillInForce(): iterable
+    {
+        yield 'today' => ['2030-06-15', 1];
+
+        yield 'fourteen days ahead' => ['2030-06-29', 1];
+
+        yield 'fifteen days ahead' => ['2030-06-30', 0];
     }
 
     #[Test]
@@ -134,8 +140,8 @@ final class AuditIgnoreExpiryCheckerTest extends TestCase
     public function theReasonMayBeInAnObjectOrInEachOfAListOfObjects(): void
     {
         $report = $this->policy(self::IGNORE, [
-            'acme/one' => ['on-block' => false, self::REASON => self::LATER],
-            'acme/two' => [['constraint' => '^1.0', self::REASON => self::LATER], ['constraint' => '^2.0']],
+            'acme/one'   => ['on-block' => false, self::REASON => self::LATER],
+            'acme/two'   => [['constraint' => '^1.0', self::REASON => self::LATER], ['constraint' => '^2.0']],
             'acme/three' => ['constraint' => '^3.0'],
         ]);
 
@@ -145,6 +151,17 @@ final class AuditIgnoreExpiryCheckerTest extends TestCase
                 'config.policy.advisories.ignore: acme/three: the reason must be "expires:YYYY-MM-DD; why"',
             ],
             $report->problems,
+        );
+    }
+
+    /** @param array<string, mixed> $config */
+    #[Test]
+    #[DataProvider('everyPlaceAnAdvisoryCanBeIgnored')]
+    public function everyPlaceAnAdvisoryCanBeIgnoredIsHeldToTheSameRule(array $config, string $named): void
+    {
+        self::assertSame(
+            [$named . ': the reason must be "expires:YYYY-MM-DD; why"'],
+            new AuditIgnoreExpiryChecker()->check([self::CONFIG => $config], self::TODAY)->problems,
         );
     }
 
@@ -158,17 +175,6 @@ final class AuditIgnoreExpiryCheckerTest extends TestCase
         yield 'policy packages' => [[self::POLICY => [self::ADVISORIES => [self::IGNORE => ['acme/one']]]], 'config.policy.advisories.ignore: acme/one'];
 
         yield 'policy severity' => [[self::POLICY => [self::ADVISORIES => ['ignore-severity' => ['low']]]], 'config.policy.advisories.ignore-severity: low'];
-    }
-
-    /** @param array<string, mixed> $config */
-    #[Test]
-    #[DataProvider('everyPlaceAnAdvisoryCanBeIgnored')]
-    public function everyPlaceAnAdvisoryCanBeIgnoredIsHeldToTheSameRule(array $config, string $named): void
-    {
-        self::assertSame(
-            [$named . ': the reason must be "expires:YYYY-MM-DD; why"'],
-            new AuditIgnoreExpiryChecker()->check([self::CONFIG => $config], self::TODAY)->problems,
-        );
     }
 
     /** @param array<int|string, mixed> $ignore */
