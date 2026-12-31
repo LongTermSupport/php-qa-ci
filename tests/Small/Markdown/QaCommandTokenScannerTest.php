@@ -167,6 +167,50 @@ final class QaCommandTokenScannerTest extends TestCase
         yield 'an attached flag value' => ['vendor/bin/qa -tallCs'];
     }
 
+    /** A shell takes quotes off a word, and `qa` is the same command by its absolute path. */
+    #[Test]
+    #[DataProvider('quotedAndAbsoluteRejected')]
+    public function quotedWordsAndAnAbsolutePathAreRead(string $line): void
+    {
+        $findings = $this->scanner->scanText($line . "\n");
+
+        self::assertCount(1, $findings);
+        self::assertSame(self::REJECTED, $findings[0]->token);
+    }
+
+    /** @return Iterator<string, array{string}> */
+    public static function quotedAndAbsoluteRejected(): Iterator
+    {
+        yield 'a double-quoted token' => ['qa -t "allCs"'];
+        yield 'a single-quoted token' => ["vendor/bin/qa -t 'allCs'"];
+        yield 'an absolute path' => ['/srv/app/bin/qa -t allCs'];
+        yield 'a quoted path before -t' => ["qa -p 'src' -t allCs"];
+        yield 'a quoted path with a space before -t' => ['qa -p "my src" -t allCs'];
+        yield 'a quoted command word' => ['"$BIN/qa" -t allCs'];
+        yield 'a command substitution for the bin dir' => ['"$(composer config bin-dir)/qa" -t allCs'];
+        yield 'a partly quoted path' => ['qa -p "$DIR"/src -t allCs'];
+        yield 'a partly quoted token' => ['qa -t all"Cs"'];
+        yield 'a whole command in quotes, more quotes after' => ['sh -c "qa -t allCs" && echo "done"'];
+    }
+
+    #[Test]
+    public function aQuotedPathAfterTheTokenIsStillAPath(): void
+    {
+        $findings = $this->scanner->scanText("qa -t allCS -p \"src\"\n");
+
+        self::assertCount(1, $findings);
+        self::assertSame("'allCS' takes no -p, so bin/qa refuses the command", $findings[0]->problem);
+    }
+
+    /** A long path followed by an option bin/qa lacks makes a backtracking pattern give up. */
+    #[Test]
+    public function aLongWordThatEndsInNoMatchIsReadWithoutBacktrackingThroughIt(): void
+    {
+        $line = 'qa -p tests/Small/Markdown/QaCommandTokenScannerTest.php -x -t x';
+
+        self::assertSame([], $this->scanner->scanText($line . "\n"));
+    }
+
     #[Test]
     public function everyInvocationOnALineIsRead(): void
     {

@@ -29,14 +29,26 @@ use SplFileInfo;
 final readonly class QaCommandTokenScanner
 {
     /**
-     * The command up to `-t` (group 1), what follows `-t` (group 2) and the
+     * The command up to `-t` (group 1), the word after `-t` (group 2) and the
      * options after it (group 3). The options read on either side of `-t` are
      * the ones bin/qa takes: long flags and `-p <path>`.
      */
-    private const string COMMAND = '~(?<![\w./{}$-])((?:[\w.{}$-]+/)*qa' . self::OPTIONS . '[ \t]+-t[ \t]+)([^\s`\'"]+)(' . self::OPTIONS . ')~';
+    private const string COMMAND = '~(?<![\w./{}$-])((?:\$\([^()`]*\))?/?(?:[\w.{}$-]+/)*qa["\']?' . self::OPTIONS . '[ \t]+-t[ \t]+)(' . self::TOKEN . ')(' . self::OPTIONS . ')~';
+
+    /**
+     * The word after `-t`, in bare and quoted parts. A quoted part holds no space, so the
+     * quote closing a whole command (`sh -c "qa -t x"`) is not read as opening one.
+     */
+    private const string TOKEN = '(?:"[^"`\s]*"|\'[^\'`\s]*\'|[^\s`\'"]++)++';
+
+    /**
+     * A shell word of a documented command, in bare and quoted parts. Possessive: a word
+     * that backtracks splits every way and exhausts the engine's limit.
+     */
+    private const string WORD = '(?:"[^"`]*"|\'[^\'`]*\'|[^\s`\'"]++)++';
 
     /** Zero or more of bin/qa's options other than `-t`: long flags and `-p <path>`. */
-    private const string OPTIONS = '(?:[ \t]+(?:--[\w-]+|-p[ \t]+[^\s`\'"]+))*';
+    private const string OPTIONS = '(?:[ \t]+(?:--[\w-]+|-p[ \t]+' . self::WORD . '))*';
 
     /** A `-p` option among the options read. */
     private const string PATH_OPTION = '~(?:^|[ \t])-p[ \t]~';
@@ -91,7 +103,8 @@ final readonly class QaCommandTokenScanner
         $findings = [];
         foreach ($lines as $index => $line) {
             foreach ($this->matches(self::COMMAND, $line) as [, $before, $written, $after]) {
-                $literal = $this->matches(self::LITERAL_TOKEN, $written);
+                // A shell takes the quotes off a word before bin/qa sees it.
+                $literal = $this->matches(self::LITERAL_TOKEN, str_replace(['"', "'"], '', $written));
                 if ([] === $literal) {
                     continue;
                 }
