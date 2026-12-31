@@ -483,6 +483,18 @@ final class PhpArkitectToolTest extends TestCase
         self::assertSame(['PHPArkitect crashed (exit 255)'], $index['global_errors']);
     }
 
+    /** Parsing errors alone fail the check while its report counts no violation. */
+    #[Test]
+    public function anAgentModeFailureWithNoViolationIsNotCalledClean(): void
+    {
+        $this->factory->processes->willFail(1, $this->report([]));
+
+        $result = new PhpArkitectTool()->run($this->factory->context($this->agentConfig()));
+
+        self::assertSame(ToolOutcomeEnum::Crashed, $result->outcome);
+        self::assertSame('PHPArkitect crashed (exit 1)', $result->summary);
+    }
+
     #[Test]
     public function aFallbackReportIsNamedForTheRuleInLowerCaseAndCappedInLength(): void
     {
