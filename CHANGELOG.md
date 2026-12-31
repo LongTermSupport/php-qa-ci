@@ -35,6 +35,11 @@ the release and its tag. The full rules are in
 - **The phpunit lane says when the project root has no PHPUnit configuration**, so a bare
   `phpunit` run would ignore the one `qa` uses, and prints the command that adds it.
 
+### Fixed
+
+- **The shipped workflow's `coverage-report` job skips a documentation-only change**, as the
+  other jobs do.
+
 ## 85.29.0 — 2026-12-31
 
 ### Changed — breaking
