@@ -46,7 +46,8 @@ use LTS\PHPQA\Pipeline\Tool\ToolInterface;
  *      its own: it reads every killed mutant's test output from Infection's
  *      JSON log and crashes when no test ran for any of them.
  *
- * Without a coverage driver there is no coverage and the lane skips. What is mutated
+ * Without a coverage driver there is no coverage: the lane skips, or fails where
+ * the project set a mutation floor it then cannot enforce. What is mutated
  * is decided first (InfectionDiffBaseResolver) and printed in one line: by
  * default a branch is scoped to the files committed since its merge base
  * with the default branch, and the default branch, or a clone with no merge
