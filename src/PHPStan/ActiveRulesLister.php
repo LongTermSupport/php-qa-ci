@@ -383,57 +383,47 @@ final readonly class ActiveRulesLister
      */
     private function collectFromNeon(array $decoded, string $raw, array &$ruleClasses, array &$ignoreErrorEntries): void
     {
-        $decoded = $this->withoutOverrideMarks($decoded);
-
-        foreach ((array)($decoded['rules'] ?? []) as $ruleClass) {
+        foreach ($this->entriesOf($decoded, 'rules') as $ruleClass) {
             if (\is_string($ruleClass)) {
                 $ruleClasses[] = $ruleClass;
             }
         }
 
-        foreach ((array)($decoded['services'] ?? []) as $service) {
-            if (!\is_array($service)) {
-                continue;
-            }
-
-            $tags = (array)($service['tags'] ?? []);
-            if (\in_array(self::TAG, $tags, true) && \is_string($service['class'] ?? null)) {
-                $ruleClasses[] = $service['class'];
+        foreach ($this->entriesOf($decoded, 'services') as $service) {
+            $class = $this->entriesOf($service, 'class')[0] ?? null;
+            if (\in_array(self::TAG, $this->entriesOf($service, 'tags'), true) && \is_string($class)) {
+                $ruleClasses[] = $class;
             }
         }
 
         // A rule tagged behind a parameter (phpstan-strict-rules registers every rule
         // this way) is listed as active: the condition is not evaluated, because that
         // needs PHPStan's merged parameters, and such switches default to on.
-        foreach ((array)($decoded['conditionalTags'] ?? []) as $ruleClass => $tags) {
+        foreach ($this->entriesOf($decoded, 'conditionalTags') as $ruleClass => $tags) {
             if (\is_string($ruleClass) && \is_array($tags) && \array_key_exists(self::TAG, $tags)) {
                 $ruleClasses[] = $ruleClass;
             }
         }
 
-        $parameters      = $this->withoutOverrideMarks((array)($decoded['parameters'] ?? []));
-        $ignoreErrorsRaw = (array)($parameters['ignoreErrors'] ?? []);
-        foreach ($ignoreErrorsRaw as $ignoreError) {
+        foreach ($this->entriesOf($this->entriesOf($decoded, 'parameters'), 'ignoreErrors') as $ignoreError) {
             $ignoreErrorEntries[] = $this->parseIgnoreError($ignoreError, $raw);
         }
     }
 
     /**
-     * A key written `name!` replaces what an include declared rather than merging
-     * with it; it is the same key, and the neon decoder keeps the mark.
-     *
-     * @param array<array-key, mixed> $section
+     * A section's entries under `$key`, written plainly or with the `!` mark.
+     * A scalar, as in `class: Foo`, is one entry.
      *
      * @return array<array-key, mixed>
      */
-    private function withoutOverrideMarks(array $section): array
+    private function entriesOf(mixed $section, string $key): array
     {
-        $unmarked = [];
-        foreach ($section as $key => $value) {
-            $unmarked[\is_string($key) ? rtrim($key, '!') : $key] = $value;
+        $entries = [];
+        foreach ($this->includeChain->valuesOf($section, $key) as $value) {
+            $entries = array_merge($entries, (array)$value);
         }
 
-        return $unmarked;
+        return $entries;
     }
 
     private function parseIgnoreError(mixed $entry, string $rawNeonText): ProjectRecordEntryDto

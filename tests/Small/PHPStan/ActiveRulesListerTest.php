@@ -404,6 +404,12 @@ final class ActiveRulesListerTest extends TestCase
                 rules!:
                     - LTS\PHPQA\Tests\Assets\ActiveRulesLister\FixtureProjectRule
 
+                services!:
+                    -
+                        class!: LTS\PHPQA\Tests\Assets\ActiveRulesLister\TaggedServiceRule
+                        tags!:
+                            - phpstan.rules.rule
+
                 parameters!:
                     ignoreErrors!:
                         # recorded reason
@@ -417,6 +423,10 @@ final class ActiveRulesListerTest extends TestCase
 
         self::assertContains(
             \LTS\PHPQA\Tests\Assets\ActiveRulesLister\FixtureProjectRule::class,
+            array_map(static fn (\LTS\PHPQA\PHPStan\Dto\ActiveRuleEntryDto $rule): string => $rule->ruleClass, $listing->rules),
+        );
+        self::assertContains(
+            'LTS\PHPQA\Tests\Assets\ActiveRulesLister\TaggedServiceRule',
             array_map(static fn (\LTS\PHPQA\PHPStan\Dto\ActiveRuleEntryDto $rule): string => $rule->ruleClass, $listing->rules),
         );
         self::assertContains(
