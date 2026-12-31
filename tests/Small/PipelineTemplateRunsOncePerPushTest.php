@@ -44,6 +44,8 @@ final class PipelineTemplateRunsOncePerPushTest extends TestCase
 
     private const string SHARD_JOB = 'mutation';
 
+    private const string STRATEGY = 'strategy';
+
     private const string NAME = 'name';
 
     private const string COVERAGE_JOB = 'coverage-report';
@@ -123,12 +125,12 @@ final class PipelineTemplateRunsOncePerPushTest extends TestCase
         self::assertSame('${{ matrix.check }}', $qa->child(self::NAME)->string());
         self::assertSame('${{ matrix.runner }}', $qa->child('runs-on')->string());
         $legs = [];
-        foreach ($qa->child('strategy', 'matrix', 'include')->items() as $leg) {
+        foreach ($qa->child(self::STRATEGY, 'matrix', 'include')->items() as $leg) {
             $legs[$leg->child('runner')->text()] = $leg->child('check')->string();
         }
 
         self::assertSame(['ubuntu-24.04' => self::QA_JOB_NAME, 'ubuntu-24.04-arm' => self::QA_JOB_NAME . ' on arm64'], $legs, 'The pipeline runs on x86_64 and arm64 by default, each leg under a constant check name.');
-        self::assertFalse($qa->child('strategy', 'fail-fast')->boolean(), 'A failing leg must not cancel the other, or an arm64-only failure hides an x86_64 result.');
+        self::assertFalse($qa->child(self::STRATEGY, 'fail-fast')->boolean(), 'A failing leg must not cancel the other, or an arm64-only failure hides an x86_64 result.');
 
         $setupPhp = array_values(array_filter(
             $qa->child(self::STEPS)->items(),
@@ -149,7 +151,7 @@ final class PipelineTemplateRunsOncePerPushTest extends TestCase
         $shards = $jobs->child(self::SHARD_JOB);
 
         self::assertStringContainsString("needs.scope.outputs.shards != ''", $shards->child('if')->text(), 'Without the repository variable there is no shard job.');
-        self::assertFalse($shards->child('strategy', 'fail-fast')->boolean());
+        self::assertFalse($shards->child(self::STRATEGY, 'fail-fast')->boolean());
         $timeout = $shards->child('timeout-minutes')->integer();
         self::assertNotNull($timeout);
         self::assertLessThanOrEqual(60, $timeout);
