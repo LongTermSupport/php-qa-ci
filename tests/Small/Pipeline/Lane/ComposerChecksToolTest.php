@@ -228,7 +228,7 @@ final class ComposerChecksToolTest extends TestCase
         self::assertSame('composer audit found advisories or could not run (exit 1)', $result->summary);
         self::assertCount(3, $this->factory->processes->specs, 'nothing after the audit runs');
         self::assertStringContainsString('composer update <vendor/package> --with-all-dependencies', $printed);
-        self::assertStringContainsString('config.audit.ignore', $printed);
+        self::assertStringContainsString('config.policy.advisories.ignore-id', $printed);
         self::assertStringContainsString('withComposerAudit(false)', $printed);
         self::assertStringContainsString(ComposerChecksTool::IDENTIFIER, $printed);
     }
