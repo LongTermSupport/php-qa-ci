@@ -25,6 +25,8 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+## 85.27.0 — 2026-12-31
+
 ### Changed — breaking
 
 - **`phpqaci.requireSensitiveParameterAttribute` and the usage lane report what they let through, and can newly fail a project that passed:** ignore words now match whole words only, unions with `string`, `apiToken` names and snake_case spellings such as `$private_key` are checked, and an unimported `#[SensitiveParameter]` in a namespace no longer counts.
