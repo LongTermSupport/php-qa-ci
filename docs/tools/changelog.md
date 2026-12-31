@@ -71,7 +71,9 @@ The section ends at the next `##` heading. Released sections below it are not ch
    branch's range too: everything since the newest release tag, with the same coverage and requirement rules. A pull
    request that touches nothing watched therefore fails when that range holds a watched change
    nobody recorded, so the failure shows where it can be fixed, not on the default branch after the
-   merge. When the clone has no release tag, that range is reported as not judged, not failed.
+   merge. When the clone has no release tag, that range is reported as not judged, not failed. The tag
+   is always one on the history of `HEAD`, never a newer one the branch has not merged, and a pull
+   request into a branch other than the default is measured from that same tag, not from its base.
 
 3. **A new or tightened runtime requirement is recorded as breaking.** When `composer.json`'s
    `require` gained a package or changed a constraint since the base, the record must have a
