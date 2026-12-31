@@ -87,6 +87,12 @@ final class ShellFileFinderTest extends TestCase
         yield 'ksh' => ['#!/usr/bin/ksh'];
 
         yield 'flags after the interpreter' => ['#!/bin/bash -eu'];
+
+        yield 'env splitting a command' => ['#!/usr/bin/env -S bash -e'];
+
+        yield 'env splitting, attached' => ['#!/usr/bin/env -Sbash -e'];
+
+        yield 'env with an assignment and an option taking a value' => ['#!/usr/bin/env -S -u HOME LC_ALL=C bash'];
     }
 
     #[Test]

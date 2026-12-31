@@ -97,8 +97,8 @@ final readonly class ShellCheckTool implements ToolInterface
         }
 
         $tracked = array_values(array_filter(
-            array_map(trim(...), explode("\n", $listing->output)),
-            static fn (string $line): bool => '' !== $line,
+            explode("\0", $listing->output),
+            static fn (string $name): bool => '' !== $name,
         ));
 
         $mismatch = $this->versionMismatch($context, $architecture, $binary, $pinned);
@@ -195,11 +195,11 @@ final readonly class ShellCheckTool implements ToolInterface
         return ToolResultDto::failed('ShellCheck reported findings');
     }
 
-    /** git's answer to what is tracked, one project-relative file per line. */
+    /** git's answer to what is tracked: project-relative names, NUL-ended so none is quoted. */
     private function listTrackedFiles(ToolContext $context): ProcessResultDto
     {
         return $context->processes->run(new ProcessSpecDto(
-            ['git', 'ls-files', '--cached'],
+            ['git', 'ls-files', '-z', '--cached'],
             $context->config->paths->projectRoot,
             streamOutput: false,
         ));

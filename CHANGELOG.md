@@ -34,6 +34,10 @@ the release and its tag. The full rules are in
   passed.** A stale `SYMFONY_PHPUNIT_VERSION` with `value` first, single quotes or a commented-out
   pin before it, a workflow default such as `PHP_VERSION='8.3'` or one with a trailing comment,
   and a phase group only named in a comment after a command were not reported.
+- **`phpqaci.shellCheck` checks scripts it skipped, and can newly fail a run that passed.** A
+  script named with non-ASCII characters, one starting `#!/usr/bin/env -S bash -e`, and every
+  script under `-p ./scripts` were not checked. `-p` paths now lose their `.` and `..` segments in
+  every lane.
 - **`phpqaci.docsProse` reads blockquotes, fences and code spans as Markdown does, and can newly
   fail a run that passed.** Self-describing prose went unreported after a four-backtick fence
   holding a triple-backtick line, when hard-wrapped in a `>` blockquote, and after a
