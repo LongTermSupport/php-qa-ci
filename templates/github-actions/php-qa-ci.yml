@@ -407,9 +407,10 @@ jobs:
   # token that cannot comment, so it is skipped.
   coverage-report:
     name: Coverage Report
-    needs: qa
+    needs: [scope, qa]
+    # A documentation-only change measures no coverage, so there is nothing to report.
     if: >-
-      github.event_name == 'pull_request'
+      needs.scope.outputs.scope != 'docs'
       && vars.PHP_QA_CI_COVERAGE_REPORT == 'true'
       && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
