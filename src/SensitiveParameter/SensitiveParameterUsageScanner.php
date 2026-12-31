@@ -7,6 +7,8 @@ namespace LTS\PHPQA\SensitiveParameter;
 use LTS\PHPQA\Helper;
 use PhpParser\Node\Attribute;
 use PhpParser\NodeFinder;
+use PhpParser\NodeTraverser;
+use PhpParser\NodeVisitor\NameResolver;
 use PhpParser\Parser;
 use PhpParser\ParserFactory;
 use RecursiveDirectoryIterator;
@@ -49,7 +51,7 @@ final readonly class SensitiveParameterUsageScanner
 
     private const string RULE            = '==============================================================================';
 
-    private const string ATTRIBUTE_SHORT_NAME = 'SensitiveParameter';
+    private const string ATTRIBUTE_NAME = 'SensitiveParameter';
 
     private Parser $parser;
 
@@ -172,11 +174,14 @@ final readonly class SensitiveParameterUsageScanner
             throw new RuntimeException(\sprintf('Failed to parse PHP file %s', $file));
         }
 
+        // Resolved, so an import or alias counts and a same-named class in a namespace does not.
+        $stmts = new NodeTraverser(new NameResolver())->traverse($stmts);
+
         $lines = [];
         /** @var list<Attribute> $attributes */
         $attributes = $this->nodeFinder->findInstanceOf($stmts, Attribute::class);
         foreach ($attributes as $attribute) {
-            if (self::ATTRIBUTE_SHORT_NAME === $attribute->name->getLast()) {
+            if (0 === strcasecmp($attribute->name->toString(), self::ATTRIBUTE_NAME)) {
                 $lines[] = $attribute->getStartLine();
             }
         }
