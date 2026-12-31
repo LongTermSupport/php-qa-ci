@@ -25,6 +25,8 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+## 85.26.0 — 2026-12-31
+
 ### Changed — breaking
 
 - **A run fails when the project set a mutation floor and no coverage driver is loaded, and can newly fail one that passed.** Infection was skipped and the run was green. `phpUnitCoverage=0` or `useInfection=0` still turns it off without failing; the shipped default floors do not count, but a `withInfectionFloors(msi: 60, coveredMsi: 80)` line copied from the config template does: it is a set floor.
