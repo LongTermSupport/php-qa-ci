@@ -180,11 +180,11 @@ final class QaConfigBuilderTest extends TestCase
     {
         $none = CoverageDriverEnum::None;
         foreach ([
-            'msi variable'      => $this->defaults(env: new EnvironmentReader(['mutationScoreIndicator' => '60']), coverageDriver: $none),
-            'covered variable'  => $this->defaults(env: new EnvironmentReader(['coveredCodeMSI' => '80']), coverageDriver: $none),
-            'diff variable'     => $this->defaults(env: new EnvironmentReader(['infectionDiffCoveredMsi' => '80']), coverageDriver: $none),
+            'msi variable'        => $this->defaults(env: new EnvironmentReader(['mutationScoreIndicator' => '60']), coverageDriver: $none),
+            'covered variable'    => $this->defaults(env: new EnvironmentReader(['coveredCodeMSI' => '80']), coverageDriver: $none),
+            'diff variable'       => $this->defaults(env: new EnvironmentReader(['infectionDiffCoveredMsi' => '80']), coverageDriver: $none),
             'withInfectionFloors' => $this->defaults(coverageDriver: $none)->withInfectionFloors(60, 80),
-            'diff floor'        => $this->defaults(coverageDriver: $none)->withInfectionDiffBase('main', 90),
+            'diff floor'          => $this->defaults(coverageDriver: $none)->withInfectionDiffBase('main', 90),
         ] as $how => $builder) {
             $infection = $builder->build()->infection;
 
