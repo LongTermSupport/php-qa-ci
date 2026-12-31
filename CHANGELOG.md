@@ -25,6 +25,8 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+## 85.29.0 — 2026-12-31
+
 ### Changed — breaking
 
 - **Every external tool now has a time limit, and can newly fail a run that hung or ran very
