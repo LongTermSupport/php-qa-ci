@@ -22,6 +22,23 @@ final readonly class ShardCombiner
 {
     private const string PREFIX = 'Infection shards: ';
 
+    /**
+     * The command line: `infection-combine <report directory> <number of shards>`.
+     *
+     * @return int the exit code: as combine(), or 2 for arguments it cannot read
+     */
+    public function fromArguments(OutputInterface $output, string ...$arguments): int
+    {
+        [$reportDir, $shards, $excess] = [...array_values($arguments), null, null, null];
+        if (null === $reportDir || null === $shards || null !== $excess || !ctype_digit($shards) || 0 === (int)$shards) {
+            $output->writeln('usage: infection-combine <report directory> <number of shards>');
+
+            return 2;
+        }
+
+        return $this->combine($output, $reportDir, (int)$shards);
+    }
+
     /** @return int the exit code: 0 when the whole run passes, else 1 */
     public function combine(OutputInterface $output, string $reportDir, int $shards): int
     {

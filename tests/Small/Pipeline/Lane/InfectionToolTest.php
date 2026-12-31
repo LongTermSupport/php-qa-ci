@@ -151,6 +151,8 @@ final class InfectionToolTest extends TestCase
 
     private const string REAL_KILL = self::PHPUNIT_HEADER . "F\n\nFAILURES!\nTests: 1, Assertions: 1, Failures: 1.";
 
+    private const string FIRST_SHARD = '1/2';
+
     private ContextFactory $factory;
 
     private string $root;
@@ -1456,7 +1458,7 @@ final class InfectionToolTest extends TestCase
         $this->factory->processes->willRun($listing);
 
         // The stand-in's entries carry no id, so the listing is refused: the shard reached it.
-        $result = $this->tool(env: ['infectionShard' => '1/2'])->run($this->context($this->factory->builder(env: self::FLOORS)));
+        $result = $this->tool(env: ['infectionShard' => self::FIRST_SHARD])->run($this->context($this->factory->builder(env: self::FLOORS)));
 
         self::assertSame(ToolOutcomeEnum::Crashed, $result->outcome);
         $command = $this->factory->processes->lastSpec()->command;
@@ -1471,7 +1473,7 @@ final class InfectionToolTest extends TestCase
         $this->factory->project->write('var/qa/infection-shard/shard-1-of-2.json', '{}');
         $this->factory->processes->willFail(1);
 
-        $this->tool(env: ['infectionShard' => '1/2'])->run($this->context($this->factory->builder(env: self::FLOORS)));
+        $this->tool(env: ['infectionShard' => self::FIRST_SHARD])->run($this->context($this->factory->builder(env: self::FLOORS)));
 
         self::assertFileDoesNotExist($this->root . '/var/qa/infection-shard/shard-1-of-2.json');
     }
@@ -1481,7 +1483,7 @@ final class InfectionToolTest extends TestCase
     {
         $this->factory->project->write('var/qa/infection-shard/shard-1-of-2.json', '{}');
 
-        $this->tool(env: ['infectionShard' => '1/2'])->run($this->context($this->factory->builder(coverageDriver: CoverageDriverEnum::None)));
+        $this->tool(env: ['infectionShard' => self::FIRST_SHARD])->run($this->context($this->factory->builder(coverageDriver: CoverageDriverEnum::None)));
 
         self::assertFileDoesNotExist($this->root . '/var/qa/infection-shard/shard-1-of-2.json');
     }

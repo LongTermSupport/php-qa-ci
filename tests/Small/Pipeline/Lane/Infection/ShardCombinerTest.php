@@ -30,6 +30,10 @@ final class ShardCombinerTest extends TestCase
 {
     private const string DIGEST = 'digest';
 
+    private const string NO_DIGEST = 'none';
+
+    private const string DIR = 'reports';
+
     private TempDir $reports;
 
     private BufferedOutput $output;
@@ -86,9 +90,35 @@ final class ShardCombinerTest extends TestCase
     #[Test]
     public function aRunWithNoMutantAndNoFloorPasses(): void
     {
-        $this->write(new ShardReportDto(1, 1, 'none', 0, 0, 0, 0, 0, 0, 0, 0, 0, false));
+        $this->write(new ShardReportDto(1, 1, self::NO_DIGEST, 0, 0, 0, 0, 0, 0, 0, 0, 0, false));
 
         self::assertSame(0, $this->combine(1));
+    }
+
+    #[Test]
+    public function theCommandScoresTheNamedDirectory(): void
+    {
+        $this->write($this->report(1, detected: 45), $this->report(2, detected: 45));
+
+        self::assertSame(0, new ShardCombiner()->fromArguments($this->output, $this->reports->path, '2'));
+    }
+
+    #[Test]
+    #[DataProvider('badArguments')]
+    public function theCommandRefusesArgumentsItCannotRead(string ...$arguments): void
+    {
+        self::assertSame(2, new ShardCombiner()->fromArguments($this->output, ...$arguments));
+        self::assertStringContainsString('usage: infection-combine', $this->output->fetch());
+    }
+
+    /** @return iterable<string, list<string>> */
+    public static function badArguments(): iterable
+    {
+        yield 'none' => [];
+        yield 'no count' => [self::DIR];
+        yield 'zero shards' => [self::DIR, '0'];
+        yield 'not a count' => [self::DIR, 'four'];
+        yield 'too many' => [self::DIR, '2', '3'];
     }
 
     #[Test]
@@ -125,7 +155,7 @@ final class ShardCombinerTest extends TestCase
     #[DataProvider('emptyRuns')]
     public function aRunWithNoMutantPassesOnlyWhereTheUnsplitRunWould(bool $passes, int $exit): void
     {
-        $this->write(new ShardReportDto(1, 1, 'none', 0, 0, 0, 0, 0, 0, 0, 82, 82, $passes));
+        $this->write(new ShardReportDto(1, 1, self::NO_DIGEST, 0, 0, 0, 0, 0, 0, 0, 82, 82, $passes));
 
         self::assertSame($exit, $this->combine(1));
     }
