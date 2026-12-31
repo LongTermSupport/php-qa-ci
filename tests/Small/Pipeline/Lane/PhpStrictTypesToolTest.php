@@ -237,6 +237,52 @@ final class A {}
         self::assertSame(self::NO_OPENING_TAG, $this->factory->project->read('src/B3broken.phtml'));
     }
 
+    /** Only the directive counts: a comment naming it declares nothing. */
+    #[Test]
+    public function aCommentMentioningStrictTypesDoesNotPass(): void
+    {
+        $this->factory->project->write(self::SRC_A_PHP, "<?php\n// TODO: add strict_types here\n");
+
+        $result = new PhpStrictTypesTool()->run($this->factory->context($this->factory->builder(readOnly: true)->build()));
+
+        self::assertSame(ToolOutcomeEnum::Failed, $result->outcome);
+    }
+
+    #[Test]
+    public function theDirectivePassesHoweverItIsSpacedOrCombined(): void
+    {
+        $this->factory->project->write(self::SRC_A_PHP, "<?php\ndeclare ( /* why */ STRICT_TYPES = 1 );\n");
+        $this->factory->project->write('src/B.php', "<?php\ndeclare(ticks=1, strict_types=1);\n");
+
+        $result = new PhpStrictTypesTool()->run($this->factory->context($this->factory->builder(readOnly: true)->build()));
+
+        self::assertSame(ToolOutcomeEnum::Passed, $result->outcome);
+    }
+
+    /** Turned off on purpose or not, it is the author's to change: a second declaration would be overridden. */
+    #[Test]
+    public function aFileTurningStrictTypesOffFailsAWritableRunAndIsLeftAlone(): void
+    {
+        $root = $this->factory->project->path;
+        $off  = "<?php\n\ndeclare(strict_types=0);\n";
+        $this->factory->project->write(self::SRC_A_PHP, $off);
+
+        $result = new PhpStrictTypesTool()->run($this->factory->context($this->factory->builder(readOnly: false)->build()));
+
+        self::assertSame(ToolOutcomeEnum::Failed, $result->outcome);
+        self::assertSame('1 file(s) could not be given a strict_types declaration', $result->summary);
+        self::assertSame(
+            self::MISSING_HEADER
+            . '  ' . $root . '/' . self::SRC_A_PHP . "\n"
+            . "\n"
+            . "ERROR: these files declare strict_types with a value other than 1 — change it by hand:\n"
+            . '  ' . $root . '/' . self::SRC_A_PHP . "\n"
+            . self::IDENTIFIER_FOOTER,
+            $this->factory->output->fetch(),
+        );
+        self::assertSame($off, $this->factory->project->read(self::SRC_A_PHP));
+    }
+
     #[Test]
     public function aSpecifiedPathThatIsASingleFileIsScanned(): void
     {
