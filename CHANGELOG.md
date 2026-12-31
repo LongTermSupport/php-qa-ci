@@ -25,6 +25,8 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+## 85.30.0 — 2026-12-31
+
 ### Changed — breaking
 
 - **`analysedPaths` can newly fail a run that passed: a tracked symlink whose target does not
