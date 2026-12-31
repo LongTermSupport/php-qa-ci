@@ -39,6 +39,8 @@ final class ActiveRulesListerRenderTest extends TestCase
 
     private const string DOC_PATH = '/docs/example.md';
 
+    private const string PACKAGE = 'vendor/rules';
+
     public function testRenderTextProducesTheExactExpectedString(): void
     {
         $lister  = new ActiveRulesLister(self::QA_CI_ROOT, new NullOutput());
@@ -89,7 +91,7 @@ final class ActiveRulesListerRenderTest extends TestCase
             self::CONFIG_PATH,
             [
                 new ActiveRuleEntryDto('My\Rule\Unindexed', 'acme.unindexed', null, null),
-                new ActiveRuleEntryDto('Vendor\Rule\Named', 'vendor.named', null, null, 'vendor/rules'),
+                new ActiveRuleEntryDto('Vendor\Rule\Named', 'vendor.named', null, null, self::PACKAGE),
             ],
             [],
             [],
@@ -161,7 +163,7 @@ final class ActiveRulesListerRenderTest extends TestCase
                         'identifier' => null,
                         'summary'    => null,
                         'docPath'    => null,
-                        'package'    => 'vendor/rules',
+                        'package'    => self::PACKAGE,
                     ],
                 ],
                 'arkitect'      => [
@@ -273,7 +275,7 @@ final class ActiveRulesListerRenderTest extends TestCase
             [
                 new ActiveRuleEntryDto('My\Rule\WithEverything', 'phpqaci.example', 'An example summary.', self::DOC_PATH),
                 new ActiveRuleEntryDto('My\Rule\Bare', null, null, null),
-                new ActiveRuleEntryDto('Vendor\Rule\Delivered', null, null, null, 'vendor/rules'),
+                new ActiveRuleEntryDto('Vendor\Rule\Delivered', null, null, null, self::PACKAGE),
             ],
             [
                 new PipelineLaneDto('laneWithPhaseAndOptIn', 'phpqaci.laneWithPhaseAndOptIn', 'Lane summary one.', 'staticAnalysis', 'useLaneOne', self::DOC_PATH),
