@@ -63,7 +63,8 @@ final class RecordingFileNodeRule implements Rule
         }
 
         $this->lastNode = $node instanceof FileNode ? $node : null;
-        $this->calls[]  =array_map(static fn (RuleError $error): string => $error->getMessage(), $errors);
+
+        $this->calls[] = array_map(static fn (RuleError $error): string => $error->getMessage(), $errors);
 
         return [];
     }
