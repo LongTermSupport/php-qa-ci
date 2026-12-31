@@ -28,10 +28,8 @@ final readonly class ShellFileFinder
 
     private const string ENV = 'env';
 
-    /** `env` options whose value is the next word. */
     private const array ENV_OPTIONS_WITH_VALUE = ['-u', '--unset', '-C', '--chdir'];
 
-    /** `env` option that takes the rest of the shebang as words, also written with them attached. */
     private const string ENV_SPLIT_PATTERN = '/^(?:-S|--split-string=?)/';
 
     private const int SHEBANG_READ_BYTES = 512;
@@ -165,7 +163,10 @@ final readonly class ShellFileFinder
         return $this->commandOfEnv(...\array_slice($words, 1));
     }
 
-    /** The command an `env` shebang runs, past env's own options and assignments. */
+    /**
+     * The command an `env` shebang runs, past env's own options and assignments. `-S` takes
+     * the rest of the shebang as words, and may have the first attached.
+     */
     private function commandOfEnv(string ...$words): ?string
     {
         $isValue = false;

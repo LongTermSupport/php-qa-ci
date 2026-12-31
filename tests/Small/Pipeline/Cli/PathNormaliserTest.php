@@ -23,6 +23,8 @@ final class PathNormaliserTest extends TestCase
 {
     private const string DOMAIN = 'src/Domain';
 
+    private const string NOT_REFUSED = 'expected UsageException for ';
+
     private TempDir $project;
 
     protected function setUp(): void
@@ -66,7 +68,7 @@ final class PathNormaliserTest extends TestCase
         foreach (['./', './.', $this->project->path . '/.'] as $spelling) {
             try {
                 new PathNormaliser()->normalise($spelling, $this->project->path);
-                self::fail('expected UsageException for ' . $spelling);
+                self::fail(self::NOT_REFUSED . $spelling);
             } catch (UsageException $usageException) {
                 self::assertStringContainsString('not the project root itself', $usageException->getMessage());
             }
@@ -91,7 +93,7 @@ final class PathNormaliserTest extends TestCase
         foreach ($refusals as $spelling => $reason) {
             try {
                 new PathNormaliser()->normalise($spelling, $this->project->path);
-                self::fail('expected UsageException for ' . $spelling);
+                self::fail(self::NOT_REFUSED . $spelling);
             } catch (UsageException $usageException) {
                 self::assertStringContainsString($reason, $usageException->getMessage(), $spelling);
             }
@@ -105,7 +107,7 @@ final class PathNormaliserTest extends TestCase
         foreach (['src/Typo.php', $this->project->path . '/src/Typo.php'] as $missing) {
             try {
                 new PathNormaliser()->normalise($missing, $this->project->path);
-                self::fail('expected UsageException for ' . $missing);
+                self::fail(self::NOT_REFUSED . $missing);
             } catch (UsageException $usageException) {
                 self::assertSame(
                     "\nERROR:\n-p path src/Typo.php does not exist under the project root " . $this->project->path . "\n",
