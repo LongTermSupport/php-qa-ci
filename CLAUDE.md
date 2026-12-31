@@ -67,7 +67,7 @@ dir) prints its page offline.
 - `phpqaci.forbiddenAttribute` — No `#[AllowMockObjectsWithoutExpectations]` (`docs/phpstan-rules/forbid-allow-mock-without-expectations.md`)
 - `phpqaci.composerPluginNamespacedFunction` — A Composer plugin calls only global functions and Composer's API (`docs/phpstan-rules/forbid-namespaced-function-in-composer-plugin.md`)
 - `phpqaci.binDirTool` — Tools run from `vendor-phar/`, not the Composer bin dir (`docs/phpstan-rules/forbid-bin-dir-tool.md`)
-- `phpqaci.newDateTime` — No direct `new DateTime` / `new DateTimeImmutable` (`docs/phpstan-rules/forbid-new-date-time.md`)
+- `phpqaci.newDateTime` — No direct `new DateTime`; use `DateTimeImmutable` (`docs/phpstan-rules/forbid-new-date-time.md`)
 - `phpqaci.plainPrettyPrinter` — Print nodes with PHPStan's printer, not a plain php-parser one (`docs/phpstan-rules/forbid-plain-pretty-printer.md`)
 - `phpqaci.emptyLanguageConstruct` — No `empty()`; use an explicit type-safe check (`docs/phpstan-rules/forbid-empty-language-construct.md`)
 - `phpqaci.looseComparison` — No `==` / `!=`; use `===` / `!==` (`docs/phpstan-rules/forbid-loose-comparison.md`)
