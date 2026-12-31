@@ -153,6 +153,10 @@ final readonly class InfectionTool implements ToolInterface
             return ToolResultDto::crashed('infectionShard is not a shard');
         }
 
+        if ($shard instanceof InfectionShardDto) {
+            ($this->sharded ?? new ShardedInfectionRun())->discardReport($context, $shard);
+        }
+
         $base = $this->diffBaseResolver->resolve($options, $context->processes, $paths->projectRoot, $environment);
         $context->writeln($base->description);
 

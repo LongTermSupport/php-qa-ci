@@ -73,6 +73,24 @@ final class ShardCombinerTest extends TestCase
         self::assertStringContainsString('3 kill(s) no test made', $this->output->fetch());
     }
 
+    /** As the unsplit run: a suite that never starts is a failure whatever the floors. */
+    #[Test]
+    public function aRunWhoseEveryKillRanNoTestFailsWhateverTheFloors(): void
+    {
+        $this->write(new ShardReportDto(1, 1, self::DIGEST, 2, 2, 2, 2, 2, 2, 2, 0, 0, false));
+
+        self::assertSame(1, $this->combine(1));
+        self::assertStringContainsString('does not start', $this->output->fetch());
+    }
+
+    #[Test]
+    public function aRunWithNoMutantAndNoFloorPasses(): void
+    {
+        $this->write(new ShardReportDto(1, 1, 'none', 0, 0, 0, 0, 0, 0, 0, 0, 0, false));
+
+        self::assertSame(0, $this->combine(1));
+    }
+
     #[Test]
     public function aMissingShardFails(): void
     {
@@ -96,10 +114,10 @@ final class ShardCombinerTest extends TestCase
     /** @return iterable<string, array{string, string}> */
     public static function disagreements(): iterable
     {
-        yield 'another list' => [new ShardReportDto(2, 2, 'other', 100, 50, 50, 50, 50, 0, 82, 82, false)->toJson(), 'did not list the same mutants'];
-        yield 'a share short' => [new ShardReportDto(2, 2, self::DIGEST, 100, 49, 49, 49, 49, 0, 82, 82, false)->toJson(), 'given 99 of the 100 mutant(s)'];
-        yield 'another floor' => [new ShardReportDto(2, 2, self::DIGEST, 100, 50, 50, 50, 50, 0, 0, 0, false)->toJson(), 'did not list the same mutants'];
-        yield 'another shard' => [new ShardReportDto(1, 2, self::DIGEST, 100, 50, 50, 50, 50, 0, 82, 82, false)->toJson(), 'says it is shard 1/2'];
+        yield 'another list' => [new ShardReportDto(2, 2, 'other', 100, 50, 50, 50, 50, 50, 0, 82, 82, false)->toJson(), 'did not list the same mutants'];
+        yield 'a share short' => [new ShardReportDto(2, 2, self::DIGEST, 100, 49, 49, 49, 49, 49, 0, 82, 82, false)->toJson(), 'given 99 of the 100 mutant(s)'];
+        yield 'another floor' => [new ShardReportDto(2, 2, self::DIGEST, 100, 50, 50, 50, 50, 50, 0, 0, 0, false)->toJson(), 'did not list the same mutants'];
+        yield 'another shard' => [new ShardReportDto(1, 2, self::DIGEST, 100, 50, 50, 50, 50, 50, 0, 82, 82, false)->toJson(), 'says it is shard 1/2'];
         yield 'not a report' => ['{', 'could not be read'];
     }
 
@@ -107,7 +125,7 @@ final class ShardCombinerTest extends TestCase
     #[DataProvider('emptyRuns')]
     public function aRunWithNoMutantPassesOnlyWhereTheUnsplitRunWould(bool $passes, int $exit): void
     {
-        $this->write(new ShardReportDto(1, 1, 'none', 0, 0, 0, 0, 0, 0, 82, 82, $passes));
+        $this->write(new ShardReportDto(1, 1, 'none', 0, 0, 0, 0, 0, 0, 0, 82, 82, $passes));
 
         self::assertSame($exit, $this->combine(1));
     }
@@ -121,7 +139,7 @@ final class ShardCombinerTest extends TestCase
 
     private function report(int $index, int $detected, int $vacuous = 0): ShardReportDto
     {
-        return new ShardReportDto($index, 2, self::DIGEST, 100, 50, $detected, 50, 50, $vacuous, 82, 82, false);
+        return new ShardReportDto($index, 2, self::DIGEST, 100, 50, $detected, 50, 50, $detected, $vacuous, 82, 82, false);
     }
 
     private function write(ShardReportDto ...$reports): void

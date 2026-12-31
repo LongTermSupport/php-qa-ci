@@ -29,6 +29,9 @@ final readonly class ShardedInfectionRun
     /** The prefix of the score floor arguments, which no single shard is held to. */
     private const string FLOOR_ARGUMENT = '--min-';
 
+    /** No floor: given outright, so that none set in infection.json applies either. */
+    private const array NO_FLOOR = ['--min-msi=0', '--min-covered-msi=0'];
+
     /** The infection lane's identifier. */
     private const string IDENTIFIER = RuleIdentifierInterface::PREFIX . '.infection';
 
@@ -58,7 +61,7 @@ final readonly class ShardedInfectionRun
             return $this->failed($context, 'infection.json sets maxTimeouts, which no single shard can judge');
         }
 
-        $args   = array_values(array_filter($args, static fn (string $arg): bool => !str_starts_with($arg, self::FLOOR_ARGUMENT)));
+        $args   = [...self::NO_FLOOR, ...array_values(array_filter($args, static fn (string $arg): bool => !str_starts_with($arg, self::FLOOR_ARGUMENT)))];
         $listed = $infect(['--dry-run', ...$args]);
         if (!$listed->succeeded()) {
             return $this->failed($context, \sprintf('listing the mutants failed (%s)', $listed->describeExit()));
@@ -84,7 +87,7 @@ final readonly class ShardedInfectionRun
         }
 
         $context->writeln(\sprintf('Infection: shard %s judges %d of the %d mutant(s) listed.', $shard->label(), $assigned, \count($ids)));
-        $report = static fn (int $detected, int $tested, int $covered, int $vacuous): ShardReportDto => new ShardReportDto(
+        $report = static fn (int $detected, int $tested, int $covered, int $judged, int $vacuous): ShardReportDto => new ShardReportDto(
             $shard->index,
             $shard->count,
             hash('sha256', implode("\n", $ids)),
@@ -93,6 +96,7 @@ final readonly class ShardedInfectionRun
             $detected,
             $tested,
             $covered,
+            $judged,
             $vacuous,
             $minMsi,
             $minCoveredMsi,
@@ -100,7 +104,7 @@ final readonly class ShardedInfectionRun
         );
         // With no `--id` Infection would run every mutant.
         if ([] === $own) {
-            return $this->write($context, $shard, $report(0, 0, 0, 0));
+            return $this->write($context, $shard, $report(0, 0, 0, 0, 0));
         }
 
         $result = $infect([...array_keys($own), ...$args]);
@@ -120,17 +124,22 @@ final readonly class ShardedInfectionRun
             return $this->crashed($context, \sprintf('the shard was given %d mutant(s) and judged %d', $assigned, $judged));
         }
 
-        if ($judgement->suiteNeverStarted()) {
-            return $this->crashed($context, 'no test ran for any mutant counted as killed, so the test suite does not start under Infection');
-        }
+        return $this->write($context, $shard, $report((int)$judgement->detected, (int)$judgement->tested, (int)$judgement->testedCovered, $judgement->judged, \count($judgement->vacuous)));
+    }
 
-        return $this->write($context, $shard, $report((int)$judgement->detected, (int)$judgement->tested, (int)$judgement->testedCovered, \count($judgement->vacuous)));
+    /** Removes this shard's earlier report, so a shard that fails now leaves none behind. */
+    public function discardReport(ToolContext $context, InfectionShardDto $shard): void
+    {
+        $report = $this->reportPath($context, $shard);
+        if (is_file($report)) {
+            \Safe\unlink($report);
+        }
     }
 
     /** A diff run with nothing to mutate: the combine step still needs every shard's report. */
     public function nothingToMutate(ToolContext $context, InfectionShardDto $shard, int $minMsi, int $minCoveredMsi): void
     {
-        $this->write($context, $shard, new ShardReportDto($shard->index, $shard->count, 'nothing', 0, 0, 0, 0, 0, 0, $minMsi, $minCoveredMsi, true));
+        $this->write($context, $shard, new ShardReportDto($shard->index, $shard->count, 'nothing', 0, 0, 0, 0, 0, 0, 0, $minMsi, $minCoveredMsi, true));
     }
 
     /** The log of the run just made, removed so the next run's cannot be mistaken for it. */
@@ -149,9 +158,14 @@ final readonly class ShardedInfectionRun
     private function write(ToolContext $context, InfectionShardDto $shard, ShardReportDto $report): ToolResultDto
     {
         $context->logDir(self::REPORT_DIR);
-        \Safe\file_put_contents($context->config->paths->varDir . '/' . self::REPORT_DIR . '/' . $shard->reportName(), $report->toJson());
+        \Safe\file_put_contents($this->reportPath($context, $shard), $report->toJson());
 
         return ToolResultDto::passed();
+    }
+
+    private function reportPath(ToolContext $context, InfectionShardDto $shard): string
+    {
+        return $context->config->paths->varDir . '/' . self::REPORT_DIR . '/' . $shard->reportName();
     }
 
     private function failed(ToolContext $context, string $why): ToolResultDto

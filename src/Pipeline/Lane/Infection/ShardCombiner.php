@@ -67,16 +67,21 @@ final readonly class ShardCombiner
             return $this->fail($output, \sprintf('the shards were given %d of the %d mutant(s) listed', $assigned, $first->listed));
         }
 
+        $judged  = $sum('judged');
+        $vacuous = $sum('vacuous');
+        if ($judged > 0 && $vacuous === $judged) {
+            return $this->fail($output, 'no test ran for any mutant counted as killed, so the test suite does not start under Infection');
+        }
+
         $tested = $sum('tested');
         if (0 === $tested) {
-            return $first->passesWithNoMutant
+            return $first->passesWithNoMutant || (0 === $first->minMsi && 0 === $first->minCoveredMsi)
                 ? $this->pass($output, 'no mutant to judge')
                 : $this->fail($output, 'no mutant was judged, so the floors are not met');
         }
 
         $detected = $sum('detected');
         $covered  = $sum('testedCovered');
-        $vacuous  = $sum('vacuous');
         $msi      = $this->share($detected, $tested);
         $inCover  = $this->share($detected, $covered);
         $scores   = \sprintf('MSI %s%% (floor %d%%), covered MSI %s%% (floor %d%%) over %d mutant(s) in %d shard(s)', $msi, $first->minMsi, $inCover, $first->minCoveredMsi, $tested, \count($reports));

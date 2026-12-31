@@ -1464,6 +1464,18 @@ final class InfectionToolTest extends TestCase
         self::assertNotContains(self::FULL_FLOOR_ARG, $command);
     }
 
+    /** An earlier run's report must not stand in for a shard that now fails. */
+    #[Test]
+    public function aShardRemovesItsEarlierReportBeforeAnythingCanFail(): void
+    {
+        $this->factory->project->write('var/qa/infection-shard/shard-1-of-2.json', '{}');
+        $this->factory->processes->willFail(1);
+
+        $this->tool(env: ['infectionShard' => '1/2'])->run($this->context($this->factory->builder(env: self::FLOORS)));
+
+        self::assertFileDoesNotExist($this->root . '/var/qa/infection-shard/shard-1-of-2.json');
+    }
+
     #[Test]
     public function aShardWithNothingToMutateStillReports(): void
     {

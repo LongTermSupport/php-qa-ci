@@ -21,7 +21,7 @@ final class ShardReportDtoTest extends TestCase
     #[Test]
     public function aReportReadsBackAsItWasWritten(): void
     {
-        $report = new ShardReportDto(2, 3, 'digest', 30, 10, 9, 8, 7, 1, 82, 83, true);
+        $report = new ShardReportDto(2, 3, 'digest', 30, 10, 9, 8, 7, 9, 1, 82, 83, true);
 
         self::assertEquals($report, ShardReportDto::fromJson($report->toJson()));
     }

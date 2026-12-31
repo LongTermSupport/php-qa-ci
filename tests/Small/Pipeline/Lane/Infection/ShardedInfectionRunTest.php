@@ -85,8 +85,8 @@ final class ShardedInfectionRunTest extends TestCase
 
         self::assertSame(ToolOutcomeEnum::Passed, $result->outcome);
         self::assertSame([
-            ['--dry-run', '--threads=2', 'src/A.php'],
-            ['--id=b', '--threads=2', 'src/A.php'],
+            ['--dry-run', '--min-msi=0', '--min-covered-msi=0', '--threads=2', 'src/A.php'],
+            ['--id=b', '--min-msi=0', '--min-covered-msi=0', '--threads=2', 'src/A.php'],
         ], $this->runs);
         $report = $this->report('shard-2-of-2.json');
         self::assertSame([3, 1, 1, 1, 82], [$report->listed, $report->assigned, $report->detected, $report->tested, $report->minMsi]);

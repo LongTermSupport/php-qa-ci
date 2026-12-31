@@ -383,7 +383,8 @@ every n-th of their sorted ids, runs those with no score floor and writes
 `var/qa/infection-shard/shard-<shard>-of-<shards>.json`. With every report in one directory,
 `vendor/bin/infection-combine <directory> <shards>` scores them as one run against the same
 floors. It fails when a shard left no report, when the shards did not list the same mutants, or
-when their shares do not add up to that list, so a cancelled job cannot pass. A config that sets
+when their shares do not add up to that list. A shard removes its earlier report as it starts.
+Run the combine step only on the reports of one run whose shard jobs all succeeded. A config that sets
 `maxTimeouts` cannot be split, since no single shard sees every timeout.
 
 ## How the lane runs
