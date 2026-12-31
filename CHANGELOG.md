@@ -39,6 +39,9 @@ the release and its tag. The full rules are in
 
 - **The shipped workflow's `coverage-report` job skips a documentation-only change**, as the
   other jobs do.
+- **`rules` lists a project's own PHPStan rules with their identifiers**, summaries and pages from
+  the indexes in `qaConfig/rule-docs.json`, including a rule whose identifier constant is named
+  only in its `identifier(self::…)` call.
 
 ## 85.29.0 — 2026-12-31
 

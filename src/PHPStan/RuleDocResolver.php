@@ -188,7 +188,8 @@ final readonly class RuleDocResolver
             return \sprintf(
                 "%s\n\nThis identifier is in none of the catalogues php-qa-ci carries offline: its own,\n"
                 . "PHPStan's at %s, and the pages for the PHPStan extensions it installs. A newer PHPStan\n"
-                . "or an extension php-qa-ci does not ship may print it. PHPStan documents its own at:\n  %s%s\n",
+                . "or an extension php-qa-ci does not ship may print it. A project's own rules resolve once\n"
+                . "it lists their index in qaConfig/rule-docs.json. PHPStan documents its own at:\n  %s%s\n",
                 $identifier,
                 $catalogue->carriedVersion() ?? '(none carried)',
                 self::PHPSTAN_CATALOGUE,
@@ -265,7 +266,12 @@ final readonly class RuleDocResolver
             return [];
         }
 
-        $declared = \Safe\json_decode(\Safe\file_get_contents($this->projectRoot . self::PROJECT_DECLARATION), true);
+        $contents = \Safe\file_get_contents($this->projectRoot . self::PROJECT_DECLARATION);
+        if (!json_validate($contents)) {
+            return [];
+        }
+
+        $declared = \Safe\json_decode($contents, true);
         if (!\is_array($declared) || !isset($declared['indexes']) || !\is_array($declared['indexes'])) {
             return [];
         }

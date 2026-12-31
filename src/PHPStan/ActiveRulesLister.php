@@ -60,6 +60,8 @@ final readonly class ActiveRulesLister
 
     private const string NO_PAGE = 'no documentation page';
 
+    private const array OWN_CLASS_KEYWORDS = ['self', 'static'];
+
     private RuleDocResolver $ruleDocResolver;
 
     /** @param OutputInterface $warnings where a rule whose identifier cannot be read or resolved is noted */
@@ -80,7 +82,8 @@ final readonly class ActiveRulesLister
         $ignoreErrorEntries = [];
         $seen               = [];
         $this->collectFromNeonTree($configPath, $projectRoot, $ruleClasses, $ignoreErrorEntries, $seen);
-        $rules = array_map($this->resolveRuleEntry(...), $ruleClasses);
+        $docs  = new RuleDocResolver($this->qaCiRoot, $projectRoot);
+        $rules = array_map(fn (string $ruleClass): ActiveRuleEntryDto => $this->resolveRuleEntry($ruleClass, $docs), $ruleClasses);
 
         if ($this->installedExtensions->isUngenerated($projectRoot)) {
             $this->warnings->writeln(
@@ -94,7 +97,7 @@ final readonly class ActiveRulesLister
                 $extensionRules = [];
                 $this->collectFromNeonTree($include, $projectRoot, $extensionRules, $ignoreErrorEntries, $seen);
                 foreach ($extensionRules as $ruleClass) {
-                    $entry   = $this->resolveRuleEntry($ruleClass);
+                    $entry   = $this->resolveRuleEntry($ruleClass, $docs);
                     $rules[] = new ActiveRuleEntryDto($entry->ruleClass, $entry->identifier, $entry->summary, $entry->docPath, $package);
                 }
             }
@@ -120,7 +123,7 @@ final readonly class ActiveRulesLister
 
         foreach ($listing->rules as $rule) {
             $identifier = $rule->identifier ?? 'not declared';
-            $summary    = $rule->summary    ?? 'no summary (no IDENTIFIER constant declared)';
+            $summary    = $rule->summary    ?? $this->missingSummary($rule);
             $docRoute   = $rule->docPath    ?? (null === $rule->package
                 ? self::NO_PAGE
                 : \sprintf('documented by %s; its findings carry PHPStan identifiers, which bin/rule-doc routes', $rule->package));
@@ -225,6 +228,17 @@ final readonly class ActiveRulesLister
             'pipelineLanes' => $lanes,
             'projectRecord' => $projectRecord,
         ], \JSON_PRETTY_PRINT | \JSON_UNESCAPED_SLASHES);
+    }
+
+    private function missingSummary(ActiveRuleEntryDto $rule): string
+    {
+        if (null === $rule->identifier) {
+            return 'no summary (no identifier constant found)';
+        }
+
+        return null === $rule->package
+            ? 'no summary (the identifier is in no index; a project lists its own in qaConfig/rule-docs.json)'
+            : \sprintf('no summary (%s documents its own identifiers)', $rule->package);
     }
 
     private function arkitectText(ActiveArkitectRulesDto $arkitect): string
@@ -500,27 +514,25 @@ final readonly class ActiveRulesLister
         return null;
     }
 
-    private function resolveRuleEntry(string $ruleClass): ActiveRuleEntryDto
+    private function resolveRuleEntry(string $ruleClass, RuleDocResolver $docs): ActiveRuleEntryDto
     {
-        $identifier = $this->identifierConstantOf($ruleClass);
+        $identifier = $this->identifierOf($ruleClass);
         if (null === $identifier) {
             return new ActiveRuleEntryDto($ruleClass, null, null, null);
         }
 
-        // An extension's own identifier is documented by that extension, not
-        // indexed here, so its absence from the index is expected rather than a gap.
-        if (!str_starts_with($identifier, RuleIdentifierInterface::PREFIX . '.')) {
-            return new ActiveRuleEntryDto($ruleClass, $identifier, null, null);
-        }
-
         try {
-            $entry = $this->ruleDocResolver->resolve($identifier);
+            $entry = $docs->resolve($identifier);
         } catch (InvalidArgumentException $invalidArgumentException) {
-            $this->warnings->writeln(
-                \sprintf('ActiveRulesLister: %s declares identifier "%s" but it did not ', $ruleClass, $identifier)
-                . \sprintf('resolve against the doc index: %s', $invalidArgumentException->getMessage()),
-                OutputInterface::OUTPUT_RAW,
-            );
+            // Only this package's identifiers are certain to be a gap when unindexed:
+            // an extension documents its own, and a project need not keep an index.
+            if (str_starts_with($identifier, RuleIdentifierInterface::PREFIX . '.')) {
+                $this->warnings->writeln(
+                    \sprintf('ActiveRulesLister: %s declares identifier "%s" but it did not ', $ruleClass, $identifier)
+                    . \sprintf('resolve against the doc index: %s', $invalidArgumentException->getMessage()),
+                    OutputInterface::OUTPUT_RAW,
+                );
+            }
 
             return new ActiveRuleEntryDto($ruleClass, $identifier, null, null);
         }
@@ -534,7 +546,7 @@ final readonly class ActiveRulesLister
             return null;
         }
 
-        if ('self' === $classNode->toString() || 'static' === $classNode->toString()) {
+        if (\in_array($classNode->toString(), self::OWN_CLASS_KEYWORDS, true)) {
             return $classNode->toString();
         }
 
@@ -544,13 +556,15 @@ final readonly class ActiveRulesLister
     }
 
     /**
-     * Reads the IDENTIFIER class constant WITHOUT loading the rule class —
-     * loading it would require the PHPStan API (PHPStan\Rules\Rule etc), which
-     * is only available inside the vendored phpstan.phar, not on the ordinary
-     * autoload path this lister runs on. The file is located via the Composer
+     * Reads a rule's identifier WITHOUT loading the rule class — loading it
+     * would require the PHPStan API (PHPStan\Rules\Rule etc), which is only
+     * available inside the vendored phpstan.phar, not on the ordinary autoload
+     * path this lister runs on. The file is located via the Composer
      * autoloader's PSR-4 resolution (findFile — does not execute the file) and
-     * parsed with nikic/php-parser to read the constant's initializer.
+     * parsed with nikic/php-parser.
      *
+     * The identifier is the IDENTIFIER class constant, or else whatever
+     * `self::` or `static::` constant the class hands to an `identifier()` call.
      * Only a string literal, a `Foo::BAR` fetch of another class's own string
      * constant (resolved the same file-parsing way, one level deep — this is
      * how every bundled rule expresses RuleIdentifierInterface::PREFIX), and
@@ -558,14 +572,38 @@ final readonly class ActiveRulesLister
      * resolves to null (rule listed, identifier "not declared") rather than
      * guessed.
      */
-    private function identifierConstantOf(string $ruleClass): ?string
+    private function identifierOf(string $ruleClass): ?string
     {
         $file = $this->classFilePath($ruleClass);
         if (null === $file) {
             return null;
         }
 
-        return $this->constantValueFromFile($file, $ruleClass, 'IDENTIFIER');
+        $ast = $this->parsed($file, $ruleClass, 'IDENTIFIER');
+
+        return $this->constantIn($file, $ruleClass, 'IDENTIFIER', ...$ast)
+            ?? $this->builderIdentifierIn($file, $ruleClass, ...$ast);
+    }
+
+    private function builderIdentifierIn(string $file, string $class, Node ...$ast): ?string
+    {
+        foreach (new NodeFinder()->findInstanceOf($ast, Node\Expr\MethodCall::class) as $call) {
+            if (!$call->name instanceof Node\Identifier || 'identifier' !== $call->name->toString()) {
+                continue;
+            }
+
+            $first    = $call->args[0] ?? null;
+            $argument = $first instanceof Node\Arg ? $first->value : null;
+            if (
+                $argument instanceof Node\Expr\ClassConstFetch
+                && $argument->class instanceof Node\Name
+                && \in_array($argument->class->toString(), self::OWN_CLASS_KEYWORDS, true)
+            ) {
+                return $this->evaluateConstExpr($argument, \dirname($file), $class);
+            }
+        }
+
+        return null;
     }
 
     private function classFilePath(string $class): ?string
@@ -582,34 +620,43 @@ final readonly class ActiveRulesLister
         return null;
     }
 
-    private function constantValueFromFile(string $file, string $class, string $constantName): ?string
+    /**
+     * A file's statements with `use`-imported short class names resolved, so a
+     * constant fetch on one can be located through the autoloader; none when the
+     * file is missing or does not parse.
+     *
+     * @return list<Node>
+     */
+    private function parsed(string $file, string $class, string $constantName): array
     {
         if (!is_file($file)) {
-            return null;
+            return [];
         }
 
-        $parser = new ParserFactory()->createForNewestSupportedVersion();
-
         try {
-            $ast = $parser->parse(\Safe\file_get_contents($file));
+            $ast = new ParserFactory()->createForNewestSupportedVersion()->parse(\Safe\file_get_contents($file));
         } catch (Throwable $throwable) {
             $this->warnings->writeln(
                 \sprintf('ActiveRulesLister: could not parse %s while resolving %s::%s: %s', $file, $class, $constantName, $throwable->getMessage()),
                 OutputInterface::OUTPUT_RAW,
             );
 
-            return null;
+            return [];
         }
 
-        if (null === $ast) {
-            return null;
-        }
-
-        // Resolves `use`-imported short class names (e.g. RuleIdentifierInterface)
-        // to fully-qualified ones, so a ClassConstFetch on one can be located via
-        // the autoloader in evaluateConstExpr().
+        $ast ??= [];
         new NodeTraverser(new NameResolver())->traverse($ast);
 
+        return array_values($ast);
+    }
+
+    private function constantValueFromFile(string $file, string $class, string $constantName): ?string
+    {
+        return $this->constantIn($file, $class, $constantName, ...$this->parsed($file, $class, $constantName));
+    }
+
+    private function constantIn(string $file, string $class, string $constantName, Node ...$ast): ?string
+    {
         $finder = new NodeFinder();
         /** @var Node\Stmt\ClassConst|null $constNode */
         $constNode = $finder->findFirst($ast, static function (Node $node) use ($constantName): bool {
@@ -652,7 +699,7 @@ final readonly class ActiveRulesLister
                 return null;
             }
 
-            $targetClass = ('self' === $targetClassName || 'static' === $targetClassName) ? $class : $targetClassName;
+            $targetClass = \in_array($targetClassName, self::OWN_CLASS_KEYWORDS, true) ? $class : $targetClassName;
             $targetFile  = $this->classFilePath($targetClass);
             if (null === $targetFile) {
                 return null;

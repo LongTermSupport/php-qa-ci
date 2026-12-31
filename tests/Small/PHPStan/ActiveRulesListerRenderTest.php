@@ -39,6 +39,8 @@ final class ActiveRulesListerRenderTest extends TestCase
 
     private const string DOC_PATH = '/docs/example.md';
 
+    private const string PACKAGE = 'vendor/rules';
+
     public function testRenderTextProducesTheExactExpectedString(): void
     {
         $lister  = new ActiveRulesLister(self::QA_CI_ROOT, new NullOutput());
@@ -54,12 +56,12 @@ final class ActiveRulesListerRenderTest extends TestCase
                   doc:        /docs/example.md
               - My\Rule\Bare
                   identifier: not declared
-                  summary:    no summary (no IDENTIFIER constant declared)
+                  summary:    no summary (no identifier constant found)
                   doc:        no documentation page
               - Vendor\Rule\Delivered
                   from:       vendor/rules (phpstan/extension-installer)
                   identifier: not declared
-                  summary:    no summary (no IDENTIFIER constant declared)
+                  summary:    no summary (no identifier constant found)
                   doc:        documented by vendor/rules; its findings carry PHPStan identifiers, which bin/rule-doc routes
 
             PHPArkitect rules:
@@ -81,6 +83,22 @@ final class ActiveRulesListerRenderTest extends TestCase
             TEXT;
 
         self::assertSame($expected, $lister->renderText($listing));
+    }
+
+    public function testAnUnindexedIdentifierSaysWhereItsSummaryWouldComeFrom(): void
+    {
+        $text = new ActiveRulesLister(self::QA_CI_ROOT, new NullOutput())->renderText(new ActiveDefencesListingDto(
+            self::CONFIG_PATH,
+            [
+                new ActiveRuleEntryDto('My\Rule\Unindexed', 'acme.unindexed', null, null),
+                new ActiveRuleEntryDto('Vendor\Rule\Named', 'vendor.named', null, null, self::PACKAGE),
+            ],
+            [],
+            [],
+        ));
+
+        self::assertStringContainsString('summary:    no summary (the identifier is in no index; a project lists its own in qaConfig/rule-docs.json)', $text);
+        self::assertStringContainsString('summary:    no summary (vendor/rules documents its own identifiers)', $text);
     }
 
     public function testRenderTextEmptyListingsShowNoneMarkers(): void
@@ -145,7 +163,7 @@ final class ActiveRulesListerRenderTest extends TestCase
                         'identifier' => null,
                         'summary'    => null,
                         'docPath'    => null,
-                        'package'    => 'vendor/rules',
+                        'package'    => self::PACKAGE,
                     ],
                 ],
                 'arkitect'      => [
@@ -257,7 +275,7 @@ final class ActiveRulesListerRenderTest extends TestCase
             [
                 new ActiveRuleEntryDto('My\Rule\WithEverything', 'phpqaci.example', 'An example summary.', self::DOC_PATH),
                 new ActiveRuleEntryDto('My\Rule\Bare', null, null, null),
-                new ActiveRuleEntryDto('Vendor\Rule\Delivered', null, null, null, 'vendor/rules'),
+                new ActiveRuleEntryDto('Vendor\Rule\Delivered', null, null, null, self::PACKAGE),
             ],
             [
                 new PipelineLaneDto('laneWithPhaseAndOptIn', 'phpqaci.laneWithPhaseAndOptIn', 'Lane summary one.', 'staticAnalysis', 'useLaneOne', self::DOC_PATH),

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace LTS\PHPQA\Tests\Small\PHPStan;
 
 use LTS\PHPQA\PHPStan\ActiveRulesLister;
+use LTS\PHPQA\PHPStan\Dto\ActiveRuleEntryDto;
 use LTS\PHPQA\Pipeline\Tool\ToolRegistry;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -25,7 +26,7 @@ use Symfony\Component\Console\Output\NullOutput;
 #[\PHPUnit\Framework\Attributes\UsesClass(\LTS\PHPQA\Turbo\TurboFreshness::class)]
 #[\PHPUnit\Framework\Attributes\CoversClass(ActiveRulesLister::class)]
 #[\PHPUnit\Framework\Attributes\UsesClass(\LTS\PHPQA\PHPStan\Dto\ActiveDefencesListingDto::class)]
-#[\PHPUnit\Framework\Attributes\UsesClass(\LTS\PHPQA\PHPStan\Dto\ActiveRuleEntryDto::class)]
+#[\PHPUnit\Framework\Attributes\UsesClass(ActiveRuleEntryDto::class)]
 #[\PHPUnit\Framework\Attributes\UsesClass(\LTS\PHPQA\PHPStan\Dto\PipelineLaneDto::class)]
 #[\PHPUnit\Framework\Attributes\UsesClass(\LTS\PHPQA\PHPStan\Dto\ProjectRecordEntryDto::class)]
 #[\PHPUnit\Framework\Attributes\UsesClass(\LTS\PHPQA\PHPStan\Dto\RuleDocEntryDto::class)]
@@ -105,6 +106,23 @@ final class ActiveRulesListerTest extends TestCase
     private const string LEGACY_IGNORED_IDENTIFIER = 'class.notFound';
 
     private const string PROJECT_NEON = 'qaConfig/phpstan.neon';
+
+    public function testAProjectsOwnRulesAreListedFromItsOwnIndex(): void
+    {
+        $project = self::QA_CI_ROOT . '/tests/assets/ActiveRulesLister/ownIndexProject';
+        $rules   = new ActiveRulesLister(self::QA_CI_ROOT, new NullOutput())->list($project)->rules;
+        $own     = array_values(array_filter($rules, static fn (ActiveRuleEntryDto $rule): bool => null === $rule->package));
+
+        self::assertSame(
+            ['acme.indexed', 'acme.builder'],
+            array_map(static fn (ActiveRuleEntryDto $rule): ?string => $rule->identifier, $own),
+        );
+        self::assertSame(
+            ['No indexed thing', 'No built thing'],
+            array_map(static fn (ActiveRuleEntryDto $rule): ?string => $rule->summary, $own),
+        );
+        self::assertSame(\Safe\realpath($project . '/rules-docs/indexed.md'), $own[0]->docPath);
+    }
 
     public function testTextOutputListsRulesLanesAndProjectRecordExactly(): void
     {
@@ -333,7 +351,7 @@ final class ActiveRulesListerTest extends TestCase
 
         self::assertSame(
             [\LTS\PHPQA\PHPStan\Rules\ForbidDangerousFunctionsRule::class, \LTS\PHPQA\Tests\Assets\ActiveRulesLister\FixtureProjectRule::class],
-            array_map(static fn (\LTS\PHPQA\PHPStan\Dto\ActiveRuleEntryDto $rule): string => $rule->ruleClass, $listing->rules),
+            array_map(static fn (ActiveRuleEntryDto $rule): string => $rule->ruleClass, $listing->rules),
         );
     }
 
@@ -367,7 +385,7 @@ final class ActiveRulesListerTest extends TestCase
                 \LTS\PHPQA\Tests\Assets\ActiveRulesLister\FixtureProjectRule::class . ' ',
                 'Acme\Rules\OtherRule acme/rules',
             ],
-            array_map(static fn (\LTS\PHPQA\PHPStan\Dto\ActiveRuleEntryDto $rule): string => $rule->ruleClass . ' ' . $rule->package, $listing->rules),
+            array_map(static fn (ActiveRuleEntryDto $rule): string => $rule->ruleClass . ' ' . $rule->package, $listing->rules),
         );
     }
 
@@ -390,7 +408,7 @@ final class ActiveRulesListerTest extends TestCase
 
         self::assertSame(
             [\LTS\PHPQA\Tests\Assets\ActiveRulesLister\FixtureProjectRule::class],
-            array_map(static fn (\LTS\PHPQA\PHPStan\Dto\ActiveRuleEntryDto $rule): string => $rule->ruleClass, $listing->rules),
+            array_map(static fn (ActiveRuleEntryDto $rule): string => $rule->ruleClass, $listing->rules),
         );
     }
 
@@ -423,11 +441,11 @@ final class ActiveRulesListerTest extends TestCase
 
         self::assertContains(
             \LTS\PHPQA\Tests\Assets\ActiveRulesLister\FixtureProjectRule::class,
-            array_map(static fn (\LTS\PHPQA\PHPStan\Dto\ActiveRuleEntryDto $rule): string => $rule->ruleClass, $listing->rules),
+            array_map(static fn (ActiveRuleEntryDto $rule): string => $rule->ruleClass, $listing->rules),
         );
         self::assertContains(
             'LTS\PHPQA\Tests\Assets\ActiveRulesLister\TaggedServiceRule',
-            array_map(static fn (\LTS\PHPQA\PHPStan\Dto\ActiveRuleEntryDto $rule): string => $rule->ruleClass, $listing->rules),
+            array_map(static fn (ActiveRuleEntryDto $rule): string => $rule->ruleClass, $listing->rules),
         );
         self::assertContains(
             'missingType.return',
