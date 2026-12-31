@@ -410,6 +410,26 @@ final class ChangelogCheckTest extends TestCase
         self::assertTrue($this->check()->passed());
     }
 
+    /** The default branch would fail on it after the merge, so the pull request fails on it first. */
+    #[Test]
+    public function aRequirementMergedSinceTheReleaseWithoutABreakingEntryFailsAnUnrelatedBranch(): void
+    {
+        $this->project->write(ChangelogCheck::CHANGELOG, self::WITH_ENTRY);
+        $this->project->write(self::COMPOSER_JSON, self::COMPOSER_WITH_PCNTL);
+        $this->featureBranch("tests/ATest.php\0");
+        $this->processes->willSucceed()->willSucceed(self::COMPOSER_WITH_PCNTL);
+        $this->noMessages();
+        // The range since the release: its tag, its changed files, then its CHANGELOG.md and composer.json.
+        $this->processes->willSucceed("85.1.0\n")->willSucceed(self::CHANGED_COMPOSER)->willSucceed();
+        $this->processes->willSucceed()->willSucceed(self::BASE_CHANGELOG);
+        $this->processes->willSucceed()->willSucceed(self::COMPOSER);
+
+        $result = $this->check();
+
+        self::assertCount(1, $result->problems, implode("\n", $result->problems));
+        self::assertStringContainsString('(ext-pcntl * added), and "## Unreleased" has no "### Changed — breaking" entry', $result->problems[0]);
+    }
+
     #[Test]
     public function underThePhpLinePolicyAMissingComposerJsonCanOnlyBeMeasuredOnABranch(): void
     {
