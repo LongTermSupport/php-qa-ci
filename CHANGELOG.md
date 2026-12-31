@@ -27,6 +27,8 @@ the release and its tag. The full rules are in
 
 ### Changed — breaking
 
+- **`analysedPaths` can newly fail a run that passed: a tracked symlink whose target does not
+  exist is a finding, named.** Restore the target, remove the link or ignore the path.
 - **Every external tool now has a time limit, and can newly fail a run that hung or ran very
   long.** A tool past it is stopped and its lane fails by name: one hour, six hours for PHPUnit
   and Infection, fifteen minutes for phpcpd, which hangs on a named pipe in the project.

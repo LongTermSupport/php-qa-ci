@@ -53,6 +53,13 @@ generated file, such as a framework's generated config file, which a fresh check
 run writes it. It is allowed to be missing, so the verdict is the same before and after the file
 is generated. A missing path git does not ignore still fails as stale.
 
+## Tracked symlinks with no target
+
+A tracked symlink whose target does not exist fails the lane, named, wherever it is in the project
+(submodules included, `vendor/` and ignored paths excluded). No lane can read it, so without this
+it is checked by nothing. Restore the target or remove the link; a fixture that is meant to dangle
+belongs in `withIgnoredPaths()`. An untracked dangling link does not fail the run.
+
 ## How it runs
 
 - In the full pipeline, in the linting phase, after the infection.json source directories check.
