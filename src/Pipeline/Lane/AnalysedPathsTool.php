@@ -126,8 +126,8 @@ final readonly class AnalysedPathsTool implements ToolInterface
 
         return array_values(array_filter(
             explode("\0", $listing->output),
-            static fn (string $file): bool => '' !== $file
-                && !str_starts_with($file, 'vendor/')
+            fn (string $file): bool => '' !== $file
+                && !$this->isThirdParty($root, $file)
                 && UnresolvablePath::is($root . $file)
                 && !$ignored->contains($root . $file),
         ));
@@ -158,9 +158,31 @@ final readonly class AnalysedPathsTool implements ToolInterface
 
         return array_values(array_filter(
             $context->config->pathsToIgnore,
-            fn (string $path): bool => !file_exists($root . self::SEPARATOR . ltrim($path, self::SEPARATOR))
+            fn (string $path): bool => !$this->isThere($root . self::SEPARATOR . ltrim($path, self::SEPARATOR))
                 && !$this->gitIgnores($context, $path),
         ));
+    }
+
+    /** A dangling symlink is there to be ignored, though it names nothing. */
+    private function isThere(string $path): bool
+    {
+        return file_exists($path) || is_link(rtrim($path, self::SEPARATOR));
+    }
+
+    /**
+     * Whether a file is in the `vendor/` of the project or of a checked-out submodule.
+     */
+    private function isThirdParty(string $root, string $file): bool
+    {
+        $segments = explode(self::SEPARATOR, $file);
+        foreach (array_keys($segments, 'vendor', true) as $at) {
+            $owner = implode(self::SEPARATOR, \array_slice($segments, 0, $at));
+            if ('' === $owner || file_exists($root . $owner . '/.git')) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** Whether git's own ignore rules cover the path, asked of git rather than guessed from patterns. */

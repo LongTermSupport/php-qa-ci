@@ -126,6 +126,38 @@ final class AnalysedPathsToolTest extends TestCase
         self::assertStringContainsString('src/Gone.php is a tracked symlink whose target does not exist', $this->factory->output->fetch());
     }
 
+    /** The link itself can be named as ignored: it is there, though its target is not. */
+    #[Test]
+    public function anIgnoredPathNamingADanglingSymlinkIsNeitherStaleNorAFinding(): void
+    {
+        $this->factory->project->write(self::SRC_FILE, self::PHP);
+        \Safe\symlink('missing-target', $this->factory->project->path . '/src/Gone.php');
+        $this->tracked(self::SRC_FILE, 'src/Gone.php');
+        $config = $this->factory->builder()->withIgnoredPaths('src/Gone.php')->build();
+
+        $result = new AnalysedPathsTool()->run($this->factory->context($config));
+
+        self::assertSame(ToolOutcomeEnum::Passed, $result->outcome);
+    }
+
+    #[Test]
+    public function aDanglingSymlinkInASubmodulesVendorDoesNotFailButOneElsewhereInItDoes(): void
+    {
+        $this->factory->project->write(self::SRC_FILE, self::PHP);
+        $this->factory->project->write(self::SUBMODULE . '/.git', 'gitdir: ../../.git/modules/pay');
+        $this->factory->project->mkdir(self::SUBMODULE . '/vendor');
+        \Safe\symlink('missing-target', $this->factory->project->path . '/' . self::SUBMODULE . '/vendor/Gone.php');
+        \Safe\symlink('missing-target', $this->factory->project->path . '/' . self::SUBMODULE . '/Gone.php');
+        $this->tracked(self::SRC_FILE, self::SUBMODULE . '/vendor/Gone.php', self::SUBMODULE . '/Gone.php');
+
+        $result  = new AnalysedPathsTool()->run($this->factory->context());
+        $printed = $this->factory->output->fetch();
+
+        self::assertSame(ToolOutcomeEnum::Failed, $result->outcome);
+        self::assertStringContainsString(self::SUBMODULE . '/Gone.php is a tracked symlink', $printed);
+        self::assertStringNotContainsString(self::SUBMODULE . '/vendor/Gone.php', $printed);
+    }
+
     #[Test]
     public function aDanglingSymlinkUnderVendorOrAnIgnoredPathDoesNotFail(): void
     {

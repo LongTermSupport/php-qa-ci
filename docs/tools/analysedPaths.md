@@ -56,7 +56,7 @@ is generated. A missing path git does not ignore still fails as stale.
 ## Tracked symlinks with no target
 
 A tracked symlink whose target does not exist fails the lane, named, wherever it is in the project
-(submodules included, `vendor/` and ignored paths excluded). No lane can read it, so without this
+(submodules included; the `vendor/` of the project and of each submodule, and ignored paths, excluded). No lane can read it, so without this
 it is checked by nothing. Restore the target or remove the link; a fixture that is meant to dangle
 belongs in `withIgnoredPaths()`. An untracked dangling link does not fail the run.
 
