@@ -212,6 +212,16 @@ final class QaConfigBuilderTest extends TestCase
         self::assertFalse($this->defaults(coverageDriver: $none)->build()->infection->laneRuns());
     }
 
+    /** Copying the template must not count as choosing a floor: it only shows the shipped ones. */
+    #[Test]
+    public function theConfigTemplateSetsNoMutationFloor(): void
+    {
+        $template = \Safe\file_get_contents(__DIR__ . '/../../../../templates/qaConfig-qa.php');
+
+        self::assertStringContainsString('// ->withInfectionFloors(msi: 60, coveredMsi: 80)', $template);
+        self::assertSame(0, \Safe\preg_match('/^\s*->withInfection(Floors|DiffBase)\(/m', $template));
+    }
+
     #[Test]
     public function turningCoverageOffTurnsInfectionOff(): void
     {
