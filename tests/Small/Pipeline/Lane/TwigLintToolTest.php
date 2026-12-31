@@ -91,16 +91,31 @@ final class TwigLintToolTest extends TestCase
         );
     }
 
+    /** Without the bundle there is nothing to lint, so the console is not asked, nor booted. */
     #[Test]
-    public function aMissingTwigBundleIsSkipped(): void
+    public function aMissingTwigBundleIsSkippedWithoutRunningTheConsole(): void
     {
-        $this->factory->processes->willSucceed(self::CONSOLE_LISTING);
-
         $result = new TwigLintTool()->run($this->factory->context($this->symfonyConfig()));
 
         self::assertSame(ToolOutcomeEnum::Skipped, $result->outcome);
         self::assertStringContainsString('Twig Not Installed, nothing to do', $this->factory->output->fetch());
-        self::assertCount(1, $this->factory->processes->specs, self::NEVER_RAN);
+        self::assertSame([], $this->factory->processes->specs);
+    }
+
+    /** A console that cannot list its commands has not said there is no lint:twig. */
+    #[Test]
+    public function aConsoleThatCrashesFailsTheLaneWithItsAnswer(): void
+    {
+        $this->factory->processes->willFail(255, 'PHP Fatal error: the container did not build');
+        $this->factory->project->mkdir(self::SYMFONY_TWIG_BUNDLE);
+
+        $result  = new TwigLintTool()->run($this->factory->context($this->symfonyConfig()));
+        $printed = $this->factory->output->fetch();
+
+        self::assertSame(ToolOutcomeEnum::Failed, $result->outcome);
+        self::assertSame('bin/console could not list its commands (exit 255)', $result->summary);
+        self::assertStringContainsString('the container did not build', $printed);
+        self::assertStringContainsString(TwigLintTool::IDENTIFIER, $printed);
     }
 
     #[Test]
