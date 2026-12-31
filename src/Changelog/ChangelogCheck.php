@@ -353,7 +353,7 @@ final readonly class ChangelogCheck
     }
 
     /**
-     * Recorded entries that were not in the base's `## Unreleased`. An
+     * Recorded entries whose wording was not in the base's `## Unreleased`. An
      * unreadable base section falls back to "entries its text does not
      * contain", so a base that was itself invalid still measures something.
      */
@@ -369,10 +369,10 @@ final readonly class ChangelogCheck
             return \count(array_filter($entries, static fn (string $entry): bool => !str_contains($baseChangelog, $entry)));
         }
 
-        $remaining = $base->entries();
+        $remaining = array_map($this->wording(...), $base->entries());
         $gained    = 0;
         foreach ($entries as $entry) {
-            $index = array_search($entry, $remaining, true);
+            $index = array_search($this->wording($entry), $remaining, true);
             if (false === $index) {
                 ++$gained;
 
@@ -383,6 +383,12 @@ final readonly class ChangelogCheck
         }
 
         return $gained;
+    }
+
+    /** An entry changed only in letter case, spacing or its closing punctuation is not a new one. */
+    private function wording(string $entry): string
+    {
+        return strtolower(rtrim(\Safe\preg_replace('/\s+/', ' ', trim($entry)), ' .,;:!'));
     }
 
     private function files(int $count, string $kind = ''): string

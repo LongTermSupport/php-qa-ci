@@ -64,7 +64,8 @@ The section ends at the next `##` heading. Released sections below it are not ch
    path, the record must have gained an entry since the base, or a commit in the range must carry
    the trailer `Changelog: none — <reason>`. The record is `## Unreleased` plus any version
    section newer than all of the base's: between a release being written and being tagged, its entries
-   are no longer under `## Unreleased`, but they still record the changes.
+   are no longer under `## Unreleased`, but they still record the changes. An entry that differs
+   from one the base already had only in letter case, spacing or closing punctuation is not a new one.
 
    On a branch or in a pull request build whose own range passes, the lane then judges the default
    branch's range too: everything since the newest release tag, with the same coverage and requirement rules. A pull
