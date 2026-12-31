@@ -37,27 +37,27 @@ final class NumericStringArrayKeyKillsCTest extends RuleTestCase
 
         self::assertSame(
             <<<'FINDINGS'
-            21 $this->counts|it is declared array<string, int>
-            30 $this->counts|it is declared array<string, int>
-            39 $this->counts|it is declared array<string, int>
-            48 $this->counts|it is declared array<string, int>
-            57 $this->counts|it is declared array<string, int>
-            66 $this->counts|it is declared array<string, int>
-            75 $this->counts|it is declared array<string, int>
-            84 $this->counts|it is declared array<string, int>
-            94 $this->counts|it is declared array<string, int>
-            104 $this->counts|it is declared array<string, int>
-            114 $this->counts|it is declared array<string, int>
-            123 $this->counts|it is declared array<string, int>
-            132 $this->counts|it is declared array<string, int>
-            141 $this->counts|it is declared array<string, int>
-            151 $this->counts|it is declared array<string, int>
-            160 $this->counts|it is declared array<string, int>
-            169 $this->counts|it is declared array<string, int>
-            178 $this->counts|it is declared array<string, int>
-            187 $this->counts|it is declared array<string, int>
-            232 $this->counts|it is declared array<string, int>
-            FINDINGS,
+                21 $this->counts|it is declared array<string, int>
+                30 $this->counts|it is declared array<string, int>
+                39 $this->counts|it is declared array<string, int>
+                48 $this->counts|it is declared array<string, int>
+                57 $this->counts|it is declared array<string, int>
+                66 $this->counts|it is declared array<string, int>
+                75 $this->counts|it is declared array<string, int>
+                84 $this->counts|it is declared array<string, int>
+                94 $this->counts|it is declared array<string, int>
+                104 $this->counts|it is declared array<string, int>
+                114 $this->counts|it is declared array<string, int>
+                123 $this->counts|it is declared array<string, int>
+                132 $this->counts|it is declared array<string, int>
+                141 $this->counts|it is declared array<string, int>
+                151 $this->counts|it is declared array<string, int>
+                160 $this->counts|it is declared array<string, int>
+                169 $this->counts|it is declared array<string, int>
+                178 $this->counts|it is declared array<string, int>
+                187 $this->counts|it is declared array<string, int>
+                232 $this->counts|it is declared array<string, int>
+                FINDINGS,
             $this->findings('KillsCRebind'),
         );
     }
@@ -69,20 +69,20 @@ final class NumericStringArrayKeyKillsCTest extends RuleTestCase
 
         self::assertSame(
             <<<'FINDINGS'
-            46 $map|line 46 asserts it array<string, int> in an inline @var over keys PHPStan does not know
-            87 $map[…]|line 87 asserts it array<array<string, int>> in an inline @var over keys PHPStan does not know
-            103 $map|line 103 asserts it array<string, int> in an inline @var over keys PHPStan does not know
-            130 $map|line 130 asserts it array<string, int> in an inline @var over keys PHPStan does not know
-            148 $map|line 148 asserts it array<string, int> in an inline @var over keys PHPStan does not know
-            175 $map|line 175 asserts it array<string, int> in an inline @var over keys PHPStan does not know
-            183 $map|line 183 asserts it array<string, int> in an inline @var over keys PHPStan does not know
-            193 $map|line 193 asserts it array<string, int> in an inline @var over keys PHPStan does not know
-            202 $map|line 202 asserts it array<string, int> in an inline @var over keys PHPStan does not know
-            226 $map|line 226 asserts it array<string, int> in an inline @var over keys PHPStan does not know
-            234 $map|line 234 asserts it array<string, int> in an inline @var over keys PHPStan does not know
-            284 $map|line 284 asserts it array<string, int> in an inline @var over keys PHPStan does not know
-            363 $map[…]|line 363 asserts it array<array<string, int>> in an inline @var over keys PHPStan does not know
-            FINDINGS,
+                46 $map|line 46 asserts it array<string, int> in an inline @var over keys PHPStan does not know
+                87 $map[…]|line 87 asserts it array<array<string, int>> in an inline @var over keys PHPStan does not know
+                103 $map|line 103 asserts it array<string, int> in an inline @var over keys PHPStan does not know
+                130 $map|line 130 asserts it array<string, int> in an inline @var over keys PHPStan does not know
+                148 $map|line 148 asserts it array<string, int> in an inline @var over keys PHPStan does not know
+                175 $map|line 175 asserts it array<string, int> in an inline @var over keys PHPStan does not know
+                183 $map|line 183 asserts it array<string, int> in an inline @var over keys PHPStan does not know
+                193 $map|line 193 asserts it array<string, int> in an inline @var over keys PHPStan does not know
+                202 $map|line 202 asserts it array<string, int> in an inline @var over keys PHPStan does not know
+                226 $map|line 226 asserts it array<string, int> in an inline @var over keys PHPStan does not know
+                234 $map|line 234 asserts it array<string, int> in an inline @var over keys PHPStan does not know
+                284 $map|line 284 asserts it array<string, int> in an inline @var over keys PHPStan does not know
+                363 $map[…]|line 363 asserts it array<array<string, int>> in an inline @var over keys PHPStan does not know
+                FINDINGS,
             $this->findings('KillsCHeld'),
         );
     }
@@ -94,40 +94,40 @@ final class NumericStringArrayKeyKillsCTest extends RuleTestCase
 
         self::assertSame(
             <<<'FINDINGS'
-            22 $one|line 25 spreads it
-            24 $two|line 25 spreads it
-            31 $one|line 34 spreads it
-            33 $two|line 34 spreads it
-            40 $one|line 43 spreads it
-            42 $two|line 43 reads its keys with killsCEachKey()
-            49 $one|line 52 reads its keys with killsCEachKey()
-            51 $two|line 52 reads its keys with killsCEachKey()
-            58 $one|line 61 reads its keys with killsCTwoMaps()
-            60 $two|line 61 reads its keys with killsCTwoMaps()
-            66 The array literal|line 66 reads its keys with killsCEachKey()
-            72 $map|line 73 reads its keys with eachStatic()
-            79 $map|line 80 reads its keys with eachStatic()
-            102 $map|line 103 reads its keys with array_keys()
-            109 $map|line 110 reads its keys with array_keys()
-            116 $map|line 117 reads its keys with array_keys()
-            123 $map|line 124 reads its keys with array_keys()
-            130 $map|line 131 reads its keys with array_keys()
-            144 $map|line 145 reads its keys with array_filter()
-            158 $map|line 159 reads its keys with uksort()
-            179 $map|line 180 reads its keys with array_any()
-            186 $map|line 187 passes it to takesStatic() as array<string, int>
-            193 $map|line 194 passes it to takesMap() as array<string, int>
-            222 $map|line 223 passes it to takesTwo() as array<string, int>
-            229 $map|line 230 passes it to takesMaps() as array<string, int>
-            252 $map|line 253 reads its keys with foreach
-            261 $map|line 262 reads its keys with foreach
-            270 $map|line 271 reads its keys with foreach
-            279 $map|line 280 passes it to takesMap() as array<string, int>
-            287 $map|line 291 passes it to takesMap() as array<string, int>
-            297 $map|line 300 passes it to takesMap() as array<string, int>
-            315 The result of iterator_to_array()|line 315 reads its keys with foreach
-            323 The result of iterator_to_array()|line 323 reads its keys with foreach
-            FINDINGS,
+                22 $one|line 25 spreads it
+                24 $two|line 25 spreads it
+                31 $one|line 34 spreads it
+                33 $two|line 34 spreads it
+                40 $one|line 43 spreads it
+                42 $two|line 43 reads its keys with killsCEachKey()
+                49 $one|line 52 reads its keys with killsCEachKey()
+                51 $two|line 52 reads its keys with killsCEachKey()
+                58 $one|line 61 reads its keys with killsCTwoMaps()
+                60 $two|line 61 reads its keys with killsCTwoMaps()
+                66 The array literal|line 66 reads its keys with killsCEachKey()
+                72 $map|line 73 reads its keys with eachStatic()
+                79 $map|line 80 reads its keys with eachStatic()
+                102 $map|line 103 reads its keys with array_keys()
+                109 $map|line 110 reads its keys with array_keys()
+                116 $map|line 117 reads its keys with array_keys()
+                123 $map|line 124 reads its keys with array_keys()
+                130 $map|line 131 reads its keys with array_keys()
+                144 $map|line 145 reads its keys with array_filter()
+                158 $map|line 159 reads its keys with uksort()
+                179 $map|line 180 reads its keys with array_any()
+                186 $map|line 187 passes it to takesStatic() as array<string, int>
+                193 $map|line 194 passes it to takesMap() as array<string, int>
+                222 $map|line 223 passes it to takesTwo() as array<string, int>
+                229 $map|line 230 passes it to takesMaps() as array<string, int>
+                252 $map|line 253 reads its keys with foreach
+                261 $map|line 262 reads its keys with foreach
+                270 $map|line 271 reads its keys with foreach
+                279 $map|line 280 passes it to takesMap() as array<string, int>
+                287 $map|line 291 passes it to takesMap() as array<string, int>
+                297 $map|line 300 passes it to takesMap() as array<string, int>
+                315 The result of iterator_to_array()|line 315 reads its keys with foreach
+                323 The result of iterator_to_array()|line 323 reads its keys with foreach
+                FINDINGS,
             $this->findings('KillsCReads'),
         );
     }
@@ -140,8 +140,8 @@ final class NumericStringArrayKeyKillsCTest extends RuleTestCase
 
         self::assertSame(
             <<<'FINDINGS'
-            17 $map|line 18 passes it to killsCTakesMap() as array<string, int>
-            FINDINGS,
+                17 $map|line 18 passes it to killsCTakesMap() as array<string, int>
+                FINDINGS,
             $this->findings('KillsCGlobalWrite', 'KillsCGlobalLoop'),
         );
     }
@@ -151,8 +151,8 @@ final class NumericStringArrayKeyKillsCTest extends RuleTestCase
     {
         self::assertSame(
             <<<'FINDINGS'
-            28 $map|line 28 asserts it array<string, int> in an inline @var over keys PHPStan does not know
-            FINDINGS,
+                28 $map|line 28 asserts it array<string, int> in an inline @var over keys PHPStan does not know
+                FINDINGS,
             $this->findings('KillsCContinue'),
         );
     }
