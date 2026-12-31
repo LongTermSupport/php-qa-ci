@@ -45,6 +45,9 @@ resolves them alongside this package's:
 }
 ```
 
+A declaration that is not valid JSON, has no `indexes` list, or names a file that is not there is
+reported by `rule-doc` and `rules` on stderr; the lookup carries on without what it could not read.
+
 Paths are project-relative. A row puts the identifier in the first cell and the rule class in the
 second. The summary comes from the column your header names `Forbids`, `Summary`, `Description` or
 `What` (any case); with none of those present, the last cell is used, which is what the table below

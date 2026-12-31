@@ -23,6 +23,10 @@ $projectRoot = isset($phpQaCiBootstrapAutoloadPath) && \is_string($phpQaCiBootst
     : null;
 $resolver = new \LTS\PHPQA\PHPStan\RuleDocResolver(\dirname(__DIR__), $projectRoot);
 
+foreach ($resolver->declarationProblems() as $problem) {
+    fwrite(STDERR, $problem."\n");
+}
+
 $identifier = $argv[1] ?? null;
 if ('--list' === $identifier) {
     echo implode("\n", $resolver->identifiers())."\n";

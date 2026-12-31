@@ -31,6 +31,11 @@ the release and its tag. The full rules are in
   with an empty array and nothing else.** Say what is wrong, throw, or return `null`. See
   [docs/phpstan-rules/forbid-unparsable-read-as-empty.md](docs/phpstan-rules/forbid-unparsable-read-as-empty.md).
 
+### Fixed
+
+- `rule-doc` and `rules` say what is wrong with a `qaConfig/rule-docs.json` they cannot use,
+  instead of ignoring it in silence.
+
 ## 85.31.0 — 2026-12-31
 
 ### Changed — breaking

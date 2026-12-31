@@ -47,6 +47,9 @@ final readonly class RuleDocResolver
     /** Where a project declares the indexes carrying its own identifiers. */
     private const string PROJECT_DECLARATION = '/qaConfig/rule-docs.json';
 
+    /** The declaration's one key. */
+    private const string INDEXES = 'indexes';
+
     /**
      * Column headings that name the cell describing what a rule forbids. A
      * project puts that cell wherever it likes and commonly ends the row with
@@ -180,6 +183,17 @@ final readonly class RuleDocResolver
         return $out . "\n" . \Safe\file_get_contents($entry->docPath);
     }
 
+    /**
+     * What is wrong with the project's declaration, one sentence each, for the
+     * command line to print. Empty when there is none or it is sound.
+     *
+     * @return list<string>
+     */
+    public function declarationProblems(): array
+    {
+        return $this->declaration()[1];
+    }
+
     private function renderForeign(string $identifier): string
     {
         $catalogue = new PhpstanDocsCatalogue($this->repoRoot);
@@ -236,7 +250,7 @@ final readonly class RuleDocResolver
         // A project catalogue is read second and does not overwrite a shipped
         // identifier: this package owns the phpqaci.* namespace, and a project
         // shadowing one of ours would make a failure resolve to the wrong page.
-        foreach ($this->projectCatalogues() as $catalogue) {
+        foreach ($this->declaration()[0] as $catalogue) {
             foreach ($this->entriesFrom(...$catalogue) as $identifier => $entry) {
                 $entries[$identifier] ??= $entry;
             }
@@ -246,7 +260,8 @@ final readonly class RuleDocResolver
     }
 
     /**
-     * Every index a project declares, as the four roots a row resolves against.
+     * Every index a project declares, as the four roots a row resolves against,
+     * and what could not be read.
      *
      * The declaration is `qaConfig/rule-docs.json`: an `indexes` list whose
      * entries are either a project-relative path to the index, or an object
@@ -254,30 +269,32 @@ final readonly class RuleDocResolver
      * links always resolve against the index's own directory, exactly as they
      * do in this package's index.
      *
-     * Malformed or absent declarations yield nothing rather than throwing. A
-     * practitioner runs this holding a failing identifier; taking the whole
-     * lookup down over the shape of a config file would answer nothing at all.
+     * A fault is returned rather than thrown. A practitioner runs this holding
+     * a failing identifier; taking the whole lookup down over a config file
+     * would answer nothing at all.
      *
-     * @return list<array{string, string, string, string}>
+     * @return array{list<array{string, string, string, string}>, list<string>}
      */
-    private function projectCatalogues(): array
+    private function declaration(): array
     {
         if (null === $this->projectRoot || !is_file($this->projectRoot . self::PROJECT_DECLARATION)) {
-            return [];
+            return [[], []];
         }
 
+        $name     = ltrim(self::PROJECT_DECLARATION, '/');
         $contents = \Safe\file_get_contents($this->projectRoot . self::PROJECT_DECLARATION);
         if (!json_validate($contents)) {
-            return [];
+            return [[], [$name . ' is not valid JSON (' . json_last_error_msg() . '), so none of its indexes are read.']];
         }
 
         $declared = \Safe\json_decode($contents, true);
-        if (!\is_array($declared) || !isset($declared['indexes']) || !\is_array($declared['indexes'])) {
-            return [];
+        if (!\is_array($declared) || !isset($declared[self::INDEXES]) || !\is_array($declared[self::INDEXES])) {
+            return [[], [$name . ' has no "indexes" list, so no index is read.']];
         }
 
         $catalogues = [];
-        foreach ($declared['indexes'] as $entry) {
+        $problems   = [];
+        foreach ($declared[self::INDEXES] as $entry) {
             $path     = \is_string($entry) ? $entry : null;
             $rulesDir = null;
             if (\is_array($entry)) {
@@ -286,11 +303,15 @@ final readonly class RuleDocResolver
             }
 
             if (null === $path) {
+                $problems[] = $name . ' has an entry that names no path.';
+
                 continue;
             }
 
             $index = $this->projectRoot . '/' . ltrim($path, '/');
             if (!is_file($index)) {
+                $problems[] = $name . ' names ' . $path . ', which is not a file.';
+
                 continue;
             }
 
@@ -301,7 +322,7 @@ final readonly class RuleDocResolver
             $catalogues[] = [$index, \dirname($index) . '/', $rulesRoot, $this->projectRoot . '/'];
         }
 
-        return $catalogues;
+        return [$catalogues, $problems];
     }
 
     /** @return array<array-key, RuleDocEntryDto> */

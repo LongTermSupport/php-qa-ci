@@ -219,6 +219,33 @@ final class RuleDocResolverTest extends TestCase
         yield 'indexes not a list' => ['{"indexes": "rules.md"}'];
     }
 
+    #[Test]
+    #[DataProvider('faultyDeclarations')]
+    public function aFaultyDeclarationIsNamedWithWhatIsWrong(string $declaration, string $problem): void
+    {
+        $project = $this->project($declaration, []);
+
+        self::assertSame([$problem], new RuleDocResolver(self::REPO_ROOT, $project->path)->declarationProblems());
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function faultyDeclarations(): iterable
+    {
+        yield 'not JSON' => ['{"indexes": [', 'qaConfig/rule-docs.json is not valid JSON (Syntax error), so none of its indexes are read.'];
+        yield 'no indexes key' => ['{"index": []}', 'qaConfig/rule-docs.json has no "indexes" list, so no index is read.'];
+        yield 'an entry with no path' => ['{"indexes": [{}]}', 'qaConfig/rule-docs.json has an entry that names no path.'];
+        yield 'a missing index' => ['{"indexes": ["gone.md"]}', 'qaConfig/rule-docs.json names gone.md, which is not a file.'];
+    }
+
+    #[Test]
+    public function aSoundDeclarationAndAProjectWithNoneHaveNoProblems(): void
+    {
+        $project = $this->project('{"indexes": ["rules.md"]}', ['rules.md' => '']);
+
+        self::assertSame([], new RuleDocResolver(self::REPO_ROOT, $project->path)->declarationProblems());
+        self::assertSame([], $this->resolver()->declarationProblems());
+    }
+
     /**
      * A bare class cell resolves beside its index unless the declaration names a
      * rulesDir, a class cell with a slash resolves under the project root, and a
