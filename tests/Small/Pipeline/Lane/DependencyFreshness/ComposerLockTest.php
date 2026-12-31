@@ -101,4 +101,14 @@ final class ComposerLockTest extends TestCase
 
         ComposerLock::packageNames($this->dir->write(self::LOCK, '"text"'));
     }
+
+    /** An empty JSON list decodes to the same PHP value as an empty object, and is not one. */
+    #[Test]
+    public function aLockThatIsAnEmptyListIsRefused(): void
+    {
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessageIsOrContains('composer.lock is not a JSON object');
+
+        ComposerLock::packageNames($this->dir->write(self::LOCK, " []\n"));
+    }
 }

@@ -95,4 +95,17 @@ final class RedundantSuggestDetectorTest extends TestCase
 
         self::assertSame([self::REQUIRED . ' (require)'], $found);
     }
+
+    /** Composer compares package names without regard to case. */
+    #[Test]
+    public function aSuggestionInAnotherLetterCaseIsStillRequired(): void
+    {
+        $found = new RedundantSuggestDetector()->check([
+            'require'     => ['Acme/Required' => self::CONSTRAINT],
+            'require-dev' => [self::SUGGESTED => self::CONSTRAINT],
+            'suggest'     => [self::REQUIRED => 'a', 'ACME/Suggested' => 'b'],
+        ]);
+
+        self::assertSame([self::REQUIRED . ' (require)', 'ACME/Suggested (require-dev)'], $found);
+    }
 }
