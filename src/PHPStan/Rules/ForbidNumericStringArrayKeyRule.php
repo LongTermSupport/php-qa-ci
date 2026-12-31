@@ -153,31 +153,35 @@ final readonly class ForbidNumericStringArrayKeyRule implements Rule
      */
     private function index(array $arrowFunctions, array ...$records): array
     {
-        $index = ['closures' => [], 'arrowFunctions' => $arrowFunctions, 'globals' => [], 'keyBindings' => [], 'unread' => [], 'uses' => [], 'copies' => [], 'writes' => [], 'bindings' => [], 'loops' => [], 'escapes' => [], 'kills' => [], 'byReference' => []];
+        // Each list is built in its own variable: written through one large array
+        // shape, PHPStan loses the type of every entry.
+        $closures = $keyBindings = $unread = $writes = $bindings = $loops = $escapes = $kills = $byReference = [];
         foreach ($records as $record) {
             if (NumericStringArrayKeyCollector::BY_REFERENCE === $record['kind']) {
-                $index['byReference'][$record['file'] . '|' . $record['variable']][]                         = $record;
-                $index['bindings'][$this->writeAt($record['file'], $record['variable'], $record['start'])][] = $record;
+                $byReference[$record['file'] . '|' . $record['variable']][]                         = $record;
+                $bindings[$this->writeAt($record['file'], $record['variable'], $record['start'])][] = $record;
             }
 
             if (NumericStringArrayKeyCollector::CLOSURE === $record['kind']) {
-                $index['closures'][$record['file']][] = $record;
+                $closures[$record['file']][] = $record;
             } elseif (NumericStringArrayKeyCollector::KEY_BINDING === $record['kind']) {
-                $index['keyBindings'][] = $record;
+                $keyBindings[] = $record;
             } elseif (NumericStringArrayKeyCollector::UNREAD === $record['kind']) {
-                $index['unread'][$this->span($record)] = true;
+                $unread[$this->span($record)] = true;
             } elseif (NumericStringArrayKeyCollector::WRITES === $record['kind']) {
-                $index['writes'][$record['file']][] = $record;
+                $writes[$record['file']][] = $record;
             } elseif (NumericStringArrayKeyCollector::LOOP === $record['kind']) {
-                $index['loops'][$record['file']][] = $record;
+                $loops[$record['file']][] = $record;
             } elseif (NumericStringArrayKeyCollector::KILL === $record['kind']) {
-                $index['kills'][$record['file']][] = $record;
+                $kills[$record['file']][] = $record;
             } elseif (NumericStringArrayKeyCollector::BINDING === $record['kind']) {
-                $index['bindings'][$this->writeAt($record['file'], $record['variable'], $record['start'])][] = $record;
+                $bindings[$this->writeAt($record['file'], $record['variable'], $record['start'])][] = $record;
             } elseif (NumericStringArrayKeyCollector::ESCAPE === $record['kind']) {
-                $index['escapes'][$record['file'] . '|' . $record['variable']][] = $record['start'];
+                $escapes[$record['file'] . '|' . $record['variable']][] = $record['start'];
             }
         }
+
+        $index = ['closures' => $closures, 'arrowFunctions' => $arrowFunctions, 'globals' => [], 'keyBindings' => $keyBindings, 'unread' => $unread, 'uses' => [], 'copies' => [], 'writes' => $writes, 'bindings' => $bindings, 'loops' => $loops, 'escapes' => $escapes, 'kills' => $kills, 'byReference' => $byReference];
 
         foreach ($records as $record) {
             if (NumericStringArrayKeyCollector::GLOBAL === $record['kind']) {
@@ -185,13 +189,17 @@ final readonly class ForbidNumericStringArrayKeyRule implements Rule
             }
         }
 
+        $uses = $copies = [];
         foreach ($records as $record) {
-            if (NumericStringArrayKeyCollector::USE === $record['kind'] && !isset($index['unread'][$this->span($record)])) {
-                $index['uses'][$this->body($record['variable'], $record, $index)][] = $record;
+            if (NumericStringArrayKeyCollector::USE === $record['kind'] && !isset($unread[$this->span($record)])) {
+                $uses[$this->body($record['variable'], $record, $index)][] = $record;
             } elseif (NumericStringArrayKeyCollector::COPY === $record['kind']) {
-                $index['copies'][$this->body($record['variable'], $record, $index)][] = [$this->body($record['key'], $record, $index), $record['depths'][0] ?? 0];
+                $copies[$this->body($record['variable'], $record, $index)][] = [$this->body($record['key'], $record, $index), $record['depths'][0] ?? 0];
             }
         }
+
+        $index['uses']   = $uses;
+        $index['copies'] = $copies;
 
         return $index;
     }
