@@ -26,7 +26,8 @@ use function Safe\preg_match;
 #[Small]
 final class ShippedInfectionConfigAttributeIgnoreTest extends TestCase
 {
-    private const array CONFIGS = ['configDefaults/generic/infection.json'];
+    /** The shipped default, and this repository's own override of it. */
+    private const array CONFIGS = ['configDefaults/generic/infection.json', 'qaConfig/infection.json'];
 
     private const string SINGLE_LINE = <<<'DIFF'
         @@ @@
