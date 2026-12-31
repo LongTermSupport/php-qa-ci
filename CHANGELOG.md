@@ -25,6 +25,8 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+## 85.28.0 — 2026-12-31
+
 ### Changed — breaking
 
 - **`phpqaci.versionPins` reads a `run` command folded over lines, and can newly fail a run that
