@@ -1,12 +1,12 @@
 # `phpqaci.rawSql` — no SQL built from strings
 
-**Rule**: `ForbidRawSqlRule`
+**Rules**: `ForbidRawSqlRule`, `ForbidRawSqlBuiltVariableRule`
 **Bundle**: [`rules-default.neon`](../../rules-default.neon) (always on)
 
 ## What fires
 
-String concatenation, an interpolated string, `sprintf()` or `vsprintf()` anywhere inside the SQL
-argument of a method that takes SQL. That is the first
+String concatenation, an interpolated string, `sprintf()`, `vsprintf()`, `implode()`, `join()`,
+`str_replace()` or `strtr()` anywhere inside the SQL argument of a method that takes SQL. That is the first
 argument, or the one named `sql`, `query` or `statement`; bound values and options are not judged.
 
 | Receiver type                     | Methods                                                             |
@@ -21,12 +21,18 @@ Subclasses count, and so does a receiver that may also be `null` or `false`. The
 expression, so any of these nested inside a ternary, a function call or a further concatenation is
 found too.
 
-A statement put together in a variable beforehand (`$sql .= $id;`) is not traced yet, and is just as
-unsafe ([issue 656](https://github.com/LongTermSupport/php-qa-ci/issues/656)).
+A statement put together in a variable first is reported at the call: the variable was appended to
+with `.=`, or assigned any of the above, earlier in the same function. That is read by line, not by
+control flow, so a variable later reset to a literal is still reported; a closure's variables count
+as its enclosing function's. A statement built in a
+property, an array element or another function is not traced.
 
 ```php
 $conn->executeQuery('SELECT * FROM orders WHERE customer_id = ' . $customerId);
 $conn->prepare('SELECT * FROM ' . $table . ' WHERE status = ?');
+$sql = 'SELECT * FROM orders WHERE id = ';
+$sql .= $orderId;
+$conn->executeQuery($sql);
 ```
 
 ## Why this is a hazard

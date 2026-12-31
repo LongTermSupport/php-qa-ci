@@ -70,6 +70,9 @@ rules:
     # mysqli or DBAL connection; the receiver's type decides.
     # docs/phpstan-rules/forbid-raw-sql.md
     - LTS\PHPQA\PHPStan\Rules\ForbidRawSqlRule
+    # Its other half: a statement built in a variable first. The two collectors
+    # are registered below as phpstan.collector services.
+    - LTS\PHPQA\PHPStan\Rules\ForbidRawSqlBuiltVariableRule
 
 # ─────────────────────────────────────────────────────────────────────────────
 # RequireSensitiveParameterAttributeRule — keep passwords/secrets out of traces.
@@ -172,6 +175,15 @@ services:
             - phpstan.collector
     -
         class: LTS\PHPQA\PHPStan\Rules\ClassNameVariableWriteCollector
+        tags:
+            - phpstan.collector
+    # The collectors ForbidRawSqlBuiltVariableRule (under rules: above) matches.
+    -
+        class: LTS\PHPQA\PHPStan\Rules\RawSqlBuiltVariableCollector
+        tags:
+            - phpstan.collector
+    -
+        class: LTS\PHPQA\PHPStan\Rules\RawSqlVariableCallCollector
         tags:
             - phpstan.collector
     -

@@ -122,6 +122,23 @@ final class ActiveDefencesSummaryTest extends TestCase
         );
     }
 
+    /** Two rule classes may make one defence, and the reader is told it once. */
+    #[Test]
+    public function rulesSharingAnIdentifierAreOneLine(): void
+    {
+        $listing = new ActiveDefencesListingDto(
+            self::PHPSTAN_NEON,
+            [
+                new ActiveRuleEntryDto('LTS\Rules\Half', 'phpqaci.rawSql', 'No SQL built from strings', null),
+                new ActiveRuleEntryDto('LTS\Rules\OtherHalf', 'phpqaci.rawSql', 'No SQL built from strings', null),
+            ],
+            [],
+            [],
+        );
+
+        self::assertSame(1, substr_count(new ActiveDefencesSummary()->render($listing, self::ROOT), '`phpqaci.rawSql`'));
+    }
+
     #[Test]
     public function aProjectRootGivenWithATrailingSlashStillShortensThePage(): void
     {

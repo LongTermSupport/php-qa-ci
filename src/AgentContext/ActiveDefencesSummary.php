@@ -74,7 +74,7 @@ final readonly class ActiveDefencesSummary
         }
 
         // A blank line inside each marker: the formatter's canonical form.
-        return AgentContextRegion::START . "\n\n" . self::HEADER . implode("\n", $lines) . "\n\n" . AgentContextRegion::END;
+        return AgentContextRegion::START . "\n\n" . self::HEADER . implode("\n", array_unique($lines)) . "\n\n" . AgentContextRegion::END;
     }
 
     private function line(string $identifier, string $summary, string $notes): string
