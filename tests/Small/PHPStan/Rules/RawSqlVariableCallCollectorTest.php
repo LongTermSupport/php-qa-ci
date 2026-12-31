@@ -35,7 +35,7 @@ final class RawSqlVariableCallCollectorTest extends PHPStanTestCase
     {
         $call = new MethodCall(new Variable('pdo'), new Identifier('query'), [new Arg(new Variable(self::VARIABLE))], ['startLine' => 9]);
 
-        self::assertSame(['::', self::VARIABLE, 9, 'query'], $this->collect($call));
+        self::assertSame(['::', self::VARIABLE, 9, 'query', null], $this->collect($call));
     }
 
     #[Test]
@@ -48,7 +48,7 @@ final class RawSqlVariableCallCollectorTest extends PHPStanTestCase
         self::assertNull($this->collect(new MethodCall($receiver, new Variable('method'), [new Arg(new Variable(self::VARIABLE))])));
     }
 
-    /** @return array{string, string, int, string}|null */
+    /** @return array{string, string, int, string, string|null}|null */
     private function collect(MethodCall $call): ?array
     {
         $scope = self::scopeStub();

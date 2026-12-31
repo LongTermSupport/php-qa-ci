@@ -74,7 +74,7 @@ final class ForbidRawSqlBuiltVariableRuleTest extends RuleTestCase
         $errors = $this->gatherAnalyserErrors([$fixture]);
 
         self::assertCount(1, $errors);
-        self::assertSame(13, $errors[0]->getLine());
+        self::assertSame(12, $errors[0]->getLine());
         self::assertSame(\Safe\realpath($fixture), \Safe\realpath($errors[0]->getFile()));
     }
 

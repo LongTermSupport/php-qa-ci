@@ -23,7 +23,8 @@ found too.
 
 A statement put together in a variable first is reported at the call: the variable was appended to
 with `.=`, or assigned any of the above, earlier in the same function. That is read by line, not by
-control flow, so a variable later reset to a literal is still reported. A statement built in a
+control flow, so a variable later reset to a literal is still reported; a closure's variables count
+as its enclosing function's. A statement built in a
 property, an array element or another function is not traced.
 
 ```php

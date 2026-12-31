@@ -18,7 +18,7 @@ use PHPStan\Collectors\Collector;
  *
  * @internal
  *
- * @implements Collector<MethodCall, array{string, string, int, string}>
+ * @implements Collector<MethodCall, array{string, string, int, string, string|null}>
  */
 final readonly class RawSqlVariableCallCollector implements Collector
 {
@@ -28,7 +28,8 @@ final readonly class RawSqlVariableCallCollector implements Collector
     }
 
     /**
-     * @return array{string, string, int, string}|null function, variable, line, method
+     * @return array{string, string, int, string, string|null}|null function, variable, line, method,
+     *                                                              the trait's file when in one
      */
     public function processNode(Node $node, Scope $scope): ?array
     {
@@ -46,6 +47,7 @@ final readonly class RawSqlVariableCallCollector implements Collector
             $sql->value->name,
             $node->getStartLine(),
             $node->name->toString(),
+            $scope->isInTrait() ? $scope->getTraitReflection()->getFileName() : null,
         ];
     }
 }

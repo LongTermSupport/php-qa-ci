@@ -39,7 +39,7 @@ final readonly class ForbidRawSqlBuiltVariableRule implements Rule
         $errors = [];
 
         foreach ($node->get(RawSqlVariableCallCollector::class) as $file => $calls) {
-            foreach ($calls as [$function, $variable, $line, $method]) {
+            foreach ($calls as [$function, $variable, $line, $method, $traitFile]) {
                 $builtOn = 0;
                 foreach ($built[$file] ?? [] as [$builtIn, $builtName, $builtLine]) {
                     if ($builtIn === $function && $builtName === $variable && $builtLine <= $line) {
@@ -51,7 +51,9 @@ final readonly class ForbidRawSqlBuiltVariableRule implements Rule
                     continue;
                 }
 
-                $errors[] = RuleErrorBuilder::message(
+                // A trait's lines are its own file's, and each class using it collects them again.
+                $where                        = $traitFile ?? $file;
+                $errors[$where . ':' . $line] = RuleErrorBuilder::message(
                     \sprintf(
                         'SQL built from strings in $%s (line %d) and passed to %s() is banned (OWASP A03 SQL Injection). '
                         . 'Use parameterised queries with placeholders instead. '
@@ -60,10 +62,10 @@ final readonly class ForbidRawSqlBuiltVariableRule implements Rule
                         $builtOn,
                         $method,
                     ),
-                )->identifier(self::IDENTIFIER)->file($file)->line($line)->build();
+                )->identifier(self::IDENTIFIER)->file($where)->line($line)->build();
             }
         }
 
-        return $errors;
+        return array_values($errors);
     }
 }
