@@ -48,5 +48,3 @@ if ($patched === $c) {
 file_put_contents($f, $patched);
 echo "patched " . substr_count($patched, "phpstan-src") . " path(s)\n";
 ' "$BOOTSTRAP"
-# Deliberate edit to prove the reproducibility check fails; reverted next.
-printf "// edited by hand\n" >> "$BUILD_VENDOR/rector/rector/bin/rector.php"
