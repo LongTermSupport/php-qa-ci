@@ -5,119 +5,89 @@ declare(strict_types=1);
 namespace LTS\PHPQA\Tests\Small\PHPStan\Rules;
 
 use LTS\PHPQA\PHPStan\Rules\ForbidRawSqlRule;
-use PhpParser\Node\Arg;
-use PhpParser\Node\Expr\BinaryOp\Concat;
-use PhpParser\Node\Expr\FuncCall;
-use PhpParser\Node\Expr\MethodCall;
-use PhpParser\Node\Expr\Variable;
-use PhpParser\Node\Identifier;
-use PhpParser\Node\VariadicPlaceholder;
-use PHPStan\Analyser\CollectedDataEmitter;
-use PHPStan\Analyser\DependencyTracker;
-use PHPStan\Analyser\NodeCallbackInvoker;
-use PHPStan\Analyser\Scope;
+use PHPStan\Rules\Rule;
+use PHPStan\Testing\RuleTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Small;
 use PHPUnit\Framework\Attributes\Test;
-use PHPUnit\Framework\TestCase;
 
 /**
+ * @extends RuleTestCase<ForbidRawSqlRule>
+ *
  * @internal
  */
 #[CoversClass(ForbidRawSqlRule::class)]
 #[Small]
-final class ForbidRawSqlRuleTest extends TestCase
+final class ForbidRawSqlRuleTest extends RuleTestCase
 {
-    use ScopeStubTrait;
-
-    private const string EXECUTE_QUERY = 'executeQuery';
-
-    private const string VARIABLE_CONN = 'conn';
-
-    private ForbidRawSqlRule $rule;
-
-    protected function setUp(): void
-    {
-        $this->rule = new ForbidRawSqlRule();
-    }
-
-    #[Test]
-    public function getNodeTypeIsMethodCall(): void
-    {
-        self::assertSame(MethodCall::class, $this->rule->getNodeType());
-    }
-
-    #[Test]
-    public function concatenationInABannedMethodArgumentIsFlagged(): void
-    {
-        // $conn->executeQuery($a . $b)
-        $call   = $this->methodCall(self::EXECUTE_QUERY, new Arg(new Concat(new Variable('a'), new Variable('b'))));
-        $errors = $this->rule->processNode($call, $this->scope());
-
-        self::assertCount(1, $errors);
-        self::assertStringContainsString('String concatenation in executeQuery', $errors[0]->getMessage());
-        self::assertSame(ForbidRawSqlRule::IDENTIFIER, $errors[0]->getIdentifier());
-    }
-
-    #[Test]
-    public function nestedConcatenationDeeperInTheArgumentIsAlsoFlagged(): void
-    {
-        // $conn->prepare(foo($a . $b)) — concat is nested inside a call, found via NodeFinder.
-        $nested = new FuncCall(new \PhpParser\Node\Name('foo'), [new Arg(new Concat(new Variable('a'), new Variable('b')))]);
-        $call   = $this->methodCall('prepare', new Arg($nested));
-
-        self::assertCount(1, $this->rule->processNode($call, $this->scope()));
-    }
+    /** The method each flagged line of the fixture calls. */
+    private const array FLAGGED = [
+        36 => 'prepare',
+        37 => 'query',
+        38 => 'exec',
+        39 => 'query',
+        40 => 'query',
+        41 => 'prepare',
+        42 => 'real_query',
+        43 => 'multi_query',
+        44 => 'execute_query',
+        45 => 'executeQuery',
+        46 => 'ExecuteStatement',
+        47 => 'prepare',
+        48 => 'query',
+        49 => 'prepare',
+        50 => 'query',
+        51 => 'executeQuery',
+        52 => 'fetchOne',
+        53 => 'query',
+        54 => 'query',
+        55 => 'query',
+        56 => 'query',
+        57 => 'executeQuery',
+        58 => 'prepare',
+        59 => 'query',
+        60 => 'query',
+        61 => 'prepare',
+        62 => 'query',
+        63 => 'query',
+    ];
 
     #[Test]
-    public function bannedMethodMatchesCaseInsensitively(): void
+    public function onlyADatabaseReceiverIsFlagged(): void
     {
-        $call = $this->methodCall('ExecuteStatement', new Arg(new Concat(new Variable('a'), new Variable('b'))));
+        $expected = [];
+        foreach (self::FLAGGED as $line => $method) {
+            $expected[] = [
+                \sprintf(
+                    'SQL built from strings in %s() argument is banned (OWASP A03 SQL Injection). '
+                    . 'Use parameterised queries with placeholders instead. '
+                    . 'See docs/phpstan-rules/forbid-raw-sql.md for safe alternatives.',
+                    $method,
+                ),
+                $line,
+            ];
+        }
 
-        self::assertCount(1, $this->rule->processNode($call, $this->scope()));
+        // Loaded first so the reflection provider knows its classes, as a project's autoloaded ones are.
+        $fixture = __DIR__ . '/../../../assets/PHPStan/RawSql/RawSql.php';
+        require_once $fixture;
+
+        $this->analyse([$fixture], $expected);
     }
 
+    /** The set every consumer gets, so no opting in stands between them and the rule. */
     #[Test]
-    public function bannedMethodWithoutConcatenationIsNotFlagged(): void
+    public function theRuleIsInTheDefaultSetAndNoOther(): void
     {
-        $call = $this->methodCall(self::EXECUTE_QUERY, new Arg(new Variable('preparedSql')));
+        $root = __DIR__ . '/../../../..';
+        $line = '    - ' . ForbidRawSqlRule::class . "\n";
 
-        self::assertSame([], $this->rule->processNode($call, $this->scope()));
+        self::assertStringContainsString($line, \Safe\file_get_contents($root . '/rules-default.neon'));
+        self::assertStringNotContainsString($line, \Safe\file_get_contents($root . '/rules-optional-symfony.neon'));
     }
 
-    #[Test]
-    public function unrelatedMethodWithConcatenationIsNotFlagged(): void
+    protected function getRule(): Rule
     {
-        $call = $this->methodCall('doThing', new Arg(new Concat(new Variable('a'), new Variable('b'))));
-
-        self::assertSame([], $this->rule->processNode($call, $this->scope()));
-    }
-
-    #[Test]
-    public function dynamicMethodNameIsIgnored(): void
-    {
-        $call = new MethodCall(new Variable(self::VARIABLE_CONN), new Variable('method'), [new Arg(new Concat(new Variable('a'), new Variable('b')))]);
-
-        self::assertSame([], $this->rule->processNode($call, $this->scope()));
-    }
-
-    #[Test]
-    public function variadicPlaceholderArgumentIsSkippedWithoutError(): void
-    {
-        // $conn->executeQuery(...) first-class callable syntax — the arg is a
-        // VariadicPlaceholder, which must be skipped rather than inspected.
-        $call = new MethodCall(new Variable(self::VARIABLE_CONN), new Identifier(self::EXECUTE_QUERY), [new VariadicPlaceholder()]);
-
-        self::assertSame([], $this->rule->processNode($call, $this->scope()));
-    }
-
-    private function methodCall(string $method, Arg|VariadicPlaceholder ...$args): MethodCall
-    {
-        return new MethodCall(new Variable(self::VARIABLE_CONN), new Identifier($method), $args);
-    }
-
-    private function scope(): CollectedDataEmitter&DependencyTracker&NodeCallbackInvoker&Scope
-    {
-        return self::scopeStub();
+        return new ForbidRawSqlRule();
     }
 }

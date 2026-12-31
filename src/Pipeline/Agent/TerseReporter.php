@@ -64,6 +64,13 @@ final readonly class TerseReporter
         $this->stdout->writeln('No analysis ran and no report was written; the previous report is still the last real result. Wait and re-run.');
     }
 
+    /** The lane did not run. Silence with exit 0 would read as clean. */
+    public function skipped(string $tool, string $reason): void
+    {
+        $this->stdout->writeln(\sprintf('%s: skipped — %s', $this->heading($tool), $reason));
+        $this->stdout->writeln('No analysis ran and no report was written; a report already on disk is from an earlier run.');
+    }
+
     /** The tool died. The report records it too, so the agent has one place to look. */
     public function crashed(string $tool, string $reason, string $reportPath): void
     {

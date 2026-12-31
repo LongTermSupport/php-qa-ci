@@ -12,6 +12,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Small;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 
 /**
  * The names here are upstream's: the directory and file names under phpstan/phpstan's
@@ -24,6 +25,8 @@ use PHPUnit\Framework\TestCase;
 final class TurboPlatformTest extends TestCase
 {
     private const string PHP_MINOR = '8.5';
+
+    private const string FAKE_PHP = 'php';
 
     private const string LINUX_GNU_X86_64 = 'linux-gnu-x86_64';
 
@@ -114,6 +117,90 @@ final class TurboPlatformTest extends TestCase
         yield 'zts mac' => [new TurboPlatform(self::DARWIN, self::ARM64, '', self::PHP_MINOR, true)];
     }
 
+    /** phpstan.phar loads no Turbo extension on a debug PHP, so none is installed or reported for one. */
+    #[Test]
+    #[DataProvider('debugBuildConstants')]
+    public function aDebugPhpIsUnsupported(bool|int $debug): void
+    {
+        $platform = TurboPlatform::fromProcess(self::LINUX, self::X86_64, self::GLIBC_MAPS, false, false, $debug);
+
+        self::assertNull($platform->binaryPath());
+        self::assertNull($platform->corePath());
+        self::assertStringContainsString(' debug', $platform->describe());
+    }
+
+    /** @return iterable<string, array{bool|int}> */
+    public static function debugBuildConstants(): iterable
+    {
+        yield 'PHP_DEBUG as an integer' => [1];
+
+        yield 'PHP_DEBUG as a boolean' => [true];
+    }
+
+    /** The PHP that runs PHPStan is not always this one, and it is that PHP which loads the extension. */
+    #[Test]
+    public function thePlatformOfANamedPhpIsTheOneItReports(): void
+    {
+        $tmp = TempDir::create('turbo-platform-of-php');
+        try {
+            $php = $tmp->write(self::FAKE_PHP, "#!/bin/bash\necho '"
+                . '{"os":"Linux","machine":"aarch64","musl":true,"alpine":false,"minor":"8.4","zts":true,"debug":false}'
+                . "'\n");
+            \Safe\chmod($php, 0o755);
+
+            self::assertSame('linux-musl-arm64/phpstan_turbo-8.4-zts.so', TurboPlatform::ofPhp($php)->binaryPath());
+        } finally {
+            $tmp->remove();
+        }
+    }
+
+    #[Test]
+    public function aPhpThatCanBeAskedDescribesItselfAsTheRuntimeDoes(): void
+    {
+        self::assertSame(TurboPlatform::fromRuntime()->describe(), TurboPlatform::ofPhp(\PHP_BINARY)->describe());
+    }
+
+    /** PHPStan does not run under a PHP that does not answer, so this one stands in for the report. */
+    #[Test]
+    #[DataProvider('unanswering')]
+    public function aPhpThatDoesNotAnswerLeavesTheRunningPlatform(string $script): void
+    {
+        $tmp = TempDir::create('turbo-platform-no-answer');
+        try {
+            $php = $tmp->write(self::FAKE_PHP, $script);
+            \Safe\chmod($php, 0o755);
+
+            self::assertSame(TurboPlatform::fromRuntime()->describe(), TurboPlatform::ofPhp($php)->describe());
+        } finally {
+            $tmp->remove();
+        }
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function unanswering(): iterable
+    {
+        yield 'it fails' => ["#!/bin/bash\nexit 1\n"];
+
+        yield 'it prints something else' => ["#!/bin/bash\necho hello\n"];
+    }
+
+    #[Test]
+    public function aPhpASignalKillsIsReportedByName(): void
+    {
+        $tmp = TempDir::create('turbo-platform-killed');
+        try {
+            $php = $tmp->write(self::FAKE_PHP, "#!/bin/bash\nkill -KILL $$\n");
+            \Safe\chmod($php, 0o755);
+
+            $this->expectException(RuntimeException::class);
+            $this->expectExceptionMessageIsOrContains($php . ' was killed by signal 9');
+
+            TurboPlatform::ofPhp($php);
+        } finally {
+            $tmp->remove();
+        }
+    }
+
     #[Test]
     public function theDescriptionNamesEveryAxisThatPicksTheBinary(): void
     {
@@ -192,7 +279,7 @@ final class TurboPlatformTest extends TestCase
     #[Test]
     public function theProcessIsThreadSafeExactlyWhenThisPhpIs(): void
     {
-        $description = TurboPlatform::fromProcess(self::LINUX, self::X86_64, self::GLIBC_MAPS, false)->describe();
+        $description = TurboPlatform::fromProcess(self::LINUX, self::X86_64, self::GLIBC_MAPS, false, debug: false)->describe();
 
         self::assertSame((bool)\PHP_ZTS, str_ends_with($description, ' ZTS'));
         self::assertStringContainsString(', PHP ' . \PHP_MAJOR_VERSION . '.' . \PHP_MINOR_VERSION, $description);
@@ -206,7 +293,7 @@ final class TurboPlatformTest extends TestCase
     #[DataProvider('threadSafety')]
     public function aThreadSafeProcessGetsTheZtsBinaryWhicheverTypeItsPhpGivesPhpZts(bool|int $zts, string $suffix): void
     {
-        $platform = TurboPlatform::fromProcess(self::LINUX, self::X86_64, self::GLIBC_MAPS, false, $zts);
+        $platform = TurboPlatform::fromProcess(self::LINUX, self::X86_64, self::GLIBC_MAPS, false, $zts, false);
         $minor    = \PHP_MAJOR_VERSION . '.' . \PHP_MINOR_VERSION;
 
         self::assertSame(self::LINUX_GNU_X86_64 . '/phpstan_turbo-' . $minor . $suffix . '.so', $platform->binaryPath());
@@ -226,7 +313,7 @@ final class TurboPlatformTest extends TestCase
     #[DataProvider('linuxProcesses')]
     public function aLinuxProcessIsMuslOnlyWhenTheMuslLoaderIsMappedIntoIt(?string $selfMaps, bool $hasAlpineRelease, string $directory, string $libc): void
     {
-        $platform = TurboPlatform::fromProcess(self::LINUX, self::X86_64, $selfMaps, $hasAlpineRelease);
+        $platform = TurboPlatform::fromProcess(self::LINUX, self::X86_64, $selfMaps, $hasAlpineRelease, debug: false);
 
         self::assertSame($directory . '/' . self::CORE, $platform->corePath());
         self::assertStringContainsString(', libc ' . $libc . ',', $platform->describe());
@@ -245,7 +332,7 @@ final class TurboPlatformTest extends TestCase
     #[Test]
     public function aProcessOutsideLinuxHasNoLibcWhateverItsMapsSay(): void
     {
-        $platform = TurboPlatform::fromProcess(self::DARWIN, self::ARM64, self::MUSL_MAPS, true);
+        $platform = TurboPlatform::fromProcess(self::DARWIN, self::ARM64, self::MUSL_MAPS, true, debug: false);
 
         self::assertSame('macos-arm64/' . self::CORE, $platform->corePath());
         self::assertStringNotContainsString('libc', $platform->describe());
@@ -254,6 +341,6 @@ final class TurboPlatformTest extends TestCase
     #[Test]
     public function theProcessKeepsTheMachineItWasGiven(): void
     {
-        self::assertSame('linux-gnu-arm64/' . self::CORE, TurboPlatform::fromProcess(self::LINUX, 'aarch64', self::GLIBC_MAPS, false)->corePath());
+        self::assertSame('linux-gnu-arm64/' . self::CORE, TurboPlatform::fromProcess(self::LINUX, 'aarch64', self::GLIBC_MAPS, false, debug: false)->corePath());
     }
 }

@@ -36,6 +36,9 @@ export CI=true
 vendor/bin/qa
 ```
 
+A switch takes `1`, `true`, `0` or `false`, and a number takes digits only. Anything else refuses
+the run by name (`CI` and `GITHUB_ACTIONS`, which other systems set, are excepted).
+
 Here are some general PHPQA environment variables you might want to set:
 
 ##### Quick tests only:
@@ -109,7 +112,11 @@ PHPUnit coverage, and so Infection, needs a coverage extension in the PHP that r
    workers through `--passthru-php`.
 2. **Xdebug**, when pcov is not available and Xdebug is loaded; the coverage run uses
    `XDEBUG_MODE=coverage`.
-3. **None**: coverage and Infection are switched off, and the run says so.
+3. **None**: coverage and Infection are switched off, and the run says so. Where the project set a
+   mutation floor itself (`mutationScoreIndicator`, `coveredCodeMSI`, `infectionDiffCoveredMsi`,
+   `withInfectionFloors()`, or a floor given to `withInfectionDiffBase()`), the Infection lane
+   fails instead, because the floor cannot be enforced; `phpUnitCoverage=0` or `useInfection=0`
+   turns the check off.
 
 A project whose `phpunit.xml` asks for path or branch coverage (`pathCoverage="true"`) needs
 Xdebug, which pcov cannot provide: on a host with both, set `pcov.enabled=0` in the PHP ini and
@@ -220,6 +227,7 @@ The settings most projects change:
 | Raise the memory limit                    | `withMemoryLimit('8G')`                                                                                                                                                                                                                                 |
 | Turn off PHPArkitect                      | `withArkitect(false)`                                                                                                                                                                                                                                   |
 | Keep your own packages current            | `withDependencyFreshnessPatterns('acme/*')` (adds to `lts/php-qa-ci`; see [dependencyFreshness.md](tools/dependencyFreshness.md))                                                                                                                       |
+| Check links in more markdown              | `withMarkdownLinksPaths('CLAUDE.md')` (see [markdownLinks.md](tools/markdownLinks.md))                                                                                                                                                                  |
 | Turn off the first-party constraint check | `withFirstPartyConstraintFreshness(false)` (`useFirstPartyConstraintFreshness=0` for one run; to narrow it name the vendors in `extra.php-qa-ci.firstPartyVendors`; see [dependencyFreshness.md](tools/dependencyFreshness.md#first-party-constraints)) |
 | Hold dependencies to Composer's cooldown  | `withComposerCooldownEnforced(true)` (the findings are report-only until then; see [composerChecks.md](tools/composerChecks.md#the-cooldown-policy))                                                                                                    |
 
@@ -259,6 +267,9 @@ vendor/bin/qa -t stan -p src
 vendor/bin/qa -t fixer -p src/Domain
 vendor/bin/qa -p tests/Unit
 ```
+
+The path is taken from the project root (or given absolute under it) and has to exist: a typo is
+refused rather than run over no files.
 
 When a tool needs something the pipeline does not offer:
 

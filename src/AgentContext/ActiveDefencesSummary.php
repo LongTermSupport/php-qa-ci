@@ -51,6 +51,15 @@ final readonly class ActiveDefencesSummary
             $lines[] = \sprintf('- `%s` — %d rules from this PHPStan extension; their findings carry PHPStan identifiers, which `rule-doc` routes', $package, $count);
         }
 
+        foreach ($listing->arkitect->rules as $rule) {
+            // A clause is free text; a line of the summary is one line.
+            $words   = explode(' ', strtr($rule->summary, "\r\n\t", '   '));
+            $summary = implode(' ', array_filter($words, static fn (string $word): bool => '' !== $word));
+            $lines[] = null === $rule->identifier
+                ? \sprintf('- PHPArkitect rule with no identifier: %s', $this->escapeText($summary))
+                : $this->line($rule->identifier, $summary, $this->page($rule->docPath, $projectRoot));
+        }
+
         foreach ($listing->pipelineLanes as $lane) {
             if (null === $lane->identifier) {
                 continue;
@@ -65,7 +74,7 @@ final readonly class ActiveDefencesSummary
         }
 
         // A blank line inside each marker: the formatter's canonical form.
-        return AgentContextRegion::START . "\n\n" . self::HEADER . implode("\n", $lines) . "\n\n" . AgentContextRegion::END;
+        return AgentContextRegion::START . "\n\n" . self::HEADER . implode("\n", array_unique($lines)) . "\n\n" . AgentContextRegion::END;
     }
 
     private function line(string $identifier, string $summary, string $notes): string

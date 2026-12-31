@@ -55,7 +55,7 @@ guide.
 - The class set comes from
   [`phparkitect-class-set.php`](../../configDefaults/generic/phparkitect-class-set.php), a
   factory both the default entry config and the template call with the source directory. It
-  leaves out `Generated`, each `withArkitectExcludedPaths()` glob (matched anywhere below `src/`,
+  leaves out each directory named exactly `Generated`, each `withArkitectExcludedPaths()` glob (matched anywhere below `src/`,
   as arkitect matches it) and each `withIgnoredPaths()` path, anchored: ignoring `src/Legacy`
   drops `src/Legacy/` and keeps `src/Domain/Legacy/`.
 
@@ -74,12 +74,14 @@ guide.
 - The output is written to `var/qa/phparkitect_logs/phparkitect.log` and a timestamped copy is
   archived alongside it (last ten kept).
 
-- **Exit 1** is a rule violation: the lane fails and prints the identifier trailer.
+- **Exit 1 with a violation count** is a rule violation: the lane fails and prints the
+  identifier trailer.
 
-- **Exit above 1** is a crash (invalid config, unparseable file, bad `ClassSet` path): the lane
-  prints an explanation and is never retried. An incomplete autoloader does not crash; it makes
-  the ancestry (`IsA`) rules of the optional tiers silently match nothing, so run
-  `composer dump-autoload` if those rules find suspiciously little.
+- **Any other failure** is a crash (invalid config, unparseable file, bad `ClassSet` path, a
+  parent or interface the autoloader cannot load): the lane prints an explanation and is never
+  retried. An incomplete autoloader can also pass, the ancestry (`IsA`) rules of the optional
+  tiers silently matching nothing, so run `composer dump-autoload` if those rules find
+  suspiciously little.
 
 ## How to fix a failure
 
@@ -102,6 +104,16 @@ A `phparkitect-baseline.json` (what `phparkitect generate-baseline` writes) is n
 lane runs `--skip-baseline`, and says so when the file is present. A baseline reports the
 violations it lists as no violation at all, so it would be an exception nobody can see in the
 project record. Fix what it lists, or declare the exception as above.
+
+## Which rules are active
+
+`vendor/bin/rules .` lists every rule the project's entry config registers, its own included,
+under "PHPArkitect rules" (`arkitect` in `--json`, one line each in `--agent-summary`), without
+analysing any code. The entry config is the one the lane resolves, loaded from the phar in a
+child process. Each rule shows its `because` clause, the expressions it selects and requires,
+and the identifier ending the clause, if any; a rule without one is listed all the same. A
+config that cannot be loaded makes the command fail. When `qa.php` or `useArkitect=0` disables
+the lane, no rule is listed and the listing says why.
 
 ## Proving a rule fires
 
@@ -143,6 +155,8 @@ and asserts the exit code is a test the pipeline's `phpunit` lane already runs.
 ## Implementation
 
 - Lane: [`PhpArkitectTool`](../../src/Pipeline/Lane/PhpArkitectTool.php).
+- Rule listing: [`ActiveArkitectRules`](../../src/Arkitect/ActiveArkitectRules.php), and
+  [`ArkitectRuleDump`](../../src/Arkitect/ArkitectRuleDump.php) in the child process.
 - Single-rule harness: [`ArkitectRuleProbe`](../../src/Arkitect/ArkitectRuleProbe.php), behind
   `bin/arkitect-rule`.
 - Default entry config: [`configDefaults/generic/phparkitect.php`](../../configDefaults/generic/phparkitect.php).

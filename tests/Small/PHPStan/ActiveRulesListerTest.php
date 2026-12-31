@@ -79,6 +79,22 @@ use Symfony\Component\Console\Output\NullOutput;
 #[\PHPUnit\Framework\Attributes\UsesClass(ToolRegistry::class)]
 #[\PHPUnit\Framework\Attributes\UsesClass(\LTS\PHPQA\Pipeline\Tool\Dto\PhaseDto::class)]
 #[\PHPUnit\Framework\Attributes\UsesClass(\LTS\PHPQA\Pipeline\Tool\PhaseEnum::class)]
+#[\PHPUnit\Framework\Attributes\UsesClass(\LTS\PHPQA\Arkitect\ActiveArkitectRules::class)]
+#[\PHPUnit\Framework\Attributes\UsesClass(\LTS\PHPQA\Arkitect\Dto\ActiveArkitectRulesDto::class)]
+#[\PHPUnit\Framework\Attributes\UsesClass(\LTS\PHPQA\Arkitect\Dto\ActiveArkitectRuleDto::class)]
+#[\PHPUnit\Framework\Attributes\UsesClass(\LTS\PHPQA\Arkitect\ArkitectRuleDump::class)]
+#[\PHPUnit\Framework\Attributes\UsesClass(\LTS\PHPQA\Pipeline\Config\ConfigPathResolver::class)]
+#[\PHPUnit\Framework\Attributes\UsesClass(\LTS\PHPQA\Pipeline\Config\EnvironmentReader::class)]
+#[\PHPUnit\Framework\Attributes\UsesClass(\LTS\PHPQA\Pipeline\Config\IgnoredPaths::class)]
+#[\PHPUnit\Framework\Attributes\UsesClass(\LTS\PHPQA\Pipeline\Config\PlatformDetector::class)]
+#[\PHPUnit\Framework\Attributes\UsesClass(\LTS\PHPQA\Pipeline\Config\ProjectQaConfigReader::class)]
+#[\PHPUnit\Framework\Attributes\UsesClass(\LTS\PHPQA\Pipeline\Lane\PhpArkitect\ArkitectEnvironment::class)]
+#[\PHPUnit\Framework\Attributes\UsesClass(\LTS\PHPQA\Pipeline\Process\Dto\ProcessResultDto::class)]
+#[\PHPUnit\Framework\Attributes\UsesClass(\LTS\PHPQA\Pipeline\Process\Dto\ProcessSpecDto::class)]
+#[\PHPUnit\Framework\Attributes\UsesClass(\LTS\PHPQA\Pipeline\Process\PhpInvoker::class)]
+#[\PHPUnit\Framework\Attributes\UsesClass(\LTS\PHPQA\Pipeline\Process\ProcessTree::class)]
+#[\PHPUnit\Framework\Attributes\UsesClass(\LTS\PHPQA\Pipeline\Process\RunningProcesses::class)]
+#[\PHPUnit\Framework\Attributes\UsesClass(\LTS\PHPQA\Pipeline\Process\SymfonyProcessRunner::class)]
 #[\PHPUnit\Framework\Attributes\Small]
 final class ActiveRulesListerTest extends TestCase
 {
@@ -290,7 +306,7 @@ final class ActiveRulesListerTest extends TestCase
 
         self::assertNotEmpty($decoded['pipelineLanes']);
 
-        self::assertSame(['configPath', 'rules', 'pipelineLanes', 'projectRecord'], array_keys($decoded));
+        self::assertSame(['configPath', 'rules', 'arkitect', 'pipelineLanes', 'projectRecord'], array_keys($decoded));
     }
 
     public function testProjectWithNoQaConfigFallsBackToTheShippedDefault(): void
@@ -375,6 +391,47 @@ final class ActiveRulesListerTest extends TestCase
         self::assertSame(
             [\LTS\PHPQA\Tests\Assets\ActiveRulesLister\FixtureProjectRule::class],
             array_map(static fn (\LTS\PHPQA\PHPStan\Dto\ActiveRuleEntryDto $rule): string => $rule->ruleClass, $listing->rules),
+        );
+    }
+
+    /** Nette's `!` replaces rather than merges a key; PHPStan applies it all the same. */
+    public function testKeysWrittenWithTheMergeOverrideMarkAreListed(): void
+    {
+        $project = \LTS\PHPQA\Tests\Support\TempDir::create('phpqa-lister-bang');
+
+        try {
+            $project->write(self::PROJECT_NEON, <<<'NEON'
+                rules!:
+                    - LTS\PHPQA\Tests\Assets\ActiveRulesLister\FixtureProjectRule
+
+                services!:
+                    -
+                        class!: LTS\PHPQA\Tests\Assets\ActiveRulesLister\TaggedServiceRule
+                        tags!:
+                            - phpstan.rules.rule
+
+                parameters!:
+                    ignoreErrors!:
+                        # recorded reason
+                        - identifier: missingType.return
+                NEON);
+
+            $listing = new ActiveRulesLister(self::QA_CI_ROOT, new NullOutput())->list($project->path);
+        } finally {
+            $project->remove();
+        }
+
+        self::assertContains(
+            \LTS\PHPQA\Tests\Assets\ActiveRulesLister\FixtureProjectRule::class,
+            array_map(static fn (\LTS\PHPQA\PHPStan\Dto\ActiveRuleEntryDto $rule): string => $rule->ruleClass, $listing->rules),
+        );
+        self::assertContains(
+            'LTS\PHPQA\Tests\Assets\ActiveRulesLister\TaggedServiceRule',
+            array_map(static fn (\LTS\PHPQA\PHPStan\Dto\ActiveRuleEntryDto $rule): string => $rule->ruleClass, $listing->rules),
+        );
+        self::assertContains(
+            'missingType.return',
+            array_map(static fn (\LTS\PHPQA\PHPStan\Dto\ProjectRecordEntryDto $entry): ?string => $entry->identifier, $listing->projectRecord),
         );
     }
 

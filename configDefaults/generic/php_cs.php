@@ -145,5 +145,7 @@ $finder = require $finderPath;
 return (new PhpCsFixer\Config())
     ->setRules($rules)
     ->setFinder($finder)
-    ->setParallelConfig(ParallelConfigFactory::detect())
+    // Ten minutes a worker, not the default two: a healthy worker on a loaded host outlives two,
+    // and the run fails as if the code were at fault.
+    ->setParallelConfig(ParallelConfigFactory::detect(null, 600))
 ;

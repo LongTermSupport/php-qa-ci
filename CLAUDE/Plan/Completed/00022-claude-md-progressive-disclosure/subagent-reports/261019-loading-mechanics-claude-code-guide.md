@@ -8,7 +8,7 @@ Verified against the official Claude Code docs. The memory page was read in full
 
 04. **@-import syntax.** `@path/to/file`, bare, outside backticks. Relative paths resolve relative to the importing file, not the cwd. Max recursion depth is four hops. Spaces are escaped with a backslash, and quoted paths are not imported. Imports inside Markdown code spans and fenced code blocks are skipped; backticks keep `` `@README` `` literal. Imports do not reduce context cost, since imported files load at launch. Confidence: documented. Source: https://code.claude.com/docs/en/memory.md#import-additional-files
 
-05. **Whether `[@text](path)` counts as an import.** Not documented. The docs only describe bare `@path` and backtick-protected text. Confidence: undocumented. Source: same section as item 4.
+05. **Whether an `@` inside the text of a markdown link counts as an import.** Not documented. The docs only describe bare `@path` and backtick-protected text. Confidence: undocumented. Source: same section as item 4.
 
 06. **Path-scoped rules, frontmatter `paths:`.** Rules in `.claude/rules/**/*.md` (recursive) with `paths:` load only when Claude uses Read, Write or Edit on a matching file, or views one with a single-file Bash read such as `cat` or `head`. Brace expansion is supported (`src/**/*.{ts,tsx}`), with a budget of 1,000 expanded patterns and 4 MiB per rule. A pattern with an unescaped `[` that is not a valid bracket expression matches nothing. Confidence: documented. Source: https://code.claude.com/docs/en/memory.md#path-specific-rules
 

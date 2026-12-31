@@ -67,7 +67,7 @@ dir) prints its page offline.
 - `phpqaci.forbiddenAttribute` — No `#[AllowMockObjectsWithoutExpectations]` (`docs/phpstan-rules/forbid-allow-mock-without-expectations.md`)
 - `phpqaci.composerPluginNamespacedFunction` — A Composer plugin calls only global functions and Composer's API (`docs/phpstan-rules/forbid-namespaced-function-in-composer-plugin.md`)
 - `phpqaci.binDirTool` — Tools run from `vendor-phar/`, not the Composer bin dir (`docs/phpstan-rules/forbid-bin-dir-tool.md`)
-- `phpqaci.newDateTime` — No direct `new DateTime` / `new DateTimeImmutable` (`docs/phpstan-rules/forbid-new-date-time.md`)
+- `phpqaci.newDateTime` — No direct `new DateTime`; use `DateTimeImmutable` (`docs/phpstan-rules/forbid-new-date-time.md`)
 - `phpqaci.plainPrettyPrinter` — Print nodes with PHPStan's printer, not a plain php-parser one (`docs/phpstan-rules/forbid-plain-pretty-printer.md`)
 - `phpqaci.emptyLanguageConstruct` — No `empty()`; use an explicit type-safe check (`docs/phpstan-rules/forbid-empty-language-construct.md`)
 - `phpqaci.looseComparison` — No `==` / `!=`; use `===` / `!==` (`docs/phpstan-rules/forbid-loose-comparison.md`)
@@ -81,6 +81,7 @@ dir) prints its page offline.
 - `phpqaci.inlinePhpstanIgnore` — No inline `@phpstan-ignore`; use `ignoreErrors` in the config (`docs/phpstan-rules/forbid-inline-phpstan-ignore.md`)
 - `phpqaci.processStopOnThrow` — A Process whose child runs alongside your code is stopped in a finally (`docs/phpstan-rules/require-process-stop-on-throw.md`)
 - `phpqaci.safeCallComparedToFalse` — A `Safe\` function throws; never test its result for `false` (`docs/phpstan-rules/forbid-safe-call-compared-to-false.md`)
+- `phpqaci.rawSql` — No SQL built from strings (`docs/phpstan-rules/forbid-raw-sql.md`)
 - `phpqaci.mockFinalClass` — Mock an interface, never a final class (`docs/phpstan-rules/forbid-mocking-final-class.md`)
 - `phpqaci.httpPrefixedEnvVars` — No Symfony env var named `HTTP_*` (`docs/phpstan-rules/forbid-http-prefixed-env-vars.md`)
 - `phpqaci.devNamespaceInProductionSource` — Dev-only code belongs under `autoload-dev` (`docs/phpstan-rules/forbid-dev-namespace-in-production-source.md`)
@@ -118,6 +119,15 @@ dir) prints its page offline.
 - `phpstan/phpstan-phpunit` — 16 rules from this PHPStan extension; their findings carry PHPStan identifiers, which `rule-doc` routes
 - `phpstan/phpstan-strict-rules` — 45 rules from this PHPStan extension; their findings carry PHPStan identifiers, which `rule-doc` routes
 - `tomasvotruba/type-coverage` — 7 rules from this PHPStan extension; their findings carry PHPStan identifiers, which `rule-doc` routes
+- `phpqaci.interfaceSuffix` — An interface's name ends in `Interface` (`docs/arkitect-rules/default.md`)
+- `phpqaci.enumSuffix` — An enum's name ends in `Enum` (`docs/arkitect-rules/default.md`)
+- `phpqaci.traitSuffix` — A trait's name ends in `Trait` (`docs/arkitect-rules/default.md`)
+- `phpqaci.dtoNamespaceHoldsDtos` — A class in a `Dto` namespace has a name ending in `Dto` (`docs/arkitect-rules/default.md`)
+- `phpqaci.dtoInDtoNamespace` — A class whose name ends in `Dto` lives in a `Dto` namespace (`docs/arkitect-rules/default.md`)
+- `phpqaci.dtoFinal` — A `*Dto` class is `final` (`docs/arkitect-rules/default.md`)
+- `phpqaci.dtoReadonly` — A `*Dto` class is `readonly` (`docs/arkitect-rules/default.md`)
+- `phpqaci.exceptionSuffix` — Every `\Throwable` class has a name ending in `Exception` (`docs/arkitect-rules/optional.md`)
+- `phpqaci.abstractPrefix` — An abstract class's name starts with `Abstract` (`docs/arkitect-rules/optional.md`)
 - `phpqaci.dependencyFreshness` — locked packages (lts/php-qa-ci, plus withDependencyFreshnessPatterns()) are what composer update would install, and first-party constraints exclude no newer release; first in a full run (`docs/tools/dependencyFreshness.md`)
 - `phpqaci.rector` — Rector (`docs/tools/rector.md`)
 - `phpqaci.phpCsFixer` — PHP-CS-Fixer (`docs/tools/phpCsFixer.md`)

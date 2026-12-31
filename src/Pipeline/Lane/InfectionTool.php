@@ -46,7 +46,8 @@ use LTS\PHPQA\Pipeline\Tool\ToolInterface;
  *      its own: it reads every killed mutant's test output from Infection's
  *      JSON log and crashes when no test ran for any of them.
  *
- * Without a coverage driver there is no coverage and the lane skips. What is mutated
+ * Without a coverage driver there is no coverage: the lane skips, or fails where
+ * the project set a mutation floor it then cannot enforce. What is mutated
  * is decided first (InfectionDiffBaseResolver) and printed in one line: by
  * default a branch is scoped to the files committed since its merge base
  * with the default branch, and the default branch, or a clone with no merge
@@ -116,6 +117,12 @@ final readonly class InfectionTool implements ToolInterface
         $config  = $context->config;
         $paths   = $config->paths;
         $options = $config->infection;
+
+        if ($options->floorsUnenforceable) {
+            $context->writeln('Infection: no coverage driver (pcov or Xdebug) is loaded, so the mutation floors this project set cannot be enforced. Load a driver, or turn the check off with phpUnitCoverage=0 or useInfection=0.');
+
+            return ToolResultDto::failed('Infection: mutation floors set and no coverage driver (pcov or Xdebug)');
+        }
 
         if (!$config->coverageDriver->generatesCoverage()) {
             $context->writeln('Infection: no coverage driver (pcov or Xdebug) is loaded — cannot generate coverage, so mutation testing cannot run. SKIPPING.');

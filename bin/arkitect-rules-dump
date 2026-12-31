@@ -1,0 +1,15 @@
+#!/usr/bin/env php
+<?php declare(strict_types=1);
+
+/*
+ * The child process behind the PHPArkitect section of bin/rules; not a command
+ * to run by hand.
+ *
+ *   arkitect-rules-dump <phparkitect.phar> <entry config> <project autoloader>
+ *
+ * The logic is LTS\PHPQA\Arkitect\ArkitectRuleDump.
+ */
+
+require __DIR__.'/bootstrap.php';
+
+\LTS\PHPQA\Arkitect\ArkitectRuleDump::main(...array_slice($argv ?? [], 1));

@@ -42,6 +42,7 @@ use PHPUnit\Framework\TestCase;
 #[UsesClass(ProcessSpecDto::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Tool\Dto\ToolResultDto::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Tool\ToolContext::class)]
+#[UsesClass(\LTS\PHPQA\Pipeline\Lane\Git\GitRepository::class)]
 #[UsesClass(ToolOutcomeEnum::class)]
 #[UsesClass(\LTS\PHPQA\Changelog\ReleaseVersionPolicy::class)]
 #[Small]
@@ -70,7 +71,7 @@ final class ShellCheckToolTest extends TestCase
 
     private const string CI_BASH = 'ci.bash';
 
-    private const string TRACKED = "scripts/build.bash\nci.bash\nREADME.md\n";
+    private const string TRACKED = "scripts/build.bash\0ci.bash\0README.md\0";
 
     private const string SIBLING = 'scripts-old/deploy.bash';
 
@@ -209,7 +210,7 @@ final class ShellCheckToolTest extends TestCase
     public function aWorkflowRunScriptCapturingPhpFailsTheLane(): void
     {
         $this->factory->project->write('.github/workflows/update.yml', "jobs:\n  a:\n    steps:\n      - run: v=\$(php x.phar --version)\n");
-        $this->factory->processes->willSucceed(self::TRACKED . ".github/workflows/update.yml\n")->willSucceed(self::BANNER)->willSucceed('');
+        $this->factory->processes->willSucceed(self::TRACKED . ".github/workflows/update.yml\0")->willSucceed(self::BANNER)->willSucceed('');
 
         $result = $this->tool()->run($this->factory->context());
 
@@ -224,7 +225,7 @@ final class ShellCheckToolTest extends TestCase
     {
         $this->factory->project->write('bin/describe', "#!/usr/bin/env php\n<?php\n");
         $this->factory->project->write(self::BUILD, "#!/usr/bin/env bash\necho \"\$(\"\$binDir/describe\" 1)\"\n");
-        $this->factory->processes->willSucceed(self::TRACKED . "bin/describe\n")->willSucceed(self::BANNER)->willSucceed('');
+        $this->factory->processes->willSucceed(self::TRACKED . "bin/describe\0")->willSucceed(self::BANNER)->willSucceed('');
 
         $result = $this->tool()->run($this->factory->context());
 
@@ -283,10 +284,28 @@ final class ShellCheckToolTest extends TestCase
         self::assertStringContainsString('not a git work tree', $result->summary);
     }
 
+    /** A repository git will not read is no reason to say nothing was wrong. */
+    #[Test]
+    public function aRepositoryGitRefusesToReadFailsWithItsAnswer(): void
+    {
+        $this->factory->project->write('.git/HEAD', "ref: refs/heads/main\n");
+        $this->factory->processes->willFail(128, "fatal: detected dubious ownership in repository\n");
+
+        $result = $this->tool()->run($this->factory->context());
+
+        self::assertSame(ToolOutcomeEnum::Failed, $result->outcome);
+        self::assertSame('git could not list the project files', $result->summary);
+        self::assertStringStartsWith(
+            'git cannot read the repository at ' . $this->factory->project->path . ", so no shell script was checked:\n"
+            . "fatal: detected dubious ownership in repository\n",
+            $this->factory->output->fetch(),
+        );
+    }
+
     #[Test]
     public function aProjectWithNoShellFilesAtAllPasses(): void
     {
-        $this->factory->processes->willSucceed("README.md\nsrc/A.php\n")->willSucceed(self::BANNER);
+        $this->factory->processes->willSucceed("README.md\0src/A.php\0")->willSucceed(self::BANNER);
 
         $result = $this->tool()->run($this->factory->context());
 
@@ -355,7 +374,7 @@ final class ShellCheckToolTest extends TestCase
         $this->tool()->run($this->factory->context());
 
         $probe = $this->factory->processes->specs[0];
-        self::assertSame(['git', 'ls-files', '--cached'], $probe->command);
+        self::assertSame(['git', 'ls-files', '-z', '--cached'], $probe->command);
         self::assertSame($this->factory->project->path, $probe->cwd);
         self::assertFalse($probe->streamOutput);
     }
@@ -476,11 +495,14 @@ final class ShellCheckToolTest extends TestCase
         );
     }
 
+    /** Without -z git quotes and escapes such a name, and no file has the quoted spelling. */
     #[Test]
-    public function trackedFileLinesAreTrimmedOfCarriageReturns(): void
+    public function aScriptWhoseNameIsNotAsciiIsChecked(): void
     {
+        $script = 'scripts/café.bash';
+        $this->factory->project->write($script, self::SCRIPT_BODY);
         $this->factory->processes
-            ->willSucceed("scripts/build.bash\r\nci.bash\r\n")
+            ->willSucceed($script . "\0")
             ->willSucceed(self::BANNER)
             ->willSucceed('')
         ;
@@ -488,7 +510,7 @@ final class ShellCheckToolTest extends TestCase
         $result = $this->tool()->run($this->factory->context());
 
         self::assertSame(ToolOutcomeEnum::Passed, $result->outcome);
-        self::assertSame($this->expectedCommand(self::CI_BASH, self::BUILD), $this->factory->processes->lastSpec()->command);
+        self::assertSame($this->expectedCommand($script), $this->factory->processes->lastSpec()->command);
     }
 
     /**
@@ -500,7 +522,7 @@ final class ShellCheckToolTest extends TestCase
     {
         $this->factory->project->write(self::SIBLING, self::SCRIPT_BODY);
         $this->factory->processes
-            ->willSucceed(self::TRACKED . self::SIBLING . "\n")
+            ->willSucceed(self::TRACKED . self::SIBLING . "\0")
             ->willSucceed(self::BANNER)
             ->willSucceed('')
         ;
@@ -686,6 +708,6 @@ final class ShellCheckToolTest extends TestCase
         $project->write(self::HAND_WRITTEN_HOOK, "#!/bin/bash\nunused=1\n");
         $project->write('.claude/hooks-daemon/run.bash', "#!/bin/bash\nunused=1\n");
 
-        return ".claude/hooks/stop\n" . self::HAND_WRITTEN_HOOK . "\n.claude/hooks-daemon/run.bash\n";
+        return ".claude/hooks/stop\0" . self::HAND_WRITTEN_HOOK . "\0.claude/hooks-daemon/run.bash\0";
     }
 }

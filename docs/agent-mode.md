@@ -103,6 +103,10 @@ Exit 2 writes no report. Overwriting a file's last real result with a lock-held 
 would destroy the finding the caller was about to act on, so the previous report stands and
 stdout says the analysis did not happen.
 
+A lane that does not run (switched off, or `-p` naming an ignored path) exits 0 and says
+`skipped` with the reason on stdout. It writes no report, so one already on disk is from an
+earlier run.
+
 Exit 3 always says `crashed` on stdout, never `clean`. When the tool itself crashed, stdout
 names the reason and the report that records it. When a process the tool ran crashed,
 whatever the tool concluded rests on a run that never finished. A wrapper relaying a

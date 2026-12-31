@@ -5,7 +5,7 @@
 
 ## What fires
 
-Any PHP file without `declare(strict_types=1)`.
+Any PHP file without `declare(strict_types=1)`, including one declaring `strict_types=0`.
 
 ## Why this is a hazard
 

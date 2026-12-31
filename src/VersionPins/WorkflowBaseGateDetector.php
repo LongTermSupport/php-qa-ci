@@ -30,7 +30,7 @@ namespace LTS\PHPQA\VersionPins;
  * cannot be reduced to event names is reported, never passed, and so is a
  * workflow on either event whose jobs cannot be found: a `jobs` key that is
  * missing, empty, a flow mapping, an alias or anchored. A key written with spaces or a tab before
- * its colon (`jobs :`, `qa :`, `needs :`) is the same key and is read. An `on` key, a `jobs` key or a
+ * its colon (`jobs :`, `qa :`, `needs :`) is the same key and is read, and so is a quoted `needs` or `uses`. An `on` key, a `jobs` key or a
  * job id written twice is reported by name: GitHub rejects it and YAML parsers disagree on which
  * copy applies, so judging the first would pass the second unread.
  *
@@ -68,17 +68,39 @@ final readonly class WorkflowBaseGateDetector
 
     private const string JOB_HEADER = '/^(?:"[A-Za-z0-9_-]+"|\'[A-Za-z0-9_-]+\'|[A-Za-z0-9_-]+)[ \t]*:$/';
 
-    private const string NEEDS_LINE = '/^needs[ \t]*:(.*)$/';
+    private const string NEEDS_LINE = '/^(?:needs|"needs"|\'needs\')[ \t]*:(.*)$/';
 
-    private const string USES_LINE = '/^uses[ \t]*:/';
-
-    private const string QA_AT_END_OF_LINE = '/qa';
+    private const string USES_LINE = '/^(?:uses|"uses"|\'uses\')[ \t]*:/';
 
     private const string GATE_BASE_REF = 'github.event.pull_request.base.ref';
 
-    private const string GATE_TEST = 'merge-base --is-ancestor';
+    private const array EXPENSIVE_PATTERNS = [
+        '~shivammathur/setup-php~i',
+        '~\bcomposer(?:[ \t]+-{1,2}[A-Za-z][\w=-]*)*[ \t]+(?:install(?!\w)|qa(?!\w)|run(?:-script)?[ \t]+qa(?!\w)|i(?![\w-]))~',
+        '~/qa(?=$|[\s"\';&|)])~m',
+        '~^[ \t]*(?:-[ \t]+)?(?:steps|run)[ \t]*:[ \t]*\*[\w-]+~m',
+        '~^[ \t]*-[ \t]+\*[\w-]+[ \t]*$~m',
+    ];
 
-    private const array EXPENSIVE_MARKERS = ['shivammathur/setup-php', 'composer install', 'composer qa', '/qa"', "/qa'", '/qa '];
+    private const string GATE_LINE = '~^(?![ \t]*(?:-[ \t]+)?name[ \t]*:)(?![^\n]*\becho\b[^\n;&|]*merge-base)[^\n]*\bgit\b[^\n]*merge-base --is-ancestor[^\n]*$~m';
+
+    private const string SWALLOWED_FAILURE = '~merge-base --is-ancestor[^\n;&]*\|\|[ \t]*(?:true\b|:|echo\b(?![^\n]*\bexit\b))~';
+
+    private const string CONTINUES_ON_ERROR = '~^[ \t]*(?:-[ \t]+)?continue-on-error[ \t]*:[ \t]*true\b~m';
+
+    private const string CONDITION = '~^([ \t]*(?:-[ \t]+)?)if[ \t]*:(.*)$~';
+
+    private const string BLOCK_INDICATOR = '~^[>|][+-]?$~';
+
+    private const string SWITCHED_OFF = '~^(?:false|\$\{\{[ \t]*false[ \t]*\}\})$~';
+
+    private const string EVENT_EQUALS = '~github\.event_name[ \t]*==[ \t]*\'([a-z_]+)\'~';
+
+    private const string RUNS_AFTER_FAILURE = '~\b(?:always|cancelled|failure)\(\)~';
+
+    private const string ASKS_FOR_SUCCESS = '~needs\.[\w-]+\.result[ \t]*(?:==[ \t]*\'success\'|!=[ \t]*\'failure\')~';
+
+    private const string GATE_CANNOT_STOP = 'its up-to-date-with-base gate cannot stop a run: the step sets `continue-on-error`, discards the failure with `|| true`, or has an `if` under which it never runs for a pull request';
 
     public function __construct(
         private WorkflowYamlText $text = new WorkflowYamlText(),
@@ -96,7 +118,7 @@ final readonly class WorkflowBaseGateDetector
      */
     public function check(string $workflowYaml): array
     {
-        $text = $this->text->withoutComments($workflowYaml);
+        $text = $this->text->withFoldedRunsJoined($this->text->withoutComments($workflowYaml));
         if ($this->triggers->occurrences($text) > 1) {
             return [\sprintf(self::DUPLICATE_KEY, self::KEY_ON)];
         }
@@ -126,9 +148,15 @@ final readonly class WorkflowBaseGateDetector
             return [\sprintf(self::DUPLICATE_JOB, $repeated)];
         }
 
-        $gates   = array_values(array_filter($jobs, $this->hasGate(...)));
+        $event   = $onPullRequest ? self::EVENT_PULL_REQUEST : self::EVENT_PULL_REQUEST_TARGET;
+        $written = array_values(array_filter($jobs, $this->hasGate(...)));
+        $gates   = array_values(array_filter($written, fn (array $job): bool => $this->canStop($job, $event)));
         $gateIds = array_map(static fn (array $job): string => $job['id'], $gates);
         if ([] === $gates) {
+            if ([] !== $written) {
+                return [self::GATE_CANNOT_STOP];
+            }
+
             if ($onPullRequest) {
                 return [self::NO_GATE];
             }
@@ -136,7 +164,6 @@ final readonly class WorkflowBaseGateDetector
             return array_any($jobs, $this->isExpensive(...)) ? [self::NO_GATE_TARGET] : [];
         }
 
-        $event    = $onPullRequest ? self::EVENT_PULL_REQUEST : self::EVENT_PULL_REQUEST_TARGET;
         $needs    = $this->needsMap(...$jobs);
         $problems = [];
         foreach ($jobs as $job) {
@@ -154,6 +181,8 @@ final readonly class WorkflowBaseGateDetector
 
             if (!$this->needsAny($job['id'], $needs, ...$gateIds)) {
                 $problems[] = \sprintf('job "%s" runs on %s without depending on the up-to-date-with-base gate; add the gate job (%s) to its needs', $job['id'], $event, implode(', ', $gateIds));
+            } elseif ($this->runsAfterAFailedGate($job)) {
+                $problems[] = \sprintf('job "%s" runs even when the up-to-date-with-base gate fails, through `always()`, `cancelled()` or `failure()` in its `if`; drop that, or add `needs.<gate job>.result == \'success\'`', $job['id']);
             }
         }
 
@@ -283,7 +312,126 @@ final readonly class WorkflowBaseGateDetector
     /** @param array{id: string, body: string, indent: int} $job */
     private function hasGate(array $job): bool
     {
-        return str_contains($job['body'], self::GATE_BASE_REF) && str_contains($job['body'], self::GATE_TEST);
+        return str_contains($job['body'], self::GATE_BASE_REF) && 1 === \Safe\preg_match(self::GATE_LINE, $job['body']);
+    }
+
+    /**
+     * Whether some gate step of the job fails the run when the branch is behind, on this event. A
+     * step's name and an `echo` of the command are no gate.
+     *
+     * @param array{id: string, body: string, indent: int} $job
+     */
+    private function canStop(array $job, string $event): bool
+    {
+        return array_any(
+            $this->steps($job['body']),
+            fn (string $step): bool => 1 === \Safe\preg_match(self::GATE_LINE, $step)
+                && 1 !== \Safe\preg_match(self::SWALLOWED_FAILURE, $step)
+                && 1 !== \Safe\preg_match(self::CONTINUES_ON_ERROR, $step)
+                && !$this->neverRuns($step, $event),
+        );
+    }
+
+    /**
+     * The job's text cut at each of its steps' list items, which are those at the indentation of
+     * the first item after `steps:`.
+     *
+     * @return list<string>
+     */
+    private function steps(string $body): array
+    {
+        $steps  = [''];
+        $indent = null;
+        $inside = false;
+        foreach (explode("\n", $body) as $line) {
+            if (str_starts_with(ltrim($line), 'steps:')) {
+                $inside = true;
+            } elseif ($inside && str_starts_with(ltrim($line), '-')) {
+                $indent ??= $this->text->indentOf($line);
+                if ($this->text->indentOf($line) === $indent) {
+                    $steps[] = '';
+                }
+            }
+
+            $steps[array_key_last($steps)] .= $line . "\n";
+        }
+
+        return $steps;
+    }
+
+    private function neverRuns(string $step, string $event): bool
+    {
+        $condition = $this->conditions($step)[0] ?? null;
+        if (null === $condition) {
+            return false;
+        }
+
+        if (1 === \Safe\preg_match(self::SWITCHED_OFF, $condition)) {
+            return true;
+        }
+
+        if (str_contains($condition, '||')) {
+            return false;
+        }
+
+        if (1 === \Safe\preg_match('~github\.event_name[ \t]*!=[ \t]*\'' . preg_quote($event, '~') . "'~", $condition)) {
+            return true;
+        }
+
+        return 1 === \Safe\preg_match(self::EVENT_EQUALS, $condition, $equals)
+            && isset($equals[1])
+            && !str_starts_with($equals[1], self::EVENT_PULL_REQUEST);
+    }
+
+    /** @param array{id: string, body: string, indent: int} $job */
+    private function runsAfterAFailedGate(array $job): bool
+    {
+        return array_any(
+            $this->conditions($job['body'], $job['indent']),
+            static fn (string $condition): bool => 1 === \Safe\preg_match(self::RUNS_AFTER_FAILURE, $condition)
+                && 1 !== \Safe\preg_match(self::ASKS_FOR_SUCCESS, $condition),
+        );
+    }
+
+    /**
+     * The value of each `if` key, with the more deeply indented lines that continue it, as a
+     * folded or plain multiline scalar does, joined to it.
+     *
+     * @param int|null $keyIndent only the keys at this indentation; every one when null
+     *
+     * @return list<string>
+     */
+    private function conditions(string $text, ?int $keyIndent = null): array
+    {
+        $lines      = explode("\n", $text);
+        $conditions = [];
+        foreach ($lines as $index => $line) {
+            if (1 !== \Safe\preg_match(self::CONDITION, $line, $match) || !isset($match[1], $match[2])) {
+                continue;
+            }
+
+            $column = \strlen($match[1]);
+            if (null !== $keyIndent && $column !== $keyIndent) {
+                continue;
+            }
+
+            $value = trim($match[2]);
+            if (1 === \Safe\preg_match(self::BLOCK_INDICATOR, $value)) {
+                $value = '';
+            }
+
+            foreach (\array_slice($lines, $index + 1) as $next) {
+                if ('' !== trim($next) && $this->text->indentOf($next) <= $column) {
+                    break;
+                }
+
+                $value = trim($value . ' ' . trim($next));
+            }
+
+            $conditions[] = $value;
+        }
+
+        return $conditions;
     }
 
     /** @param array{id: string, body: string, indent: int} $job */
@@ -296,11 +444,8 @@ final readonly class WorkflowBaseGateDetector
     private function firstExpensivePosition(array $job): int
     {
         $first = \PHP_INT_MAX;
-        foreach (self::EXPENSIVE_MARKERS as $marker) {
-            $position = strpos($job['body'], $marker);
-            if (false !== $position) {
-                $first = min($first, $position);
-            }
+        foreach (self::EXPENSIVE_PATTERNS as $pattern) {
+            $first = min($first, $this->matchPosition($pattern, $job['body']));
         }
 
         $offset = 0;
@@ -309,19 +454,34 @@ final readonly class WorkflowBaseGateDetector
                 $first = min($first, $offset);
             }
 
-            if (str_ends_with($line, self::QA_AT_END_OF_LINE)) {
-                $first = min($first, $offset + \strlen($line) - \strlen(self::QA_AT_END_OF_LINE));
-            }
-
             $offset += \strlen($line) + 1;
         }
 
         return $first;
     }
 
+    /** Where the gate's command is, not where its line starts: an install can share the line. */
     private function gatePosition(string $jobBody): int
     {
-        $position = strpos($jobBody, self::GATE_TEST);
+        if (1 !== \Safe\preg_match(self::GATE_LINE, $jobBody, $match) || !isset($match[0])) {
+            return \PHP_INT_MAX;
+        }
+
+        return $this->matchPosition(self::GATE_LINE, $jobBody) + (int)strpos($match[0], 'merge-base --is-ancestor');
+    }
+
+    /**
+     * Where the text a pattern matches begins, or PHP_INT_MAX when it matches nothing.
+     *
+     * @param literal-string $pattern
+     */
+    private function matchPosition(string $pattern, string $text): int
+    {
+        if (1 !== \Safe\preg_match($pattern, $text, $match) || !isset($match[0])) {
+            return \PHP_INT_MAX;
+        }
+
+        $position = strpos($text, $match[0]);
 
         return false === $position ? \PHP_INT_MAX : $position;
     }

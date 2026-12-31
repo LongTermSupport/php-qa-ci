@@ -9,6 +9,7 @@ use LTS\PHPQA\Markdown\LinksChecker;
 use LTS\PHPQA\Tests\Support\TempDir;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
+use Symfony\Component\Process\Process;
 use Throwable;
 
 /**
@@ -29,11 +30,21 @@ final class LinksCheckerTest extends TestCase
 
     private const string README_FILE = 'README.md';
 
+    private const string NOTES = 'notes';
+
+    private const string FINE = "fine\n";
+
+    private const string BROKEN_LINK = "[gone](nothere.md)\n";
+
     /** @var list<TempDir> */
     private array $tempDirs = [];
 
+    private ?Process $server = null;
+
     protected function tearDown(): void
     {
+        $this->server?->stop(0);
+
         foreach ($this->tempDirs as $dir) {
             $dir->remove();
         }
@@ -123,8 +134,7 @@ result: HTTP status: 404
 ';
             self::assertResult($pathToProject, $expectedExitCode, $expectedOutput);
         } finally {
-            proc_terminate($serverProcess);
-            \Safe\proc_close($serverProcess);
+            $serverProcess->stop(0);
         }
     }
 
@@ -185,8 +195,7 @@ result: HTTP status: 302, redirected to /200; update the link to the address it 
 ';
             self::assertResult($dir->path, 1, $expected);
         } finally {
-            proc_terminate($serverProcess);
-            \Safe\proc_close($serverProcess);
+            $serverProcess->stop(0);
         }
     }
 
@@ -217,9 +226,49 @@ result: HTTP status: 302, redirected to /200; update the link to the address it 
             self::assertStringContainsString('Warning for "moved"', $output);
             self::assertStringNotContainsString('Bad link', $output);
         } finally {
-            proc_terminate($serverProcess);
-            \Safe\proc_close($serverProcess);
+            $serverProcess->stop(0);
         }
+    }
+
+    /**
+     * The paths a project names are checked as README.md and docs/ are, a file or a directory.
+     *
+     * @throws Exception
+     */
+    public function testExtraPathsAreCheckedToo(): void
+    {
+        $dir              = TempDir::create('linksCheckerExtraPaths');
+        $this->tempDirs[] = $dir;
+        $dir->write(self::README_FILE, "# Readme\n");
+        $dir->write('AGENTS.md', "[file](missing-from-file.md)\n");
+        $dir->write('notes/deep/page.md', "[dir](missing-from-directory.md)\n");
+        $dir->write('notes/JOURNAL/day.md', "[old](missing-from-journal.md)\n");
+
+        \Safe\ob_start();
+        $exit   = LinksChecker::main($dir->path, 'AGENTS.md', self::NOTES);
+        $output = \Safe\ob_get_clean();
+
+        self::assertSame(1, $exit);
+        self::assertStringContainsString('missing-from-file.md', $output);
+        self::assertStringContainsString('missing-from-directory.md', $output);
+        self::assertStringNotContainsString('missing-from-journal.md', $output, 'a journal is append-only');
+    }
+
+    /**
+     * A named path that is not there is reported, never passed over.
+     *
+     * @throws Exception
+     */
+    public function testAnExtraPathThatDoesNotExistFails(): void
+    {
+        $dir              = TempDir::create('linksCheckerNoSuchPath');
+        $this->tempDirs[] = $dir;
+        $dir->write(self::README_FILE, "# Readme\n");
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessageIsOrContains('gone.md');
+
+        LinksChecker::main($dir->path, 'gone.md');
     }
 
     /**
@@ -317,8 +366,8 @@ reason: GitHub URLs cannot be verified anonymously'
     {
         $dir              = TempDir::create('linksCheckerDangling');
         $this->tempDirs[] = $dir;
-        $dir->write('README.md', "[guide](docs/guide.md)\n");
-        $dir->write('docs/guide.md', "[gone](nothere.md)\n");
+        $dir->write(self::README_FILE, "[guide](docs/guide.md)\n");
+        $dir->write('docs/guide.md', self::BROKEN_LINK);
         \Safe\symlink('missing-target.md', $dir->path . '/docs/Gone.md');
 
         $this->assertResult($dir->path, 1, 'Markdown links skipped docs/Gone.md: its real path cannot be resolved (a symlink whose target does not exist), so it was not checked
@@ -328,6 +377,52 @@ reason: GitHub URLs cannot be verified anonymously'
 
 Bad link for "gone" to "nothere.md"
 ');
+    }
+
+    /**
+     * @throws Exception
+     */
+    public function testALinkedDirectoryInsideAnExtraPathIsCheckedAndALoopEnds(): void
+    {
+        $dir              = TempDir::create('linksCheckerLinked');
+        $this->tempDirs[] = $dir;
+        $dir->write(self::README_FILE, self::FINE);
+        $dir->write('elsewhere/page.md', self::BROKEN_LINK);
+        $dir->write('notes/index.md', self::FINE);
+        \Safe\symlink('../elsewhere', $dir->path . '/notes/linked');
+        \Safe\symlink('.', $dir->path . '/notes/self');
+
+        \Safe\ob_start();
+        $exitCode = LinksChecker::main($dir->path, self::NOTES);
+        $output   = \Safe\ob_get_clean();
+
+        self::assertSame(1, $exitCode);
+        self::assertStringContainsString('Bad link for "gone" to "nothere.md"', $output);
+    }
+
+    /**
+     * A link into a journal is not followed, whichever side of it is read first, and it does not
+     * hide the directory it shares with one.
+     *
+     * @throws Exception
+     */
+    public function testLinksAroundAJournalNeitherHideNorExposeFiles(): void
+    {
+        $dir              = TempDir::create('linksCheckerJournal');
+        $this->tempDirs[] = $dir;
+        $dir->write(self::README_FILE, self::FINE);
+        $dir->write('notes/JOURNAL/day.md', "[gone](journal-only.md)\n");
+        $dir->write('notes/guides/page.md', self::BROKEN_LINK);
+        \Safe\symlink('JOURNAL', $dir->path . '/notes/A-archive');
+        \Safe\symlink('../guides', $dir->path . '/notes/JOURNAL/ref');
+
+        \Safe\ob_start();
+        $exitCode = LinksChecker::main($dir->path, self::NOTES);
+        $output   = \Safe\ob_get_clean();
+
+        self::assertSame(1, $exitCode);
+        self::assertStringContainsString('to "nothere.md"', $output);
+        self::assertStringNotContainsString('journal-only.md', $output);
     }
 
     /**
@@ -347,7 +442,7 @@ Bad link for "gone" to "nothere.md"
      * Start PHP's built-in web server on a free localhost port, serving
      * arbitrary status codes via tests/assets/linksChecker/statusRouter.php.
      *
-     * @return array{resource, string} the server process handle and base URL
+     * @return array{Process, string} the server process and base URL
      */
     private function startLocalStatusServer(): array
     {
@@ -360,23 +455,11 @@ Bad link for "gone" to "nothere.md"
         $port  = (int)substr($name, (int)strrpos($name, ':') + 1);
         \Safe\fclose($probe);
 
-        // \Safe\proc_open (this Safe version) only takes the string form; every
-        // component is internally generated (no untrusted input) and escaped.
-        // `exec` makes sh replace itself with the server, so proc_terminate()
-        // reaches the real php -S process — without it the SIGTERM kills only
-        // the sh wrapper and the orphaned server (holding an inherited fd on
-        // phpunit's output pipe) hangs the surrounding qa run's tee forever.
-        $command = \sprintf(
-            'exec %s -S 127.0.0.1:%d %s',
-            escapeshellarg(PHP_BINARY),
-            $port,
-            escapeshellarg($router),
-        );
-        $process = \Safe\proc_open(
-            $command,
-            [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']],
-            $pipes,
-        );
+        // Held in a property, so tearDown() stops the server whatever fails: an orphan keeps
+        // phpunit's output pipe open and hangs the surrounding qa run.
+        $this->server = new Process([PHP_BINARY, '-d', 'display_errors=stderr', '-S', '127.0.0.1:' . $port, $router]);
+        $this->server->disableOutput();
+        $this->server->start();
 
         $baseUrl   = 'http://127.0.0.1:' . $port;
         $deadline  = microtime(true) + 10.0;
@@ -385,15 +468,13 @@ Bad link for "gone" to "nothere.md"
             try {
                 @\Safe\get_headers($baseUrl . '/200');
 
-                return [$process, $baseUrl];
+                return [$this->server, $baseUrl];
             } catch (Throwable $e) {
                 $lastError = $e->getMessage();
                 usleep(50_000);
             }
         }
 
-        proc_terminate($process);
-        \Safe\proc_close($process);
         self::fail('Local status server failed to start on ' . $baseUrl . ': ' . $lastError);
     }
 

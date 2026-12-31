@@ -86,6 +86,8 @@ final class ChangelogCheckTest extends TestCase
 
     private const string CHANGED_SOURCE = "src/A.php\0";
 
+    private const string CHANGED_TEST = "tests/ATest.php\0";
+
     private const string COMPOSER_WITH_PCNTL = '{"require": {"php": "^8.5", "ext-pcntl": "*"}}';
 
     private const string CHANGED_COMPOSER = "composer.json\0";
@@ -297,7 +299,7 @@ final class ChangelogCheckTest extends TestCase
     public function anEmptySectionIsValidAndDuesNoRelease(): void
     {
         $this->project->write(ChangelogCheck::CHANGELOG, "# Changelog\n\n## Unreleased\n");
-        $this->featureBranch("tests/ATest.php\0");
+        $this->featureBranch(self::CHANGED_TEST);
         $this->composerUnchangedAndNoMessages();
 
         $result = $this->check();
@@ -324,7 +326,7 @@ final class ChangelogCheckTest extends TestCase
     public function aMisplacedChangelogLineOnABranchFailsNamingTheCommitAndTheRemedy(): void
     {
         $this->project->write(ChangelogCheck::CHANGELOG, self::BASE_CHANGELOG);
-        $this->featureBranch("tests/ATest.php\0");
+        $this->featureBranch(self::CHANGED_TEST);
         $this->processes->willSucceed()->willSucceed(self::COMPOSER);
         $this->processes->willSucceed(self::MISPLACED_MESSAGE);
 
@@ -410,6 +412,54 @@ final class ChangelogCheckTest extends TestCase
         self::assertTrue($this->check()->passed());
     }
 
+    /** The default branch would fail on it after the merge, so the pull request fails on it first. */
+    #[Test]
+    public function aRequirementMergedSinceTheReleaseWithoutABreakingEntryFailsAnUnrelatedBranch(): void
+    {
+        $this->project->write(ChangelogCheck::CHANGELOG, self::WITH_ENTRY);
+        $this->project->write(self::COMPOSER_JSON, self::COMPOSER_WITH_PCNTL);
+        $this->featureBranch(self::CHANGED_TEST);
+        $this->processes->willSucceed()->willSucceed(self::COMPOSER_WITH_PCNTL);
+        $this->noMessages();
+        // The range since the release: its tag, its CHANGELOG.md, its changed files, then its composer.json.
+        $this->processes->willSucceed("85.1.0\n");
+        $this->processes->willSucceed()->willSucceed(self::BASE_CHANGELOG);
+        $this->processes->willSucceed(self::CHANGED_COMPOSER)->willSucceed();
+        $this->processes->willSucceed()->willSucceed(self::COMPOSER);
+
+        $result = $this->check();
+
+        self::assertContains('Release range: ' . self::RECORDED_ONE, $result->report);
+        self::assertCount(1, $result->problems, implode("\n", $result->problems));
+        self::assertStringContainsString('since the last release tag 85.1.0', $result->problems[0]);
+        self::assertStringContainsString('(ext-pcntl * added), and "## Unreleased" has no "### Changed — breaking" entry', $result->problems[0]);
+    }
+
+    #[Test]
+    public function anEntryChangedOnlyInCaseSpacingOrClosingPunctuationRecordsNothing(): void
+    {
+        $this->project->write(ChangelogCheck::CHANGELOG, "# Changelog\n\n## Unreleased\n\n### Fixed\n\n- old  fix\n");
+        $this->featureBranch(self::CHANGED_SOURCE);
+        $this->processes->willSucceed()->willSucceed(self::BASE_CHANGELOG)->willSucceed();
+        $this->composerUnchangedAndNoMessages();
+
+        $result = $this->check();
+
+        self::assertCount(1, $result->problems, implode("\n", $result->report));
+        self::assertStringContainsString('with no new "## Unreleased" entry', $result->problems[0]);
+    }
+
+    #[Test]
+    public function anEntryThatDiffersInASymbolInsideItIsANewOne(): void
+    {
+        $this->project->write(ChangelogCheck::CHANGELOG, "# Changelog\n\n## Unreleased\n\n### Fixed\n\n- Old-fix.\n");
+        $this->featureBranch(self::CHANGED_SOURCE);
+        $this->processes->willSucceed()->willSucceed(self::BASE_CHANGELOG);
+        $this->composerUnchangedAndNoMessages();
+
+        self::assertSame(self::RECORDED_ONE, $this->check()->report[2]);
+    }
+
     #[Test]
     public function underThePhpLinePolicyAMissingComposerJsonCanOnlyBeMeasuredOnABranch(): void
     {
@@ -437,6 +487,18 @@ final class ChangelogCheckTest extends TestCase
 
         self::assertSame([], $result->problems, implode("\n", $result->problems));
         self::assertStringStartsWith('Release range not judged here: ', $result->report[3]);
+    }
+
+    #[Test]
+    public function theDefaultBranchRunFailsOnAPolicyThePhpRequirementCannotResolve(): void
+    {
+        $this->project->write(ChangelogCheck::CHANGELOG, self::BASE_CHANGELOG);
+        $this->project->write(self::COMPOSER_JSON, '{"require": {"php": "^8.4 || ^8.5"}}');
+        $this->processes->willSucceed(self::NOT_SHALLOW)->willSucceed(self::ORIGIN_HEAD)->willSucceed(self::DEFAULT_BRANCH);
+
+        $result = $this->check(policy: ReleaseVersionPolicy::lockedMajorFromPhpRequirement());
+
+        self::assertSame(['composer.json require.php must be a single "^X.Y" constraint to name the release line; found "^8.4 || ^8.5"'], $result->problems);
     }
 
     #[Test]
@@ -506,7 +568,7 @@ final class ChangelogCheckTest extends TestCase
         $result = $this->check(new WatchedPaths('src/'));
 
         self::assertSame([], $result->problems);
-        self::assertNotContains('git cat-file -e base1:CHANGELOG.md', $this->processes->commandLines());
+        self::assertNotContains('git cat-file -e base1:./CHANGELOG.md', $this->processes->commandLines());
     }
 
     #[Test]

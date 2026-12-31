@@ -77,12 +77,13 @@ final readonly class TmpDirNeon
         }
 
         $declaring = null;
+        $chain     = new NeonIncludeChain();
         // The chain lists only files that decoded as NEON; the rest are its problems.
-        foreach (new NeonIncludeChain()->resolve($resolvedConfig, $projectRoot)->files as $file) {
-            $decoded    = Neon::decode($file->neon);
-            $parameters = \is_array($decoded) ? ($decoded[self::PARAMETERS] ?? null) : null;
-            if (\is_array($parameters) && \array_key_exists(self::TMP_DIR, $parameters)) {
-                $declaring = $file->display;
+        foreach ($chain->resolve($resolvedConfig, $projectRoot)->files as $file) {
+            foreach ($chain->valuesOf(Neon::decode($file->neon), self::PARAMETERS) as $parameters) {
+                if ([] !== $chain->valuesOf($parameters, self::TMP_DIR)) {
+                    $declaring = $file->display;
+                }
             }
         }
 

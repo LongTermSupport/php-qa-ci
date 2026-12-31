@@ -7,6 +7,9 @@ namespace LTS\PHPQA\Tests\Small\PHPStan\Rules;
 use LTS\PHPQA\PHPStan\Rules\ForbidDeprecatedSerializableRule;
 use PhpParser\Node\Name;
 use PhpParser\Node\Stmt\Class_;
+use PhpParser\Node\Stmt\ClassLike;
+use PhpParser\Node\Stmt\Interface_;
+use PhpParser\Node\Stmt\Trait_;
 use PHPStan\Analyser\CollectedDataEmitter;
 use PHPStan\Analyser\DependencyTracker;
 use PHPStan\Analyser\NodeCallbackInvoker;
@@ -27,6 +30,8 @@ final class ForbidDeprecatedSerializableRuleTest extends TestCase
 
     private const string SERIALIZABLE = 'Serializable';
 
+    private const string OTHER = 'Countable';
+
     private ForbidDeprecatedSerializableRule $rule;
 
     protected function setUp(): void
@@ -35,9 +40,35 @@ final class ForbidDeprecatedSerializableRuleTest extends TestCase
     }
 
     #[Test]
-    public function getNodeTypeIsClass(): void
+    public function getNodeTypeCoversInterfacesToo(): void
     {
-        self::assertSame(Class_::class, $this->rule->getNodeType());
+        self::assertSame(ClassLike::class, $this->rule->getNodeType());
+    }
+
+    /** Every class implementing it would be a Serializable, with no `implements Serializable` to see. */
+    #[Test]
+    public function interfaceExtendingSerializableIsFlagged(): void
+    {
+        $interface = new Interface_('Storable', ['extends' => [new Name(self::SERIALIZABLE)]]);
+        $errors    = $this->rule->processNode($interface, $this->scopeResolvingTo(self::SERIALIZABLE));
+
+        self::assertCount(1, $errors);
+        self::assertSame(
+            'Interface Storable extends the deprecated Serializable interface (PHP 8.1). '
+            . 'Use __serialize() and its counterpart magic methods instead. '
+            . 'Remove "extends Serializable" and the legacy serialization methods.',
+            $errors[0]->getMessage(),
+        );
+        self::assertSame(ForbidDeprecatedSerializableRule::IDENTIFIER, $errors[0]->getIdentifier());
+    }
+
+    #[Test]
+    public function interfaceExtendingAnotherInterfaceAndATraitAreNotFlagged(): void
+    {
+        $scope = $this->scopeResolvingTo(self::OTHER);
+
+        self::assertSame([], $this->rule->processNode(new Interface_('Sized', ['extends' => [new Name(self::OTHER)]]), $scope));
+        self::assertSame([], $this->rule->processNode(new Trait_('Helps'), $scope));
     }
 
     #[Test]
@@ -54,9 +85,9 @@ final class ForbidDeprecatedSerializableRuleTest extends TestCase
     #[Test]
     public function classImplementingAnotherInterfaceIsNotFlagged(): void
     {
-        $class = new Class_('Money', ['implements' => [new Name('Countable')]]);
+        $class = new Class_('Money', ['implements' => [new Name(self::OTHER)]]);
 
-        self::assertSame([], $this->rule->processNode($class, $this->scopeResolvingTo('Countable')));
+        self::assertSame([], $this->rule->processNode($class, $this->scopeResolvingTo(self::OTHER)));
     }
 
     #[Test]

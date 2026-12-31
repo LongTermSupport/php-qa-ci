@@ -160,9 +160,11 @@ final readonly class MarkdownFormatTool implements ToolInterface
 
     private function format(ToolContext $context, string $cli, string $path, bool $readOnly): ProcessResultDto
     {
+        // Rooted: the daemon looks for its config, and so its excludes, in the parents of the path.
+        $rooted  = $context->config->paths->projectRoot . '/' . $path;
         $command = $readOnly
-            ? [$cli, 'format-markdown', '--check', $path]
-            : [$cli, 'format-markdown', $path];
+            ? [$cli, 'format-markdown', '--check', $rooted]
+            : [$cli, 'format-markdown', $rooted];
 
         return $context->processes->run(new ProcessSpecDto(
             $command,

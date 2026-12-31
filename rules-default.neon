@@ -66,6 +66,13 @@ rules:
     # throws on the case it was written for. Rector's Safe set makes the rewrite.
     # docs/phpstan-rules/forbid-safe-call-compared-to-false.md
     - LTS\PHPQA\PHPStan\Rules\ForbidSafeCallComparedToFalseRule
+    # ForbidRawSqlRule — no SQL built from strings in the SQL argument of a PDO,
+    # mysqli or DBAL connection; the receiver's type decides.
+    # docs/phpstan-rules/forbid-raw-sql.md
+    - LTS\PHPQA\PHPStan\Rules\ForbidRawSqlRule
+    # Its other half: a statement built in a variable first. The two collectors
+    # are registered below as phpstan.collector services.
+    - LTS\PHPQA\PHPStan\Rules\ForbidRawSqlBuiltVariableRule
 
 # ─────────────────────────────────────────────────────────────────────────────
 # RequireSensitiveParameterAttributeRule — keep passwords/secrets out of traces.
@@ -75,10 +82,10 @@ rules:
 # Throwable::getTrace(), so credentials never leak into logs / error reporters.
 #
 # This rule flags any parameter whose NAME looks like a credential AND whose
-# type is a plausible plaintext value (string / ?string / untyped / mixed) when
-# it is missing the attribute. Object-typed params and already-hashed/encoded
-# names are ignored. Configure the name patterns and ignore-substrings via the
-# parameters block below.
+# type is a plausible plaintext value (string, a union with string, untyped or
+# mixed) when it is missing the attribute. Object-typed params and names holding
+# an ignored word (hashed, encoded, url...) are not flagged. Configure the name
+# patterns and ignore words via the parameters block below.
 #
 # NOTE: the codebase-wide "at least one #[\SensitiveParameter] exists" coverage
 # check is NOT a PHPStan rule. PHPStan rules are opt-in (consumers must include
@@ -102,16 +109,21 @@ parameters:
             - secret
             - apiSecret
             - privateKey
+            - apiToken
             - credential
             - credentials
         ignoreSubstrings:
             - hash
             - hashed
+            - hashes
             - encoded
             - encrypted
             - url
+            - urls
             - uri
+            - uris
             - path
+            - paths
     # RequireApiOrInternalTagRule — fully-qualified namespace PREFIXES whose
     # class-likes are exempt from @api/@internal classification. Generated and
     # managed trees cannot carry hand-authored tags, so list them here, e.g.:
@@ -168,6 +180,15 @@ services:
             - phpstan.collector
     -
         class: LTS\PHPQA\PHPStan\Rules\ClassNameVariableWriteCollector
+        tags:
+            - phpstan.collector
+    # The collectors ForbidRawSqlBuiltVariableRule (under rules: above) matches.
+    -
+        class: LTS\PHPQA\PHPStan\Rules\RawSqlBuiltVariableCollector
+        tags:
+            - phpstan.collector
+    -
+        class: LTS\PHPQA\PHPStan\Rules\RawSqlVariableCallCollector
         tags:
             - phpstan.collector
     -

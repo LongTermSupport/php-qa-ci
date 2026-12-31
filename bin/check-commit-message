@@ -1,0 +1,22 @@
+#!/usr/bin/env php
+<?php declare(strict_types=1);
+
+/*
+ * The commit-msg hook git-hooks/commit-msg-changelog-trailer calls this. It exits 3 when the
+ * message holds a `Changelog: none` line git does not read as a trailer. The judgement lives in
+ * LTS\PHPQA\GitHook\CommitMessageTrailerCheck, where it is unit-tested.
+ *
+ * Usage: check-commit-message <project-root> <message-file> <parsed-trailers>
+ */
+
+require __DIR__.'/bootstrap.php';
+
+$output = new \Symfony\Component\Console\Output\ConsoleOutput();
+
+if (!isset($argv[1], $argv[2], $argv[3])) {
+    $output->getErrorOutput()->writeln('Usage: check-commit-message <project-root> <message-file> <parsed-trailers>');
+
+    die(2);
+}
+
+die(\LTS\PHPQA\GitHook\CommitMessageTrailerCheck::main($output->getErrorOutput(), $argv[1], $argv[2], $argv[3]));

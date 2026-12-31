@@ -25,17 +25,153 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
-### Added
+### Changed — breaking
 
-- **`phpqaci.plainPrettyPrinter`** flags `new PhpParser\PrettyPrinter\Standard` in a class under a `PHPStan` namespace: take `PHPStan\Node\Printer\Printer` by constructor injection, or a rule aborts the run once bleeding edge is on.
+- **`phpqaci.changelog` no longer counts a re-punctuated entry as new, and can newly fail a run
+  that passed.** An entry changed only in letter case, spacing or closing punctuation records nothing.
+- **`phpqaci.versionPins` reads a `run` command folded over lines, and can newly fail a run that
+  passed.** `composer` and `install` on separate lines of a `run: >` block went unseen by the
+  base-gate check.
+
+## 85.28.0 — 2026-12-31
+
+### Changed — breaking
+
+- **`phpqaci.markdownLinks` checks directories linked into `docs/`, and can newly fail a run that
+  passed.** A broken link behind such a symlink was not reported. A `.mdx` file under `docs/` no
+  longer stops the lane.
+- **`phpqaci.versionPins` reads pins however they are spelled, and can newly fail a run that
+  passed.** A stale `SYMFONY_PHPUNIT_VERSION` with `value` first, single quotes or a commented-out
+  pin before it, a workflow default such as `PHP_VERSION='8.3'` or one with a trailing comment,
+  and a phase group only named in a comment after a command were not reported.
+- **`phpqaci.shellCheck` checks scripts it skipped, and can newly fail a run that passed.** A
+  script named with non-ASCII characters, one starting `#!/usr/bin/env -S bash -e`, and every
+  script under `-p ./scripts` were not checked. `-p` paths now lose their `.` and `..` segments in
+  every lane.
+- **`phpqaci.docsProse` reads blockquotes, fences and code spans as Markdown does, and can newly
+  fail a run that passed.** Self-describing prose went unreported after a four-backtick fence
+  holding a triple-backtick line, when hard-wrapped in a `>` blockquote, and after a
+  double-backtick span holding a backtick.
+- **`phpqaci.documentedQaCommands` reads quoted words and an absolute path to `qa`, and can newly
+  fail a run that passed.** A refused token in `qa -t "allCs"`, `/srv/app/bin/qa -t allCs` or after
+  `-p 'src'` was not reported.
 
 ### Fixed
 
-- **The PHP 8.5 Rector config applies the PHP upgrade sets again on Rector 2.9.** `LevelSetList::UP_TO_PHP_85` holds no rules there, so the run passed having upgraded nothing. The config now calls `withPhpSets(php85: true)`. If your `qaConfig/rector.php` names any `LevelSetList::UP_TO_PHP_*` constant, replace it with `RectorConfig::configure()->withPhpSets(php85: true)($rectorConfig);`.
+- **`bin/rules` lists what a config declares under a `!` key.** Rules, services and `ignoreErrors`
+  entries written as `rules!:`, `parameters!:` or `ignoreErrors!:` were applied by PHPStan and left
+  out of the listing.
+
+## 85.27.0 — 2026-12-31
+
+### Changed — breaking
+
+- **`phpqaci.requireSensitiveParameterAttribute` and the usage lane report what they let through, and can newly fail a project that passed:** ignore words now match whole words only, unions with `string`, `apiToken` names and snake_case spellings such as `$private_key` are checked, and an unimported `#[SensitiveParameter]` in a namespace no longer counts.
+- **`phpqaci.psr4Validate` checks symlinked directories, and the shipped ignore list skips only `tests/Asset/` and `tests/Assets/`, so it can newly fail a project that passed.** A wrong namespace behind a symlink, or in a file such as `tests/AssetManagerTest.php`, was not reported.
+- **`phpqaci.httpPrefixedEnvVars` reports quoted `'env(HTTP_X)'` keys and indented or `export` lines in `.env` files, and can newly fail a project that passed.** A change to `config/` or a `.env` file is now seen through PHPStan's result cache; a warm run kept the old verdict.
+- **The Twig Lint lane fails when `bin/console` cannot list its commands, and can newly fail a run that passed.** A console that crashed was read as one with no `lint:twig`, so no template was linted.
+- **The strict types lane and `phpqaci.missingStrictTypes` fail a file that declares `strict_types=0`, and the lane one that only mentions `strict_types`, and can newly fail a project that passed.** The lane leaves a `=0` declaration for you to change.
+
+## 85.26.0 — 2026-12-31
+
+### Changed — breaking
+
+- **A run fails when the project set a mutation floor and no coverage driver is loaded, and can newly fail one that passed.** Infection was skipped and the run was green. `phpUnitCoverage=0` or `useInfection=0` still turns it off without failing; the shipped default floors do not count, but a `withInfectionFloors(msi: 60, coveredMsi: 80)` line copied from the config template does: it is a set floor.
+- **`phpqaci.rawSql` reports statements built by `implode()`, `join()`, `str_replace()` or `strtr()`, and ones built in a local variable before the call, and can newly fail a project that passed.**
+- **`phpqaci.deprecatedSerializable` reports an interface that extends `Serializable`, and can newly fail a project that passed.** Only classes declaring it were judged. The identifier index no longer says `phpqaci.newDateTime` bans `new DateTimeImmutable`.
+- **`phpqaci.dangerousFunctions` and `phpqaci.insecureFunction` report what they let through, and can newly fail a project that passed:** `eval`, the backtick operator, the `Safe\` wrappers of listed functions, and a weak `algo:` passed by name.
+
+### Fixed
+
+- **A PHPArkitect check that gives up part way is reported as a crash, not as rule violations.** A parent or interface the autoloader cannot load stops it with the same exit code as a violation.
+
+## 85.25.0 — 2026-12-31
+
+### Added
+
+- **A git commit-msg hook stops a `Changelog: none` line that git would not read as a trailer**, before the commit is pushed. The skills deploy installs it at `.git/hooks/commit-msg`, unless another tool's hook is there; it does nothing in a project with no `## Unreleased` section.
+
+### Changed — breaking
+
+- **`phpqaci.mockFinalClass` reports `self::createStub()` and `static::createStub()`, and can newly fail a project that passed.** Only calls on an object were reported.
+- **A malformed setting refuses the run, and can newly fail one that passed.** `mutationScoreIndicator=85%` enforced the default, and `QA_READONLY=yes` left the run writable. A switch takes `1`, `true`, `0` or `false`, and a number takes digits; `CI` and `GITHUB_ACTIONS` are excepted.
+- **Agent mode says when the lane was skipped** instead of printing nothing.
+- **`qa -p` refuses a path that does not exist, and can newly fail a run that passed.** A typo, or a path given relative to a subdirectory, was accepted and the lane passed having read no file. Name the path from the project root.
+
+## 85.24.0 — 2026-12-30
+
+### Changed — breaking
+
+- **The `shellCheck`, `actionsQa` and `branchNamePolicy` lanes fail, rather than skip, when git will not read the repository, and can newly fail a run that passed.** A checkout owned by another user was reported as "not a git work tree" and nothing was checked. The lane now prints git's answer. The same applies where git is not installed or the `.git` is broken; a project in no repository still skips.
+- **`phpqaci.emptyCatchBlock` reports a catch block that holds only a comment, and can newly fail a project that passed.** The rule page always said such a block fires, but it passed. Log, rethrow or return in the block.
+- **PHPArkitect now analyses files that only have `Generated` in their name or a directory's, and can newly fail a project that passed.** The shipped class set left out any path containing the word, such as `InvoiceGeneratedEvent.php`; it now leaves out only directories named exactly `Generated`.
+- **`phpqaci.rawSql` reports interpolated and formatted SQL, and can newly fail a project that passed.** `"... {$id}"`, `sprintf()` and `vsprintf()` in the SQL argument now fire as concatenation does; pass values as bound parameters. SQL built in a variable beforehand is still not traced. The message now begins "SQL built from strings", which matters only to an `ignoreErrors` entry matching the old text.
+
+## 85.23.0 — 2026-12-30
+
+### Fixed
+
+- **`bin/rules` lists each PHPArkitect rule, not only the lane.** The text, `--json` (new `arkitect` key) and `--agent-summary` / `--write-agent-summary` forms name every rule the resolved `phparkitect.php` registers, project rules included, without analysing code. A config that cannot be loaded now makes `bin/rules` exit 1; with the lane disabled it lists no rule and says so. For the same reason a Composer install or update then warns, and the deployed `CLAUDE.md` block points to `vendor/bin/rules` instead of listing the defences. Regenerate a committed active-defences region with `rules --write-agent-summary=<file>` to add them.
+
+### Changed — breaking
+
+- **`phpqaci.rawSql` runs in every project, and can newly fail one that passed.** It moved from `rules-optional-symfony.neon` to `rules-default.neon`: no string concatenation in the SQL argument of a `PDO`, `mysqli` or Doctrine DBAL connection, `query()`, `exec()` and DBAL's `fetch*()` and `iterate*()` now included, and even where only constants are joined. Pass values as bound parameters. The receiver's type now decides, so another class's `prepare()`, or a receiver PHPStan cannot type, is no longer reported; nor is concatenation in the other arguments.
+
+## 85.22.0 — 2026-12-30
+
+### Changed — breaking
+
+- **The changelog lane no longer passes a change nobody recorded** in these cases, so a green branch can now fail until the change is recorded: a project below its repository's root; a newer release tag on another line; an entry added under an older version; a new requirement merged without a breaking entry, seen from a pull request; a submodule at a watched directory. An empty `- ` entry under `## Unreleased` is now invalid.
+
+- **The base-gate check no longer passes these workflows,** so a green `versionPins` lane can now fail: a job that runs after a failed gate through `always()`, `cancelled()` or `failure()`; a gate step that sets `continue-on-error`, ends `|| true` or never runs for a pull request; a gate that is only echoed; `composer -n install`, `composer i`, `composer run qa`, `bin/qa;`, `Shivammathur/setup-php`, and steps or commands taken through a YAML alias, in a job that does not need the gate.
+
+- **`phpqaci.plainPrettyPrinter` also reports a printer named by a constant expression or written in another letter case,** and reads the `PHPStan` namespace segment in any case, so a `phpstan` lane that passed can now fail.
+
+- **The markdown links lane enters linked directories inside a path named by `withMarkdownLinksPaths()`,** so a broken link there now fails a lane that passed.
+
+- **The `analysedPaths` lane fails where it passed or skipped unread.** A repository git will not read (a checkout owned by another user, say) now fails instead of skipping: fix the ownership, or name the directory in git's `safe.directory`. PHP inside a submodule named in `.gitmodules` is now counted: analyse it, declare it or ignore it.
+
+- **The justification check reads `ignoreErrors!:` and `parameters!:`.** Entries under a key with NEON's `!` suffix were not checked, so a lane that passed can now fail: justify each one.
+
+### Fixed
+
+- **PHPStan Turbo is chosen for the PHP that runs PHPStan.** The install and the lanes decided it from their own PHP, so a different `PHP_QA_CI_PHP_EXECUTABLE` (another thread safety, libc or PHP minor) got the wrong binary and a wrong status.
+
+## 85.21.0 — 2026-12-30
+
+### Changed — breaking
+
+- **The base-gate check reads a quoted `needs` or `uses` key.** A job calling a reusable workflow with `"uses":` is now judged and fails when it does not depend on the gate (it passed unread), and a job listing the gate under `"needs":` is no longer reported.
+
+- **A Rector config of your own can now stop the Rector lane, or upgrade nothing.** This covers `qaConfig/rector.php`, `rector.php` and a copy of the shipped `rector-php85.php`. Rector 2.9 removed `SetList::EARLY_RETURN`, `SetList::IF`, `SetList::INSTANCEOF`, `SetList::NAMING`, `SetList::PHP_POLYFILLS` and every `SetList::PHP_52` to `SetList::PHP_86`, so a config naming one fails on an undefined constant: delete the line. Rector moved most `instanceof` rules and all early-return rules into `SetList::CODE_QUALITY`, moved the `if` rules into `CODE_QUALITY` and `CODING_STYLE` or deprecated them, and no longer applies the naming rules; the matching `withPreparedSets()` arguments are deprecated and add no set. The polyfill rules come with `withPhpSets()`. `LevelSetList::UP_TO_PHP_*` still exists but holds no rules, so such a config passes having upgraded nothing: delete it too. For the PHP upgrade rules, a config that is a closure taking `$rectorConfig` adds `RectorConfig::configure()->withPhpSets(php85: true)($rectorConfig);`, and one that returns `RectorConfig::configure()` chains `->withPhpSets(php85: true)` onto it. The copy shipped up to 85.20.0 names both `SetList::EARLY_RETURN`, whose rules are in `SetList::CODE_QUALITY`, and `LevelSetList::UP_TO_PHP_85`.
+
+- **A new always-on rule, `phpqaci.plainPrettyPrinter`,** flags `new PhpParser\PrettyPrinter\Standard` in a class under a `PHPStan` namespace: take `PHPStan\Node\Printer\Printer` by constructor injection, or a rule aborts the run once bleeding edge is on.
+
+- **The `vendor/bin/phpstan`, `php-cs-fixer`, `infection` and `composer-require-checker` stubs exit 126, not 1.** They run nothing, and the hooks daemon (3.80.12 and later) reads 126 as "not checked", so an edit of a PHP file is no longer reported as a lint failure. Upgrade an older daemon.
+
+- **A pull request is judged against the default branch's release range too.** The changelog lane now also checks everything since the newest release tag, so a watched change nobody recorded fails on the pull request that follows it, not only on the default branch. Add the missing entry, or the `Changelog: none` trailer. A clone with no release tag reports that range as not judged.
+
+### Added
+
+- **`withMarkdownLinksPaths()` has the markdown links lane check more than `README.md` and `docs/`.** Nothing changes for a project that does not call it.
+
+### Fixed
+
+- **The markdown format lane honours the hooks daemon's `exclude_paths` in a monorepo.** It handed the daemon paths relative to the project, so a daemon config above the project was not found and files under an excluded directory could be rewritten. A file the lane names itself, such as `README.md`, is formatted whether excluded or not.
+
+- **A debug PHP is no longer reported as able to run PHPStan Turbo.** `phpstan.phar` loads no extension on one, so none is installed for it.
+
+- **A loaded host no longer fails the PHP CS Fixer lane with a worker timeout.** The shipped `php_cs.php` gives each worker 600 seconds, not 120. A `qaConfig/php_cs.php` of your own keeps its setting: pass `ParallelConfigFactory::detect(null, 600)`.
+
+- **The shipped Composer Require Checker config finds the `Safe\` functions again on `thecodingmachine/safe` 3.5.** Three of its scan files are not in that release, and the checker skips a missing file without saying so. Those three entries now name `generated/8.*/`. A `qaConfig/composerRequireChecker.json` of your own keeps its paths; [Version Pins](docs/tools/versionPins.md) reports the stale ones.
+
+- **The PHP 8.5 Rector config applies the PHP upgrade sets again on Rector 2.9.** `LevelSetList::UP_TO_PHP_85` holds no rules there, so the run passed having upgraded nothing. The config now calls `withPhpSets(php85: true)`. A config of your own needs a change: see "Changed — breaking".
 
 - **The PHP 8.5 Rector config no longer rewrites string class names to `::class`.** Rector 2.9 also rewrites a name inside a longer string, naming classes PHPStan then cannot find, so `StringClassNameToClassConstantRector` is skipped.
 
 - **The PHPStan lane no longer aborts with bleedingEdge on.** Three shipped collectors and a helper printed expressions with a plain php-parser printer, which cannot print the node types PHPStan adds once its bleeding-edge toggles are on; they now use PHPStan's own printer.
+
+- The dead-code lane no longer reports the generated, uneditable `FactorySealedBy` attribute: its constructor and property are tagged `@api`, and the file is still analysed. Run `composer update` to regenerate it, and commit the change.
 
 - The changelog check no longer fails every branch run when the release-version policy cannot be resolved from composer.json (for example a require.php of ^8.4 || ^8.5 under the locked-major policy); a branch run reports the release range as not judged, and the default-branch run still fails on it.
 
@@ -43,9 +179,11 @@ the release and its tag. The full rules are in
 
 ### Changed
 
-- **The shipped workflow templates pin newer actions:** setup-php 2.41.0, sticky-pull-request-comment 4.0.2 and create-pull-request 8.1.4. A workflow you already installed is never overwritten: copy the pins into it from `templates/github-actions/`.
+- **php-qa-ci no longer advises a `lint_on_edit` override for the hooks daemon**: not in the `vendor/bin/phpstan` stub, not at deploy time and not in the `<phpqaci>` block, which loses its lint integration section on the next `composer update`. An override you added keeps working.
 
-- **A pull request is judged against the default branch's release range too.** The changelog lane now also checks everything since the newest release tag, so a watched change nobody recorded fails on the pull request that follows it, not only on the default branch. A clone with no release tag reports that range as not judged.
+- **The `php-qa-ci.yml` workflow template keeps its test-result and coverage artefacts 2 days, not 7.** A run's `test-results-*` and `coverage-*` downloads are gone after that. A workflow already copied from the template is not rewritten: set `retention-days: 2` on its two upload steps.
+
+- **The shipped workflow templates pin newer actions:** setup-php 2.41.0, sticky-pull-request-comment 4.0.2 and create-pull-request 8.1.4. A workflow you already installed is never overwritten: copy the pins into it from `templates/github-actions/`.
 
 - **Bundled tool versions updated** by the dependency update: phpstan/phpstan (in rector.phar) 2.3.6 → 2.4.1; rector/rector 2.8.5 → 2.9.8.
 

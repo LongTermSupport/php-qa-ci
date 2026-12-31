@@ -236,6 +236,17 @@ final class PipelineTest extends TestCase
         self::assertSame(1, $this->tools->stub('phpunit')->runs);
     }
 
+    /** The gate lets the lane run so that it can fail: skipping it would be the false pass. */
+    #[Test]
+    public function infectionIsReachedWhenASetFloorHasNoCoverageDriver(): void
+    {
+        $builder = $this->factory->builder(env: ['mutationScoreIndicator' => '60'], readOnly: false, aggregate: false, coverageDriver: \LTS\PHPQA\Pipeline\Config\CoverageDriverEnum::None);
+
+        $this->pipeline()->run($this->factory->context($builder->build()));
+
+        self::assertSame(1, $this->tools->stub('infection')->runs);
+    }
+
     #[Test]
     public function aSingleLeafToolRunsAloneAndIgnoresGates(): void
     {
@@ -610,6 +621,22 @@ final class PipelineTest extends TestCase
         self::assertSame(AgentStatusEnum::Clean->exitCode(), $this->pipeline()->run($context));
 
         self::assertSame("PHPSTAN AGENT MODE: 0 errors in 1 file\n", $this->factory->stdout->fetch());
+    }
+
+    /** Silence and exit 0 read as clean, and an earlier report is still there to be read as this run's. */
+    #[Test]
+    public function inAgentModeASkippedLaneSaysNothingWasAnalysed(): void
+    {
+        $this->tools->register(new StubTool(self::PHPSTAN, ToolResultDto::skipped('src/x.php is under an ignored path')));
+        $context = $this->factory->context($this->factory->builder(readOnly: false, aggregate: false, agentMode: true, singleTool: self::PHPSTAN)->build());
+
+        self::assertSame(AgentStatusEnum::Clean->exitCode(), $this->pipeline()->run($context));
+
+        self::assertSame(
+            "PHPSTAN AGENT MODE: skipped — src/x.php is under an ignored path\n"
+            . "No analysis ran and no report was written; a report already on disk is from an earlier run.\n",
+            $this->factory->stdout->fetch(),
+        );
     }
 
     /** A hook's child killed by a signal stops the run there; a hook fails a run by throwing, and this one could not. */

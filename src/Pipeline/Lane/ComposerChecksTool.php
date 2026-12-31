@@ -11,6 +11,7 @@ use LTS\PHPQA\Pipeline\Lane\ComposerChecks\CooldownPolicyChecker;
 use LTS\PHPQA\Pipeline\Lane\ComposerChecks\CooldownReport;
 use LTS\PHPQA\Pipeline\Lane\ComposerChecks\NestedManifestSelector;
 use LTS\PHPQA\Pipeline\Lane\ComposerChecks\RedundantSuggestDetector;
+use LTS\PHPQA\Pipeline\Lane\Git\GitRepository;
 use LTS\PHPQA\Pipeline\Lock\ClockInterface;
 use LTS\PHPQA\Pipeline\Lock\SystemClock;
 use LTS\PHPQA\Pipeline\Tool\Dto\ToolResultDto;
@@ -245,7 +246,12 @@ final readonly class ComposerChecksTool implements ToolInterface
                 return 1;
             }
 
-            $context->writeln(self::NESTED . ' not checked: the project is not a git work tree, so there is no file list to read them from.');
+            $repository = new GitRepository()->enclosing($context->config->paths->projectRoot);
+            $context->writeln(\sprintf(
+                '%s not checked: %s, so there is no file list to read them from.',
+                self::NESTED,
+                null === $repository ? 'the project is not a git work tree' : 'git cannot read the repository at ' . $repository,
+            ));
 
             return 0;
         }

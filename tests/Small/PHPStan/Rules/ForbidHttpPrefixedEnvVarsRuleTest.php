@@ -34,9 +34,17 @@ use PHPUnit\Framework\Attributes\Test;
 #[Medium]
 final class ForbidHttpPrefixedEnvVarsRuleTest extends RuleTestCase
 {
+    use ScopeStubTrait;
+
     private const string DUMMY_PHP = '/dummy.php';
 
     private const string HTTP_API_KEY = 'HTTP_API_KEY';
+
+    private const string DOTENV = '/.env';
+
+    private const string DOTENV_MARKER = 'vendor/symfony/dotenv/.keep';
+
+    private const string CONFIG_A_YAML = '/config/a.yaml';
 
     private const string CONFIG_SERVICES_YAML = '/offending/config/services.yaml';
 
@@ -103,7 +111,7 @@ final class ForbidHttpPrefixedEnvVarsRuleTest extends RuleTestCase
         $root = TempDir::create('phpqaci-http-env');
 
         try {
-            $root->write('vendor/symfony/dotenv/.keep', '');
+            $root->write(self::DOTENV_MARKER, '');
             $root->write('config/a.yaml', "x: '%env(HTTP_ONE)%-%env(int:HTTP_TWO)%'\n");
             $root->write('outside/b.yaml', "x: '%env(HTTP_OUTSIDE_CONFIG)%'\n");
             $root->write('.env.b', "APP_X=1\nHTTP_BETA=1\n");
@@ -122,13 +130,95 @@ final class ForbidHttpPrefixedEnvVarsRuleTest extends RuleTestCase
                     [
                         $this->expectedMessage($root->path . '/.env.a', 1, 'HTTP_ALPHA'),
                         $this->expectedMessage($root->path . '/.env.b', 2, 'HTTP_BETA'),
-                        $this->expectedMessage($root->path . '/config/a.yaml', 1, 'HTTP_ONE'),
-                        $this->expectedMessage($root->path . '/config/a.yaml', 1, 'HTTP_TWO'),
+                        $this->expectedMessage($root->path . self::CONFIG_A_YAML, 1, 'HTTP_ONE'),
+                        $this->expectedMessage($root->path . self::CONFIG_A_YAML, 1, 'HTTP_TWO'),
                     ],
                     [],
                 ],
                 $spy->calls,
                 'the first analysed file gets the sorted report, the second none: a rule instance scans once',
+            );
+        } finally {
+            $root->remove();
+        }
+    }
+
+    /** A quoted parameter key, an `export` line and an indented line declare the name as surely. */
+    #[Test]
+    public function quotedKeysAndExportedOrIndentedDeclarationsAreFlagged(): void
+    {
+        $root = TempDir::create('phpqaci-http-env-forms');
+
+        try {
+            $root->write(self::DOTENV_MARKER, '');
+            $root->write('config/a.yaml', "parameters:\n    'env(HTTP_SINGLE)': ''\n    \"env(HTTP_DOUBLE)\" : ''\n");
+            $root->write('.env', "export HTTP_EXPORTED=1\n  HTTP_INDENTED=1\n# HTTP_COMMENTED=1\n");
+
+            $spy       = new RecordingFileNodeRule(new ForbidHttpPrefixedEnvVarsRule($root->path));
+            $this->spy = $spy;
+
+            $this->analyse([self::ASSETS . self::DUMMY_PHP], []);
+
+            self::assertSame(
+                [
+                    [
+                        $this->expectedMessage($root->path . self::DOTENV, 1, 'HTTP_EXPORTED'),
+                        $this->expectedMessage($root->path . self::DOTENV, 2, 'HTTP_INDENTED'),
+                        $this->expectedMessage($root->path . self::CONFIG_A_YAML, 2, 'HTTP_SINGLE'),
+                        $this->expectedMessage($root->path . self::CONFIG_A_YAML, 3, 'HTTP_DOUBLE'),
+                    ],
+                ],
+                $spy->calls,
+            );
+        } finally {
+            $root->remove();
+        }
+    }
+
+    /**
+     * PHPStan's result cache follows PHP files only, so the rule declares what else its verdict
+     * depends on. Every analysed file declares it, not only the one that carries the scan, so
+     * deleting that file does not leave the rest of the cache blind to a change.
+     */
+    #[Test]
+    public function everyAnalysedFileDependsOnTheFilesTheRuleReads(): void
+    {
+        $root = TempDir::create('phpqaci-http-env-cache');
+
+        try {
+            $root->write(self::DOTENV_MARKER, '');
+            $root->write('.env.staging', "APP_X=1\n");
+            $inner     = new ForbidHttpPrefixedEnvVarsRule($root->path);
+            $spy       = new RecordingFileNodeRule($inner);
+            $this->spy = $spy;
+            $this->analyse([self::ASSETS . self::DUMMY_PHP], []);
+            self::assertNotNull($spy->lastNode);
+
+            $tracked = [];
+            $scope   = self::scopeStub();
+            $scope->method('trackDirectoryDependency')->willReturnCallback(
+                static function (string $directory) use (&$tracked): void {
+                    $tracked[] = $directory . '/';
+                },
+            );
+            $scope->method('trackFileDependency')->willReturnCallback(
+                static function (string $file) use (&$tracked): void {
+                    $tracked[] = $file;
+                },
+            );
+            $inner->processNode($spy->lastNode, $scope);
+
+            self::assertSame(
+                [
+                    $root->path . '/config/',
+                    $root->path . self::DOTENV,
+                    $root->path . '/.env.local',
+                    $root->path . '/.env.dev',
+                    $root->path . '/.env.test',
+                    $root->path . '/.env.prod',
+                    $root->path . '/.env.staging',
+                ],
+                $tracked,
             );
         } finally {
             $root->remove();

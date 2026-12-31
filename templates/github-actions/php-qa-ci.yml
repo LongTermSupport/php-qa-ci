@@ -390,7 +390,7 @@ jobs:
           path: |
             var/qa/phpunit_logs/
             var/qa/infection/
-          retention-days: 7
+          retention-days: 2
 
       - name: Upload coverage reports
         if: ${{ (success() || failure()) && needs.scope.outputs.scope != 'docs' }}
@@ -400,7 +400,7 @@ jobs:
           path: |
             var/qa/phpunit_coverage/
             var/qa/phpunit_logs/coverage.clover
-          retention-days: 7
+          retention-days: 2
 
   # Opt-in: see "COVERAGE REPORT" above. The only job that writes, and only a
   # comment on the pull request. A pull request from a fork has a read-only

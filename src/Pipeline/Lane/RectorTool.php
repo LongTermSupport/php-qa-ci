@@ -60,7 +60,7 @@ final readonly class RectorTool implements ToolInterface
 
         // Rector's workers load Turbo only from vendor-phar/turbo-ext/ and run without it silently;
         // this is said, not enforced, so the lane's verdict stays Rector's own.
-        $stale = $this->freshness->problem($paths->pharDir);
+        $stale = $this->freshness->problem($paths->pharDir, $context->config->phpBinPath);
         if (null !== $stale) {
             $context->writeln($stale);
         }

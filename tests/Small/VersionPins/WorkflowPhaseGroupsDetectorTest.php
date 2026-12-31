@@ -14,6 +14,7 @@ use PHPUnit\Framework\TestCase;
  * @internal
  */
 #[CoversClass(WorkflowPhaseGroupsDetector::class)]
+#[\PHPUnit\Framework\Attributes\UsesClass(\LTS\PHPQA\VersionPins\WorkflowYamlText::class)]
 #[Small]
 final class WorkflowPhaseGroupsDetectorTest extends TestCase
 {
@@ -139,6 +140,19 @@ final class WorkflowPhaseGroupsDetectorTest extends TestCase
     public function noGroupsToRequireMeansNothingToReport(): void
     {
         self::assertSame([], $this->detector->check($this->runningEach(self::CS)));
+    }
+
+    #[Test]
+    public function aGroupNamedInACommentAfterACommandIsNotRun(): void
+    {
+        $problems = new WorkflowPhaseGroupsDetector()->check(
+            "      - run: qa -t allCS # not qa -t allLints\n",
+            'allCS',
+            'allLints',
+        );
+
+        self::assertCount(1, $problems);
+        self::assertStringContainsString('not allLints', $problems[0]);
     }
 
     private function runningEach(string ...$groups): string

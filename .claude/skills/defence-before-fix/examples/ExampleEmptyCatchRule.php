@@ -62,9 +62,11 @@ final class ExampleEmptyCatchRule implements Rule
      */
     public function processNode(Node $node, Scope $scope): array
     {
-        // A catch block with no statements is empty
-        if ([] !== $node->stmts) {
-            return [];
+        // A comment with no statement parses as a Nop, which handles nothing.
+        foreach ($node->stmts as $stmt) {
+            if (!$stmt instanceof \PhpParser\Node\Stmt\Nop) {
+                return [];
+            }
         }
 
         $types = [];

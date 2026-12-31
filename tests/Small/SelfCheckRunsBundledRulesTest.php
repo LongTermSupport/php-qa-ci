@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace LTS\PHPQA\Tests\Small;
 
+use LTS\PHPQA\PHPStan\ProjectRecord\Dto\NeonRecordFileDto;
+use LTS\PHPQA\PHPStan\ProjectRecord\NeonIncludeChain;
 use Nette\Neon\Neon;
 use PHPUnit\Framework\TestCase;
 
@@ -21,8 +23,11 @@ use PHPUnit\Framework\TestCase;
  * unanchored vendor/ check lived in a rule file undetected.
  *
  * The self-check configuration must therefore include the bundled rule sets
- * explicitly. This guard reads the configuration rather than running PHPStan so
- * it stays a small test; the pipeline's own phpstan lane proves the rules fire.
+ * explicitly. What the Symfony set and tier add is for Symfony applications, which
+ * this package is not, so those are not run here.
+ *
+ * This guard reads the configuration rather than running PHPStan so it stays a
+ * small test; the pipeline's own phpstan lane proves the rules fire.
  *
  * @internal
  */
@@ -30,31 +35,74 @@ use PHPUnit\Framework\TestCase;
 #[\PHPUnit\Framework\Attributes\Small]
 final class SelfCheckRunsBundledRulesTest extends TestCase
 {
+    /** The configuration php-qa-ci analyses its own source with. */
     private const string SELF_CHECK_CONFIG = __DIR__ . '/../../qaConfig/phpstan.neon';
 
-    /** @var list<string> every rule set a consumer can receive from this package */
-    private const array BUNDLED_RULE_SETS = [
-        'rules-default.neon',
-        'rules-optional.neon',
-    ];
+    /** The one rule set for a kind of application this package is not. */
+    private const string SYMFONY_SET = 'rules-optional-symfony.neon';
 
-    public function testTheSelfCheckIncludesEveryBundledRuleSet(): void
+    public function testTheSelfCheckRegistersEveryFrameworkNeutralRule(): void
     {
-        $config = \Safe\file_get_contents(self::SELF_CHECK_CONFIG);
+        $root  = \Safe\realpath(__DIR__ . '/../..');
+        $chain = new NeonIncludeChain()->resolve(self::SELF_CHECK_CONFIG, $root);
+        self::assertSame([], $chain->problems);
 
-        $missing = [];
-        foreach (self::BUNDLED_RULE_SETS as $ruleSet) {
-            if (!str_contains($config, '../' . $ruleSet)) {
-                $missing[] = $ruleSet;
+        // Every rule set shipped but the Symfony one, so that a new set cannot be
+        // left out of the self-check unnoticed.
+        $ruleSets = array_values(array_filter(\Safe\glob($root . '/rules-*.neon'), is_string(...)));
+        self::assertContains($root . '/' . self::SYMFONY_SET, $ruleSets);
+
+        $shipped = [];
+        foreach (array_diff($ruleSets, [$root . '/' . self::SYMFONY_SET]) as $ruleSet) {
+            // What a set includes is part of it, wherever the included file lives.
+            foreach (new NeonIncludeChain()->resolve($ruleSet, $root)->files as $file) {
+                $shipped = [...$shipped, ...$this->registeredRules($file->neon)];
             }
         }
 
+        self::assertNotSame([], $shipped);
+
+        $active = array_merge(...array_map(
+            fn (NeonRecordFileDto $file): array => $this->registeredRules($file->neon),
+            $chain->files,
+        ));
+
+        self::assertSame([], array_values(array_diff($shipped, $active)), 'Rules this package ships and does not run.');
         self::assertSame(
             [],
-            $missing,
-            'qaConfig/phpstan.neon must include every bundled rule set, otherwise php-qa-ci is the one '
-            . 'project in which its own rules never run. Add each missing file under includes:.',
+            array_values(array_intersect(
+                $this->registeredRules(\Safe\file_get_contents($root . '/' . self::SYMFONY_SET)),
+                $active,
+            )),
+            'Rules for Symfony applications, which this package is not.',
         );
+    }
+
+    public function testTheSelfCheckAppliesEveryFrameworkNeutralArchitectureTier(): void
+    {
+        // Read without its comments, so that a tier commented out counts as missing.
+        $config = php_strip_whitespace(__DIR__ . '/../../qaConfig/phparkitect.php');
+
+        $tiers = \Safe\glob(__DIR__ . '/../../configDefaults/generic/phparkitect-rules-*.php');
+        self::assertNotSame([], $tiers);
+
+        $applied = [];
+        $neutral = [];
+        foreach ($tiers as $tier) {
+            self::assertIsString($tier);
+            // phparkitect-rules-optional-symfony.php -> ..._RULES_OPTIONAL_SYMFONY
+            $name     = strtoupper(str_replace('-', '_', substr(basename($tier, '.php'), \strlen('phparkitect-'))));
+            $variable = 'PHPQACI_ARKITECT_' . $name;
+            if (!str_ends_with($name, '_SYMFONY')) {
+                $neutral[] = $variable;
+            }
+
+            if (str_contains($config, \sprintf("...require \$read('%s')", $variable))) {
+                $applied[] = $variable;
+            }
+        }
+
+        self::assertSame($neutral, $applied, 'qaConfig/phparkitect.php must apply each tier but the Symfony one.');
     }
 
     /**
@@ -74,5 +122,36 @@ final class SelfCheckRunsBundledRulesTest extends TestCase
             $parameters,
             'qaConfig/phpstan.neon must not ignore any PHPStan error: fix the finding instead.',
         );
+    }
+
+    /**
+     * The rules a NEON file registers itself, by `rules:` or as a tagged service.
+     *
+     * @return list<string>
+     */
+    private function registeredRules(string $neon): array
+    {
+        $config = Neon::decode($neon);
+        self::assertIsArray($config);
+
+        $listed = $config['rules'] ?? [];
+        self::assertIsArray($listed);
+        $rules = array_values(array_filter($listed, is_string(...)));
+
+        $services = $config['services'] ?? [];
+        self::assertIsArray($services);
+        foreach ($services as $service) {
+            if (!\is_array($service)) {
+                continue;
+            }
+
+            $tags  = $service['tags']  ?? [];
+            $class = $service['class'] ?? null;
+            if (\is_array($tags) && \in_array('phpstan.rules.rule', $tags, true) && \is_string($class)) {
+                $rules[] = $class;
+            }
+        }
+
+        return $rules;
     }
 }

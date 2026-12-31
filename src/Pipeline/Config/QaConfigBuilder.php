@@ -53,6 +53,7 @@ final readonly class QaConfigBuilder
      * @param list<string>             $changelogWatchedPaths
      * @param array<array-key, string> $unanalysedPaths                 project-relative path => reason; an int for a path in digits
      * @param list<string>             $markdownFormatPaths
+     * @param list<string>             $markdownLinksPaths
      * @param list<string>             $dependencyFreshnessPatterns
      * @param list<string>             $composerCooldownInternalVendors
      */
@@ -99,12 +100,14 @@ final readonly class QaConfigBuilder
         private ReleaseVersionPolicy $releaseVersionPolicy,
         private array $unanalysedPaths = [],
         private array $markdownFormatPaths = self::DEFAULT_MARKDOWN_FORMAT_PATHS,
+        private array $markdownLinksPaths = [],
         private array $dependencyFreshnessPatterns = [DependencyFreshnessPatterns::SELF_PACKAGE],
         private bool $enforceComposerCooldown = false,
         private array $composerCooldownInternalVendors = [],
         private ?string $composerCooldownOptOutReason = null,
         private bool $useFirstPartyConstraintFreshness = true,
         private bool $offlineBuild = false,
+        private bool $infectionFloorsSet = false,
     ) {
     }
 
@@ -166,7 +169,7 @@ final readonly class QaConfigBuilder
             minCoveredMsi: $env->int('coveredCodeMSI', 80),
             infectionDiffMode: $diffMode,
             infectionDiffBase: InfectionDiffModeEnum::Ref === $diffMode ? $diffBase : null,
-            infectionDiffCoveredMsi: $env->intOrNull('infectionDiffCoveredMsi'),
+            infectionDiffCoveredMsi: $env->optionalInt('infectionDiffCoveredMsi'),
             useComposerAudit: $env->bool('useComposerAudit', true),
             typeCoverage: new TypeCoverageOptionsDto(),
             useArkitect: $env->bool('useArkitect', true),
@@ -182,6 +185,10 @@ final readonly class QaConfigBuilder
             releaseVersionPolicy: ReleaseVersionPolicy::semanticVersioning(),
             enforceComposerCooldown: $env->bool('enforceComposerCooldown', false),
             useFirstPartyConstraintFreshness: $env->bool('useFirstPartyConstraintFreshness', true),
+            // A floor the project chose, as against the shipped one of the same number.
+            infectionFloorsSet: null !== $env->optionalInt('mutationScoreIndicator')
+                || null              !== $env->optionalInt('coveredCodeMSI')
+                || null              !== $env->optionalInt('infectionDiffCoveredMsi'),
         );
     }
 
@@ -229,7 +236,7 @@ final readonly class QaConfigBuilder
 
     public function withInfectionFloors(int $msi, int $coveredMsi): self
     {
-        return $this->with(minMsi: $msi, minCoveredMsi: $coveredMsi);
+        return $this->with(minMsi: $msi, minCoveredMsi: $coveredMsi, infectionFloorsSet: true);
     }
 
     public function withInfectionThreads(int $threads): self
@@ -250,6 +257,7 @@ final readonly class QaConfigBuilder
             infectionDiffMode: null === $gitRef ? InfectionDiffModeEnum::Auto : InfectionDiffModeEnum::Ref,
             infectionDiffBase: $gitRef,
             infectionDiffCoveredMsi: $coveredMsi,
+            infectionFloorsSet: null === $coveredMsi ? null : true,
         );
     }
 
@@ -340,6 +348,16 @@ final readonly class QaConfigBuilder
     public function withMarkdownFormatPaths(string ...$paths): self
     {
         return $this->with(markdownFormatPaths: array_values($paths));
+    }
+
+    /**
+     * Project-relative markdown files and directories the markdownLinks lane
+     * checks as well as README.md and docs/. A directory is checked
+     * recursively, and a path that does not exist fails the lane.
+     */
+    public function withMarkdownLinksPaths(string ...$paths): self
+    {
+        return $this->with(markdownLinksPaths: array_values($paths));
     }
 
     /**
@@ -554,6 +572,7 @@ final readonly class QaConfigBuilder
                 diffBase: $this->infectionDiffBase,
                 diffCoveredMsi: $diffCoveredMsi,
                 diffMode: $this->infectionDiffMode,
+                floorsUnenforceable: $this->infectionFloorsSet && $this->useInfection && $this->phpUnitCoverage && !$this->coverageDriver->generatesCoverage(),
             ),
             useComposerAudit: $this->useComposerAudit,
             typeCoverage: $this->typeCoverage,
@@ -569,6 +588,7 @@ final readonly class QaConfigBuilder
             unanalysedPaths: $this->unanalysedPaths,
             releaseVersionPolicy: $this->releaseVersionPolicy,
             markdownFormatPaths: $this->markdownFormatPaths,
+            markdownLinksPaths: $this->markdownLinksPaths,
             dependencyFreshnessPatterns: $this->dependencyFreshnessPatterns,
             enforceComposerCooldown: $this->enforceComposerCooldown,
             composerCooldownInternalVendors: $this->composerCooldownInternalVendors,
@@ -619,6 +639,7 @@ final readonly class QaConfigBuilder
      * @param list<string>|null             $changelogWatchedPaths
      * @param array<array-key, string>|null $unanalysedPaths
      * @param list<string>|null             $markdownFormatPaths
+     * @param list<string>|null             $markdownLinksPaths
      * @param list<string>|null             $dependencyFreshnessPatterns
      * @param list<string>|null             $composerCooldownInternalVendors
      */
@@ -650,12 +671,14 @@ final readonly class QaConfigBuilder
         ?array $unanalysedPaths = null,
         ?ReleaseVersionPolicy $releaseVersionPolicy = null,
         ?array $markdownFormatPaths = null,
+        ?array $markdownLinksPaths = null,
         ?array $dependencyFreshnessPatterns = null,
         ?bool $enforceComposerCooldown = null,
         ?array $composerCooldownInternalVendors = null,
         ?string $composerCooldownOptOutReason = null,
         ?bool $useFirstPartyConstraintFreshness = null,
         ?bool $offlineBuild = null,
+        ?bool $infectionFloorsSet = null,
     ): self {
         return new self(
             paths: $this->paths,
@@ -701,12 +724,14 @@ final readonly class QaConfigBuilder
             releaseVersionPolicy: $releaseVersionPolicy                         ?? $this->releaseVersionPolicy,
             unanalysedPaths: $unanalysedPaths                                   ?? $this->unanalysedPaths,
             markdownFormatPaths: $markdownFormatPaths                           ?? $this->markdownFormatPaths,
+            markdownLinksPaths: $markdownLinksPaths                             ?? $this->markdownLinksPaths,
             dependencyFreshnessPatterns: $dependencyFreshnessPatterns           ?? $this->dependencyFreshnessPatterns,
             enforceComposerCooldown: $enforceComposerCooldown                   ?? $this->enforceComposerCooldown,
             composerCooldownInternalVendors: $composerCooldownInternalVendors   ?? $this->composerCooldownInternalVendors,
             composerCooldownOptOutReason: $composerCooldownOptOutReason         ?? $this->composerCooldownOptOutReason,
             useFirstPartyConstraintFreshness: $useFirstPartyConstraintFreshness ?? $this->useFirstPartyConstraintFreshness,
             offlineBuild: $offlineBuild                                         ?? $this->offlineBuild,
+            infectionFloorsSet: $infectionFloorsSet                             ?? $this->infectionFloorsSet,
         );
     }
 }

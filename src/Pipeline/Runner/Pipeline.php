@@ -305,6 +305,8 @@ final readonly class Pipeline
         ));
         if ($execution->childCrashed) {
             new TerseReporter($context->stdout)->childCrashed($tool, $execution->result->summary);
+        } elseif (ToolOutcomeEnum::Skipped === $execution->result->outcome) {
+            new TerseReporter($context->stdout)->skipped($tool, $execution->result->summary);
         } else {
             $context->stdout->write($terse->fetch(), false, OutputInterface::OUTPUT_RAW);
         }
@@ -376,7 +378,7 @@ final readonly class Pipeline
     {
         $config = $context->config;
         foreach ($tools as $tool) {
-            if ($gated && !$tool->gate->allows($config->quickTests, $config->infection->enabled)) {
+            if ($gated && !$tool->gate->allows($config->quickTests, $config->infection->laneRuns())) {
                 $this->output->writeln('');
                 $this->output->writeln(\sprintf('Skipping %s (gate=%s, phpqaQuickTests=%d, useInfection=%d)', $tool->name, $tool->gate->name, (int)$config->quickTests, (int)$config->infection->enabled));
                 $this->output->writeln('');

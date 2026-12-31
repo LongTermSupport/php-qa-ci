@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace LTS\PHPQA\Pipeline\Lane;
 
 use LTS\PHPQA\Pipeline\Config\ShellCheckBinary;
+use LTS\PHPQA\Pipeline\Lane\Git\GitRepository;
 use LTS\PHPQA\Pipeline\Lane\ShellCheck\CapturedPhpOutputScanner;
 use LTS\PHPQA\Pipeline\Lane\ShellCheck\DaemonOwnedFiles;
 use LTS\PHPQA\Pipeline\Lane\ShellCheck\ShellFileFinder;
@@ -89,10 +90,16 @@ final readonly class ShellCheckTool implements ToolInterface
             return $this->reportBrokenInstall($context, $architecture, $unusable ?? 'no pinned version recorded', $pinned);
         }
 
-        $tracked = $this->trackedFiles($context);
-        if (null === $tracked) {
-            return ToolResultDto::skipped('the project is not a git work tree, so there is no tracked file set to check');
+        $listing = $this->listTrackedFiles($context);
+        if (!$listing->succeeded()) {
+            return new GitRepository()->refusal($context, self::IDENTIFIER, 'no shell script was checked', $listing->output, 'git could not list the project files')
+                ?? ToolResultDto::skipped('the project is not a git work tree, so there is no tracked file set to check');
         }
+
+        $tracked = array_values(array_filter(
+            explode("\0", $listing->output),
+            static fn (string $name): bool => '' !== $name,
+        ));
 
         $mismatch = $this->versionMismatch($context, $architecture, $binary, $pinned);
         if ($mismatch instanceof ToolResultDto) {
@@ -188,26 +195,13 @@ final readonly class ShellCheckTool implements ToolInterface
         return ToolResultDto::failed('ShellCheck reported findings');
     }
 
-    /**
-     * The tracked, project-relative file list, or null when git cannot answer.
-     *
-     * @return list<string>|null
-     */
-    private function trackedFiles(ToolContext $context): ?array
+    /** git's answer to what is tracked: project-relative names, NUL-ended so none is quoted. */
+    private function listTrackedFiles(ToolContext $context): ProcessResultDto
     {
-        $result = $context->processes->run(new ProcessSpecDto(
-            ['git', 'ls-files', '--cached'],
+        return $context->processes->run(new ProcessSpecDto(
+            ['git', 'ls-files', '-z', '--cached'],
             $context->config->paths->projectRoot,
             streamOutput: false,
-        ));
-
-        if (!$result->succeeded()) {
-            return null;
-        }
-
-        return array_values(array_filter(
-            array_map(trim(...), explode("\n", $result->output)),
-            static fn (string $line): bool => '' !== $line,
         ));
     }
 

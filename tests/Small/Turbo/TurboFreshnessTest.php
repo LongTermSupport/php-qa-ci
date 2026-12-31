@@ -174,6 +174,22 @@ final class TurboFreshnessTest extends TestCase
         self::assertStringContainsString($binary . self::MISSING, (string)new TurboFreshness()->problem($this->pharDir->path));
     }
 
+    /** The PHP a lane names is the one whose binary is judged, here a musl ZTS one. */
+    #[Test]
+    public function theNamedPhpsBinaryIsTheOneJudged(): void
+    {
+        $php = $this->pharDir->write('php', "#!/bin/bash\necho '"
+            . '{"os":"Linux","machine":"aarch64","musl":true,"alpine":false,"minor":"8.4","zts":true,"debug":false}'
+            . "'\n");
+        \Safe\chmod($php, 0o755);
+        $binary = 'linux-musl-arm64/phpstan_turbo-8.4-zts.so';
+        $core   = 'linux-musl-arm64/phpstan_turbo_core.so';
+        $pins   = [$binary => hash(self::ALGORITHM, 'b'), $core => hash(self::ALGORITHM, 'c')];
+        $this->pharDir->write(self::MANIFEST, new TurboManifest(self::VERSION, $pins)->toJson());
+
+        self::assertStringContainsString($binary . self::MISSING, (string)new TurboFreshness()->problem($this->pharDir->path, $php));
+    }
+
     private function freshness(): TurboFreshness
     {
         return new TurboFreshness(new TurboPlatform('Linux', 'x86_64', 'gnu', '8.5', false));

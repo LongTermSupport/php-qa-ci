@@ -8,7 +8,9 @@ use LTS\PHPQA\PHPStan\Rules\ForbidInsecureFunctionsRule;
 use PhpParser\Node\Arg;
 use PhpParser\Node\Expr\FuncCall;
 use PhpParser\Node\Expr\Variable;
+use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
+use PhpParser\Node\Name\FullyQualified;
 use PhpParser\Node\Scalar\String_;
 use PHPStan\Analyser\CollectedDataEmitter;
 use PHPStan\Analyser\DependencyTracker;
@@ -33,6 +35,10 @@ final class ForbidInsecureFunctionsRuleTest extends TestCase
 
     private const string HASH = 'hash';
 
+    private const string WEAK = 'md5';
+
+    private const string ALGORITHM = 'algo';
+
     private ForbidInsecureFunctionsRule $rule;
 
     protected function setUp(): void
@@ -49,7 +55,7 @@ final class ForbidInsecureFunctionsRuleTest extends TestCase
     #[Test]
     public function aBrokenHashIsReportedWithThePasswordHashAdvice(): void
     {
-        $errors = $this->rule->processNode(new FuncCall(new Name('md5'), [new Arg(new Variable('v'))]), $this->scope());
+        $errors = $this->rule->processNode(new FuncCall(new Name(self::WEAK), [new Arg(new Variable('v'))]), $this->scope());
 
         self::assertCount(1, $errors);
         self::assertStringContainsString('SHA-256', $errors[0]->getMessage());
@@ -97,7 +103,7 @@ final class ForbidInsecureFunctionsRuleTest extends TestCase
     #[Test]
     public function hashWithAVariableAlgorithmIsNotReportedBecauseTheValueIsUnknown(): void
     {
-        $call = new FuncCall(new Name(self::HASH), [new Arg(new Variable('algo')), new Arg(new Variable('v'))]);
+        $call = new FuncCall(new Name(self::HASH), [new Arg(new Variable(self::ALGORITHM)), new Arg(new Variable('v'))]);
 
         self::assertSame([], $this->rule->processNode($call, $this->scope()), 'guessing would report code that may be correct');
     }
@@ -106,6 +112,47 @@ final class ForbidInsecureFunctionsRuleTest extends TestCase
     public function aSafeFunctionIsNotReported(): void
     {
         self::assertSame([], $this->rule->processNode(new FuncCall(new Name('random_int'), []), $this->scope()));
+    }
+
+    #[Test]
+    public function theSafeWrapperOfABrokenHashIsReported(): void
+    {
+        $errors = $this->rule->processNode(new FuncCall(new FullyQualified('Safe\md5_file'), [new Arg(new Variable('path'))]), $this->scope());
+
+        self::assertCount(1, $errors);
+        self::assertStringContainsString('md5_file() is banned', $errors[0]->getMessage());
+    }
+
+    #[Test]
+    public function aWeakAlgorithmNamedOutOfOrderIsReported(): void
+    {
+        $call = new FuncCall(new Name(self::HASH), [
+            new Arg(new Variable('v'), name: new Identifier('data')),
+            new Arg(new String_(self::WEAK), name: new Identifier(self::ALGORITHM)),
+        ]);
+
+        self::assertCount(1, $this->rule->processNode($call, $this->scope()));
+    }
+
+    /** The data may be the text `md5` without the algorithm being it. */
+    #[Test]
+    public function anotherNamedArgumentIsNotReadAsTheAlgorithm(): void
+    {
+        $call = new FuncCall(new Name(self::HASH), [
+            new Arg(new String_(self::WEAK), name: new Identifier('data')),
+            new Arg(new String_('sha256'), name: new Identifier(self::ALGORITHM)),
+        ]);
+
+        self::assertSame([], $this->rule->processNode($call, $this->scope()));
+    }
+
+    /** `hash(...)` passes no algorithm: it only makes a callable. */
+    #[Test]
+    public function aFirstClassCallableHasNoAlgorithmToRead(): void
+    {
+        $call = new FuncCall(new Name(self::HASH), [new \PhpParser\Node\VariadicPlaceholder()]);
+
+        self::assertSame([], $this->rule->processNode($call, $this->scope()));
     }
 
     #[Test]

@@ -33,13 +33,6 @@ if [[ "$DAEMON_DETECTED" == "true" ]]; then
         echo "  ✓ hooks-daemon configuration enforced"
     fi
 
-    # Lint-override advisory (grep-based, no venv needed): the daemon's default
-    # extended PHP lint hits php-qa-ci's phpstan redirect stub. Prints the exact
-    # YAML fix for a human/agent to apply; never edits the YAML, never fails.
-    # shellcheck source=scripts/lib/daemon-lint-override-check.inc.bash
-    source "$QACI_PATH/scripts/lib/daemon-lint-override-check.inc.bash"
-    phpQaCiDaemonLintOverrideCheck "$DAEMON_CONFIG"
-
     # subagent_full_qa_blocker (daemon v3.67.0+): the full pipeline is the
     # coordinating session's gate, so a sub-agent's run is denied. Runs after
     # the enforcement above, which may rewrite the file. The version gate, the

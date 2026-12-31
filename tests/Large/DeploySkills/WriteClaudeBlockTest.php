@@ -95,6 +95,22 @@ final class WriteClaudeBlockTest extends TestCase
     }
 
     #[Test]
+    public function aNewFileGetsTheSameBlockASecondRunWouldWrite(): void
+    {
+        $template = $this->write(self::TEMPLATE, self::TIGHT_TEMPLATE);
+        $target   = $this->workDir . '/' . self::TARGET;
+
+        $this->runWriter($template, $target);
+        $first = $this->read($target);
+
+        self::assertSame(['- another bullet', '', self::CLOSE_TAG], $this->tailLines($target, 3));
+
+        $this->runWriter($template, $target);
+
+        self::assertSame($first, $this->read($target));
+    }
+
+    #[Test]
     public function theShippedTemplateSurvivesTheWriterUnchangedBelowItsLastBullet(): void
     {
         $target = $this->write(self::TARGET, self::HEADING);

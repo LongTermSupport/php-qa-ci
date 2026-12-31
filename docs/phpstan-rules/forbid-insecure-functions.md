@@ -13,6 +13,9 @@ tool the moment security depends on it:
 | Predictable randomness | `rand`, `mt_rand`, `lcg_value`, `uniqid`                                                                                   | Seeded and reproducible. Anything a token, id or nonce depends on is guessable           |
 | Unparameterised SQL    | `mysql_query`, `mysql_unbuffered_query`, `mysqli_query`, `mysqli_multi_query`, `mysqli_real_query`                         | They take a finished SQL string, so the only way to include a value is to concatenate it |
 
+The `Safe\` wrapper of a listed function is reported too, and an algorithm passed by name
+(`algo:`) is read wherever it stands.
+
 ## Why it is opt-in
 
 `md5()` on a cache key is not a defect, and a project that hashes for identity rather than for

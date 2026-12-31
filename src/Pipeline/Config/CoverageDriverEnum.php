@@ -12,7 +12,8 @@ namespace LTS\PHPQA\Pipeline\Config;
  * PHPUnit's own driver selection makes, so a host that disables pcov in its
  * ini gets Xdebug. pcov only collects line coverage and is several times
  * faster than Xdebug at it. Xdebug is chosen when pcov is not available and
- * Xdebug is loaded; with neither there is no coverage and Infection skips.
+ * Xdebug is loaded; with neither there is no coverage, and Infection skips, or fails
+ * where the project set a mutation floor.
  *
  * With both loaded, the pcov run switches Xdebug off (`XDEBUG_MODE=off`), so
  * Xdebug collects nothing alongside it.

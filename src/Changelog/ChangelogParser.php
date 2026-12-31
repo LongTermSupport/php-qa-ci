@@ -242,6 +242,10 @@ final readonly class ChangelogParser
             return;
         }
 
+        if (array_any($entries, static fn (string $entry): bool => '' === trim(substr($entry, 1)))) {
+            $problems[] = \sprintf('line %d: "%s" has an empty entry', $headingIndex + 1, self::HEADING_PREFIX . $heading->value);
+        }
+
         $blocks[] = new ChangelogHeadingBlockDto($heading, $headingIndex, $last, array_values($entries));
     }
 }

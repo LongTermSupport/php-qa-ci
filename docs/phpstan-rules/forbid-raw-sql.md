@@ -1,17 +1,38 @@
-# `phpqaci.rawSql` — no concatenation in a DBAL SQL argument
+# `phpqaci.rawSql` — no SQL built from strings
 
-**Rule**: `ForbidRawSqlRule`
-**Bundle**: [`rules-optional-symfony.neon`](../../rules-optional-symfony.neon) (opt in)
+**Rules**: `ForbidRawSqlRule`, `ForbidRawSqlBuiltVariableRule`
+**Bundle**: [`rules-default.neon`](../../rules-default.neon) (always on)
 
 ## What fires
 
-String concatenation anywhere inside an argument to `executeQuery()`, `executeStatement()` or
-`prepare()`. The rule walks the whole argument expression, so concatenation nested inside a ternary,
-a function call or a further concatenation is found too.
+String concatenation, an interpolated string, `sprintf()`, `vsprintf()`, `implode()`, `join()`,
+`str_replace()` or `strtr()` anywhere inside the SQL argument of a method that takes SQL. That is the first
+argument, or the one named `sql`, `query` or `statement`; bound values and options are not judged.
+
+| Receiver type                     | Methods                                                             |
+| --------------------------------- | ------------------------------------------------------------------- |
+| `PDO`                             | `exec`, `prepare`, `query`                                          |
+| `mysqli`                          | `execute_query`, `multi_query`, `prepare`, `query`, `real_query`    |
+| `Doctrine\DBAL\Connection`        | `executeQuery`, `executeStatement`, `prepare`, `fetch*`, `iterate*` |
+| `Doctrine\DBAL\Driver\Connection` | `exec`, `prepare`, `query`                                          |
+
+Subclasses count, and so does a receiver that may also be `null` or `false`. The receiver's type decides: another class's
+`prepare()` is not judged, nor is a receiver PHPStan cannot type. The rule walks the whole argument
+expression, so any of these nested inside a ternary, a function call or a further concatenation is
+found too.
+
+A statement put together in a variable first is reported at the call: the variable was appended to
+with `.=`, or assigned any of the above, earlier in the same function. That is read by line, not by
+control flow, so a variable later reset to a literal is still reported; a closure's variables count
+as its enclosing function's. A statement built in a
+property, an array element or another function is not traced.
 
 ```php
 $conn->executeQuery('SELECT * FROM orders WHERE customer_id = ' . $customerId);
 $conn->prepare('SELECT * FROM ' . $table . ' WHERE status = ?');
+$sql = 'SELECT * FROM orders WHERE id = ';
+$sql .= $orderId;
+$conn->executeQuery($sql);
 ```
 
 ## Why this is a hazard

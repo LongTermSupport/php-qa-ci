@@ -23,8 +23,10 @@ return static fn (QaConfigBuilder $qa): QaConfigBuilder => $qa
     ->withMemoryLimit('4G')
     // Project-relative paths the scanning tools skip (fixtures, generated code).
     ->withIgnoredPaths('tests/assets')
-    // Mutation-testing floors: raise as the score rises, never lower them.
-    ->withInfectionFloors(msi: 60, coveredMsi: 80)
+    // Mutation-testing floors: raise as the score rises, never lower them. These
+    // are the shipped ones; once a project sets its own, a host with no coverage
+    // driver fails the run instead of skipping Infection.
+    // ->withInfectionFloors(msi: 60, coveredMsi: 80)
     // Which shell files ShellCheck reads. The default is every git-tracked file
     // with a shell extension or a shell shebang; set this only to override that,
     // and note a list matching nothing fails the lane.

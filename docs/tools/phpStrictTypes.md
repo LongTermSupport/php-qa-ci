@@ -3,7 +3,8 @@
 **Identifier**: `phpqaci.phpStrictTypes`
 
 An always-on check that every `.php` and `.phtml` file under the checked paths contains a
-`declare(strict_types=1)`. A file under a `withIgnoredPaths()` path is neither reported nor
+`declare(strict_types=1)`. Only the directive counts: a comment naming it declares nothing, and
+a file declaring `strict_types=0` fails and is never rewritten. A file under a `withIgnoredPaths()` path is neither reported nor
 rewritten: a fixture missing the declaration on purpose stays as written.
 
 ## What it is about
@@ -21,7 +22,8 @@ analysis; this lane catches it earlier, in the linting phase, and in a writable 
 - **Read-only run** (`QA_READONLY=1`, GitHub Actions): every offending file is listed and the
   lane fails.
 - **Writable run**: the declaration is added to each file's opening `<?php` tag and the file is
-  reported as fixed; a file with no opening tag cannot be fixed and fails the lane.
+  reported as fixed; a file that does not start with that tag (after a shebang line at most)
+  is not rewritten and fails the lane.
 
 ## How to fix a failure
 

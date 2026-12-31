@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace LTS\PHPQA\Pipeline\Lane;
 
 use LTS\PHPQA\Pipeline\Config\ActionsQaBinary;
+use LTS\PHPQA\Pipeline\Lane\Git\GitRepository;
 use LTS\PHPQA\Pipeline\Process\Dto\ProcessResultDto;
 use LTS\PHPQA\Pipeline\Process\Dto\ProcessSpecDto;
 use LTS\PHPQA\Pipeline\Tool\Dto\ToolResultDto;
@@ -73,7 +74,8 @@ final readonly class ActionsQaTool implements ToolInterface
     {
         $workflows = $this->quiet($context, 'git', 'ls-files', '--cached', '--', self::WORKFLOWS);
         if (!$workflows->succeeded()) {
-            return ToolResultDto::skipped('the project is not a git work tree, so there are no tracked workflows to check');
+            return new GitRepository()->refusal($context, self::IDENTIFIER, 'no workflow was checked', $workflows->output, 'git could not list the project files')
+                ?? ToolResultDto::skipped('the project is not a git work tree, so there are no tracked workflows to check');
         }
 
         if ('' === trim($workflows->stdout)) {

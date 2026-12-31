@@ -56,17 +56,19 @@ The section ends at the next `##` heading. Released sections below it are not ch
    - on a branch, or in a pull request build (`GITHUB_BASE_REF`), everything since the merge base
      of `HEAD` with the target branch (`origin/<branch>` when the clone has it);
    - on the default branch, including GitHub's checkout of a push to it, everything since the
-     newest release tag under the project's [versioning policy](#versioning-policies).
+     newest release tag under the project's [versioning policy](#versioning-policies) that is on
+     the history of `HEAD`; a tag on another line does not move it.
 
    The changed files are those that differ between that base and the working tree, plus untracked
    files, so a local run judges what a commit would ship. When any of them falls under a watched
    path, the record must have gained an entry since the base, or a commit in the range must carry
    the trailer `Changelog: none — <reason>`. The record is `## Unreleased` plus any version
-   section the base does not have: between a release being written and being tagged, its entries
-   are no longer under `## Unreleased`, but they still record the changes.
+   section newer than all of the base's: between a release being written and being tagged, its entries
+   are no longer under `## Unreleased`, but they still record the changes. An entry that differs
+   from one the base already had only in letter case, spacing or closing punctuation is not a new one.
 
    On a branch or in a pull request build whose own range passes, the lane then judges the default
-   branch's range too: everything since the newest release tag, with the same coverage rule. A pull
+   branch's range too: everything since the newest release tag, with the same coverage and requirement rules. A pull
    request that touches nothing watched therefore fails when that range holds a watched change
    nobody recorded, so the failure shows where it can be fixed, not on the default branch after the
    merge. When the clone has no release tag, that range is reported as not judged, not failed.
@@ -95,6 +97,11 @@ The section ends at the next `##` heading. Released sections below it are not ch
    request build each such line fails the lane; on the default branch, measured since the last
    release tag, they are listed in the report and do not fail it, because history already merged
    is not rewritten.
+
+The git commit-msg hook the skills deploy installs (`git-hooks/commit-msg-changelog-trailer`)
+stops a commit whose misplaced line starts `Changelog: none`, while the message can still be
+edited, in any project whose `CHANGELOG.md` has a `## Unreleased` section. Where no `php` can run
+the check it prints a `NOTE` and lets the commit through; the lane still judges it.
 
 History the check cannot read fails it, with the fetch that supplies it: a shallow clone, a
 default branch the clone cannot name, a target branch or release tag it does not have, a missing

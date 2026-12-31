@@ -35,4 +35,16 @@ if [[ -d "$GIT_HOOKS_SOURCE" ]] && [[ -d "$GIT_HOOKS_TARGET" ]]; then
             echo "  ✓ Git pre-commit hook installed: $PRE_COMMIT_TARGET"
         fi
     fi
+
+    # Deploy commit-msg hook for a misplaced Changelog trailer (same singleton rule)
+    COMMIT_MSG_SOURCE="$GIT_HOOKS_SOURCE/commit-msg-changelog-trailer"
+    COMMIT_MSG_TARGET="$GIT_HOOKS_TARGET/commit-msg"
+
+    if [[ -f "$COMMIT_MSG_SOURCE" ]]; then
+        install_signed "$COMMIT_MSG_SOURCE" "$COMMIT_MSG_TARGET" "PHP-QA-CI-HOOK-SIGNATURE" "git commit-msg hook"
+        if [[ -f "$COMMIT_MSG_TARGET" ]] && grep -q 'PHP-QA-CI-HOOK-SIGNATURE' "$COMMIT_MSG_TARGET"; then
+            chmod +x "$COMMIT_MSG_TARGET"
+            echo "  ✓ Git commit-msg hook installed: $COMMIT_MSG_TARGET"
+        fi
+    fi
 fi

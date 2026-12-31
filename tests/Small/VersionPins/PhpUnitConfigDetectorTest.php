@@ -131,4 +131,31 @@ final class PhpUnitConfigDetectorTest extends TestCase
         self::assertCount(1, $problems);
         self::assertStringContainsString('https://schema.phpunit.de/13.0/phpunit.xsd', $problems[0]);
     }
+
+    /** XML puts attributes in either order and either quote, and a comment pins nothing. */
+    #[Test]
+    public function aStaleSymfonyPinIsReportedHoweverTheElementIsWritten(): void
+    {
+        $spellings = [
+            'value first'                        => '<server value="9.6" name="SYMFONY_PHPUNIT_VERSION"/>',
+            'single quotes'                      => "<env name='SYMFONY_PHPUNIT_VERSION' value='9.6'/>",
+            'after a commented-out current pin'  => '<!-- <env name="SYMFONY_PHPUNIT_VERSION" value="13.3"/> -->'
+                . '<env name="SYMFONY_PHPUNIT_VERSION" value="9.6"/>',
+        ];
+
+        foreach ($spellings as $spelling => $element) {
+            $xml = self::SCHEMA_13 . '<php>' . $element . '</php></phpunit>';
+
+            self::assertCount(1, $this->detector->check($xml, self::PHPUNIT_VERSION), $spelling);
+        }
+    }
+
+    #[Test]
+    public function theSchemaIsReadInSingleQuotesAndNotFromAComment(): void
+    {
+        $xml = '<!-- xsi:noNamespaceSchemaLocation="https://schema.phpunit.de/13.3/phpunit.xsd" -->'
+            . "<phpunit xsi:noNamespaceSchemaLocation='https://schema.phpunit.de/10.2/phpunit.xsd'></phpunit>";
+
+        self::assertCount(1, $this->detector->check($xml, self::PHPUNIT_VERSION));
+    }
 }
