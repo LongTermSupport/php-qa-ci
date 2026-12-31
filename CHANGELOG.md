@@ -25,6 +25,8 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+## 85.25.0 — 2026-12-31
+
 ### Added
 
 - **A git commit-msg hook stops a `Changelog: none` line that git would not read as a trailer**, before the commit is pushed. The skills deploy installs it at `.git/hooks/commit-msg`, unless another tool's hook is there; it does nothing in a project with no `## Unreleased` section.
