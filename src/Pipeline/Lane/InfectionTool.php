@@ -117,6 +117,12 @@ final readonly class InfectionTool implements ToolInterface
         $paths   = $config->paths;
         $options = $config->infection;
 
+        if ($options->floorsUnenforceable) {
+            $context->writeln('Infection: no coverage driver (pcov or Xdebug) is loaded, so the mutation floors this project set cannot be enforced. Load a driver, or turn the check off with phpUnitCoverage=0 or useInfection=0.');
+
+            return ToolResultDto::failed('Infection: mutation floors set and no coverage driver (pcov or Xdebug)');
+        }
+
         if (!$config->coverageDriver->generatesCoverage()) {
             $context->writeln('Infection: no coverage driver (pcov or Xdebug) is loaded — cannot generate coverage, so mutation testing cannot run. SKIPPING.');
 

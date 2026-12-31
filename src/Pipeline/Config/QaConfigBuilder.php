@@ -107,6 +107,7 @@ final readonly class QaConfigBuilder
         private ?string $composerCooldownOptOutReason = null,
         private bool $useFirstPartyConstraintFreshness = true,
         private bool $offlineBuild = false,
+        private bool $infectionFloorsSet = false,
     ) {
     }
 
@@ -169,6 +170,10 @@ final readonly class QaConfigBuilder
             infectionDiffMode: $diffMode,
             infectionDiffBase: InfectionDiffModeEnum::Ref === $diffMode ? $diffBase : null,
             infectionDiffCoveredMsi: $env->optionalInt('infectionDiffCoveredMsi'),
+            // A floor the project chose, as against the shipped one of the same number.
+            infectionFloorsSet: null !== $env->optionalInt('mutationScoreIndicator')
+                || null              !== $env->optionalInt('coveredCodeMSI')
+                || null              !== $env->optionalInt('infectionDiffCoveredMsi'),
             useComposerAudit: $env->bool('useComposerAudit', true),
             typeCoverage: new TypeCoverageOptionsDto(),
             useArkitect: $env->bool('useArkitect', true),
@@ -231,7 +236,7 @@ final readonly class QaConfigBuilder
 
     public function withInfectionFloors(int $msi, int $coveredMsi): self
     {
-        return $this->with(minMsi: $msi, minCoveredMsi: $coveredMsi);
+        return $this->with(minMsi: $msi, minCoveredMsi: $coveredMsi, infectionFloorsSet: true);
     }
 
     public function withInfectionThreads(int $threads): self
@@ -252,6 +257,7 @@ final readonly class QaConfigBuilder
             infectionDiffMode: null === $gitRef ? InfectionDiffModeEnum::Auto : InfectionDiffModeEnum::Ref,
             infectionDiffBase: $gitRef,
             infectionDiffCoveredMsi: $coveredMsi,
+            infectionFloorsSet: null === $coveredMsi ? null : true,
         );
     }
 
@@ -566,6 +572,7 @@ final readonly class QaConfigBuilder
                 diffBase: $this->infectionDiffBase,
                 diffCoveredMsi: $diffCoveredMsi,
                 diffMode: $this->infectionDiffMode,
+                floorsUnenforceable: $this->infectionFloorsSet && $this->useInfection && $this->phpUnitCoverage && !$this->coverageDriver->generatesCoverage(),
             ),
             useComposerAudit: $this->useComposerAudit,
             typeCoverage: $this->typeCoverage,
@@ -671,6 +678,7 @@ final readonly class QaConfigBuilder
         ?string $composerCooldownOptOutReason = null,
         ?bool $useFirstPartyConstraintFreshness = null,
         ?bool $offlineBuild = null,
+        ?bool $infectionFloorsSet = null,
     ): self {
         return new self(
             paths: $this->paths,
@@ -723,6 +731,7 @@ final readonly class QaConfigBuilder
             composerCooldownOptOutReason: $composerCooldownOptOutReason         ?? $this->composerCooldownOptOutReason,
             useFirstPartyConstraintFreshness: $useFirstPartyConstraintFreshness ?? $this->useFirstPartyConstraintFreshness,
             offlineBuild: $offlineBuild                                         ?? $this->offlineBuild,
+            infectionFloorsSet: $infectionFloorsSet                             ?? $this->infectionFloorsSet,
         );
     }
 }

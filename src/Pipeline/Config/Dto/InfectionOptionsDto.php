@@ -19,6 +19,9 @@ use LTS\PHPQA\Pipeline\Config\InfectionDiffModeEnum;
  * Without `$diffMode` the mode follows the base: Ref with one, Auto without.
  * A mode that contradicts the base is refused.
  *
+ * `$floorsUnenforceable` says the project set a floor and no coverage driver is
+ * loaded to measure it: the lane then runs, and fails.
+ *
  * @api
  */
 final readonly class InfectionOptionsDto
@@ -34,6 +37,7 @@ final readonly class InfectionOptionsDto
         public ?string $diffBase,
         public int $diffCoveredMsi,
         ?InfectionDiffModeEnum $diffMode = null,
+        public bool $floorsUnenforceable = false,
     ) {
         $mode = $diffMode ?? (null === $diffBase ? InfectionDiffModeEnum::Auto : InfectionDiffModeEnum::Ref);
         if ((InfectionDiffModeEnum::Ref === $mode) !== (null !== $diffBase)) {
@@ -41,5 +45,11 @@ final readonly class InfectionOptionsDto
         }
 
         $this->diffMode = $mode;
+    }
+
+    /** Whether a full run reaches the lane: to mutate, or to fail for the floors it cannot. */
+    public function laneRuns(): bool
+    {
+        return $this->enabled || $this->floorsUnenforceable;
     }
 }

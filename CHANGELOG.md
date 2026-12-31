@@ -27,6 +27,7 @@ the release and its tag. The full rules are in
 
 ### Changed — breaking
 
+- **A run fails when the project set a mutation floor and no coverage driver is loaded, and can newly fail one that passed.** Infection was skipped and the run was green. `phpUnitCoverage=0` or `useInfection=0` still turns it off without failing; the shipped default floors do not count.
 - **`phpqaci.deprecatedSerializable` reports an interface that extends `Serializable`, and can newly fail a project that passed.** Only classes declaring it were judged. The identifier index no longer says `phpqaci.newDateTime` bans `new DateTimeImmutable`.
 
 ## 85.25.0 — 2026-12-31
