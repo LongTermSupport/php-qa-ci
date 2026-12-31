@@ -202,6 +202,15 @@ final class QaCommandTokenScannerTest extends TestCase
         self::assertSame("'allCS' takes no -p, so bin/qa refuses the command", $findings[0]->problem);
     }
 
+    /** A long path followed by an option bin/qa lacks makes a backtracking pattern give up. */
+    #[Test]
+    public function aLongWordThatEndsInNoMatchIsReadWithoutBacktrackingThroughIt(): void
+    {
+        $line = 'qa -p tests/Small/Markdown/QaCommandTokenScannerTest.php -x -t x';
+
+        self::assertSame([], $this->scanner->scanText($line . "\n"));
+    }
+
     #[Test]
     public function everyInvocationOnALineIsRead(): void
     {

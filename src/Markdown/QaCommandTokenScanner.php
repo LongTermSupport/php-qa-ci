@@ -39,10 +39,13 @@ final readonly class QaCommandTokenScanner
      * The word after `-t`, in bare and quoted parts. A quoted part holds no space, so the
      * quote closing a whole command (`sh -c "qa -t x"`) is not read as opening one.
      */
-    private const string TOKEN = '(?:"[^"`\s]*"|\'[^\'`\s]*\'|[^\s`\'"]+)+';
+    private const string TOKEN = '(?:"[^"`\s]*"|\'[^\'`\s]*\'|[^\s`\'"]++)++';
 
-    /** A shell word of a documented command, in bare and quoted parts. */
-    private const string WORD = '(?:"[^"`]*"|\'[^\'`]*\'|[^\s`\'"]+)+';
+    /**
+     * A shell word of a documented command, in bare and quoted parts. Possessive: a word
+     * that backtracks splits every way and exhausts the engine's limit.
+     */
+    private const string WORD = '(?:"[^"`]*"|\'[^\'`]*\'|[^\s`\'"]++)++';
 
     /** Zero or more of bin/qa's options other than `-t`: long flags and `-p <path>`. */
     private const string OPTIONS = '(?:[ \t]+(?:--[\w-]+|-p[ \t]+' . self::WORD . '))*';
