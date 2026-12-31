@@ -65,6 +65,33 @@ final class SensitiveParameterUsageScannerTest extends TestCase
         self::assertSame(0, $result->count);
     }
 
+    /**
+     * Only PHP's own attribute redacts: in a namespace, the unimported short name is another
+     * class, while an import or an alias of it is the real one.
+     */
+    #[Test]
+    public function itCountsOnlyTheNameThatResolvesToPhpsAttribute(): void
+    {
+        $project = \LTS\PHPQA\Tests\Support\TempDir::create('phpqaci-sensitive-names');
+
+        try {
+            $head = "<?php\n\nnamespace Probe;\n\n";
+            $body = "function f(#[%s] string \$a): void\n{\n}\n";
+            $project->write('src/Unimported.php', $head . \sprintf($body, 'SensitiveParameter'));
+            $project->write('src/Imported.php', $head . "use SensitiveParameter;\n\n" . \sprintf($body, 'SensitiveParameter'));
+            $project->write('src/Aliased.php', $head . "use SensitiveParameter as Secret;\n\n" . \sprintf($body, 'Secret'));
+
+            $result = $this->scanner->scan($project->path . self::SRC_DIR);
+
+            self::assertSame(
+                [$project->path . '/src/Aliased.php:7', $project->path . '/src/Imported.php:7'],
+                $result->locations,
+            );
+        } finally {
+            $project->remove();
+        }
+    }
+
     #[Test]
     public function mainReturnsZeroForAProjectThatUsesTheAttribute(): void
     {

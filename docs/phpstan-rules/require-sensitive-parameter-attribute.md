@@ -6,7 +6,9 @@
 ## What fires
 
 A parameter whose **name** looks like a credential and whose **type** could hold a plaintext
-value (`string`, `?string`, `mixed`, or untyped), without the attribute.
+value (`string`, `?string`, a union with `string`, `mixed`, or untyped), without the attribute.
+The attribute is PHP's own: in a namespace, `#[\SensitiveParameter]` or an import of it, since
+the unimported short name is another class and redacts nothing.
 
 ```php
 public function login(string $password): bool
@@ -71,7 +73,8 @@ credential passes through, the smaller the surface.
 
 **Object-typed parameters** — `Credentials $credential` is not a plaintext value.
 
-**Already-hashed or encoded values**, matched by an ignore-substring list: `$hashedPassword`,
+**Already-hashed or encoded values**, matched by an ignore list against whole words of the
+name (`securityPassword` is not a `uri`): `$hashedPassword`,
 `$passwordHash` and similar are not sensitive plaintext, and marking them adds noise without
 protecting anything.
 

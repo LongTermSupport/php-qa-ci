@@ -103,6 +103,38 @@ final class RequireSensitiveParameterAttributeRuleTest extends RuleTestCase
         );
     }
 
+    /**
+     * An ignore word counts as a whole word of the name, a nullable union is still a string, an
+     * unimported attribute redacts nothing, and `apiToken` is a credential in either spelling.
+     */
+    #[Test]
+    public function itFlagsTheFormsThatUsedToPass(): void
+    {
+        $this->analyse(
+            [__DIR__ . '/../../../assets/PHPStan/SensitiveParameter/CredentialForms.php'],
+            [
+                $this->expected('securityPassword', 'ignoreWordInsideAnotherWord', 14),
+                $this->expected('curlSecret', 'ignoreWordInsideAnotherWord', 15),
+                $this->expected('password', 'nullableUnion', 19),
+                $this->expected('apiToken', 'apiTokens', 24),
+                $this->expected('api_token', 'apiTokens', 25),
+                $this->expected('secret', 'unimported', 30),
+            ],
+        );
+    }
+
+    /** A project's own pattern keeps its underscore: `_key` names a word, not the end of `monkey`. */
+    #[Test]
+    public function aCustomPatternWithAnUnderscoreKeepsIt(): void
+    {
+        $this->customNamePatterns = ['_key'];
+
+        $this->analyse(
+            [__DIR__ . '/../../../assets/PHPStan/SensitiveParameter/CredentialForms.php'],
+            [$this->expected('api_key', 'keys', 42)],
+        );
+    }
+
     protected function getRule(): Rule
     {
         if (null !== $this->customNamePatterns) {
@@ -110,5 +142,18 @@ final class RequireSensitiveParameterAttributeRuleTest extends RuleTestCase
         }
 
         return new RequireSensitiveParameterAttributeRule();
+    }
+
+    /** @return array{string, int} */
+    private function expected(string $parameter, string $method, int $line): array
+    {
+        $class = \LTS\PHPQA\Tests\Assets\PHPStan\SensitiveParameter\CredentialForms::class;
+
+        return [
+            'Parameter $' . $parameter . ' of method ' . $class . '::' . $method . '() '
+            . self::LOOKS_LIKE_A_PLAINTEXT_CREDENTIAL_BUT_IS_MIS
+            . self::ADD_SENSITIVE_PARAMETER_SO_ITS_VALUE_IS_REDA,
+            $line,
+        ];
     }
 }
