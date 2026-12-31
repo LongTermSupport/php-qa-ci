@@ -228,6 +228,10 @@ final readonly class PhpArkitectTool implements ToolInterface
             return $this->agentCrash($writer, $terse, $unreadableReportException->getMessage(), $runAt, $logPath);
         }
 
+        if (!$result->succeeded() && 0 === $parsed->violationCount()) {
+            return $this->agentCrash($writer, $terse, \sprintf('PHPArkitect crashed (%s)', $result->describeExit()), $runAt, $logPath);
+        }
+
         $locator = new ClassFileLocator($paths->srcDir);
         /** @var array<array-key, list<FileErrorDto>> $byFile */
         $byFile = [];
