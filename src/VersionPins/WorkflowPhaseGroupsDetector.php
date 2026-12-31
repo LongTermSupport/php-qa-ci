@@ -40,14 +40,12 @@ final readonly class WorkflowPhaseGroupsDetector
      */
     public function check(string $workflowYaml, string ...$groups): array
     {
-        [$code, $comments] = $this->split($workflowYaml);
-
-        $run = $this->targets($code);
+        $run = $this->targets(new WorkflowYamlText()->withoutComments($workflowYaml));
         if ([] === array_intersect($groups, $run)) {
             return [];
         }
 
-        $deferred = $this->deferred(...$comments);
+        $deferred = $this->deferred(...explode("\n", $workflowYaml));
         $problems = [];
         foreach ($groups as $group) {
             if (\in_array($group, $run, true) || \in_array($group, $deferred, true)) {
@@ -63,24 +61,6 @@ final readonly class WorkflowPhaseGroupsDetector
         return $problems;
     }
 
-    /** @return array{0: string, 1: list<string>} the workflow without its comment lines, and those lines */
-    private function split(string $workflowYaml): array
-    {
-        $code     = [];
-        $comments = [];
-        foreach (explode("\n", $workflowYaml) as $line) {
-            if (str_starts_with(ltrim($line), '#')) {
-                $comments[] = $line;
-
-                continue;
-            }
-
-            $code[] = $line;
-        }
-
-        return [implode("\n", $code), $comments];
-    }
-
     /** @return list<string> every word that follows `-t` */
     private function targets(string $code): array
     {
@@ -93,13 +73,13 @@ final readonly class WorkflowPhaseGroupsDetector
     }
 
     /**
-     * @return list<string> the groups a comment declares left out, with a reason
+     * @return list<string> the groups a comment line declares left out, with a reason
      */
-    private function deferred(string ...$comments): array
+    private function deferred(string ...$lines): array
     {
         $groups = [];
-        foreach ($comments as $comment) {
-            if (1 === \Safe\preg_match(self::DEFERRAL_PATTERN, $comment, $matches) && isset($matches[1])) {
+        foreach ($lines as $line) {
+            if (1 === \Safe\preg_match(self::DEFERRAL_PATTERN, $line, $matches) && isset($matches[1])) {
                 $groups[] = $matches[1];
             }
         }

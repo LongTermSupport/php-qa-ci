@@ -27,6 +27,10 @@ the release and its tag. The full rules are in
 
 ### Changed — breaking
 
+- **`phpqaci.versionPins` reads pins however they are spelled, and can newly fail a run that
+  passed.** A stale `SYMFONY_PHPUNIT_VERSION` with `value` first, single quotes or a commented-out
+  pin before it, a workflow default such as `PHP_VERSION='8.3'` or one with a trailing comment,
+  and a phase group only named in a comment after a command were not reported.
 - **`phpqaci.shellCheck` checks scripts it skipped, and can newly fail a run that passed.** A
   script named with non-ASCII characters, one starting `#!/usr/bin/env -S bash -e`, and every
   script under `-p ./scripts` were not checked. `-p` paths now lose their `.` and `..` segments in
