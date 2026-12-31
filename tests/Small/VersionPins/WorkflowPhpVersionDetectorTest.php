@@ -88,4 +88,31 @@ final class WorkflowPhpVersionDetectorTest extends TestCase
         self::assertTrue($this->detector->detectsPhpVersion(self::LOOP_CURRENT));
         self::assertTrue($this->detector->detectsPhpVersion(self::CHAIN_CURRENT));
     }
+
+    #[Test]
+    public function aStaleDefaultIsReportedInEveryShellSpelling(): void
+    {
+        $spellings = ["PHP_VERSION='8.3'", 'PHP_VERSION=8.3 # default', 'export PHP_VERSION=8.3'];
+
+        foreach ($spellings as $default) {
+            $yaml = '          ' . $default . "\r\n          for V in 8.5 8.4; do\n";
+
+            self::assertSame(
+                ['the fallback PHP version is 8.3 but composer.json requires 8.5; set the default to 8.5'],
+                $this->detector->check($yaml, self::PHP_MAJOR_MINOR),
+                $default,
+            );
+        }
+    }
+
+    /** An arm's own assignment is not a default, whichever quotes it is written in. */
+    #[Test]
+    public function anArmAssignmentInSingleQuotesOrNoneIsNotADefault(): void
+    {
+        foreach (["'8.4'", '8.4'] as $value) {
+            $yaml = str_replace('PHP_VERSION="8.4"' . "\n            else", 'PHP_VERSION=' . $value . "\n            else", self::CHAIN_CURRENT);
+
+            self::assertSame([], $this->detector->check($yaml, self::PHP_MAJOR_MINOR), $value);
+        }
+    }
 }

@@ -22,9 +22,13 @@ namespace LTS\PHPQA\VersionPins;
  */
 final readonly class PhpUnitConfigDetector
 {
-    private const string SCHEMA_PATTERN = '#xsi:noNamespaceSchemaLocation\s*=\s*"[^"]*?schema\.phpunit\.de/(\d+)(?:\.\d+)*/phpunit\.xsd"#';
+    private const string COMMENT_PATTERN = '#<!--.*?-->#s';
 
-    private const string SYMFONY_PIN_PATTERN = '#<(?:server|env)\s[^>]*name\s*=\s*"SYMFONY_PHPUNIT_VERSION"[^>]*value\s*=\s*"(\d+)(?:\.\d+)*"#';
+    private const string SCHEMA_PATTERN = '#xsi:noNamespaceSchemaLocation\s*=\s*["\'][^"\']*?schema\.phpunit\.de/(\d+)(?:\.\d+)*/phpunit\.xsd["\']#';
+
+    private const string SYMFONY_ELEMENT_PATTERN = '#<(?:server|env)\s[^>]*?\bname\s*=\s*(["\'])SYMFONY_PHPUNIT_VERSION\1[^>]*>#';
+
+    private const string VALUE_PATTERN = '#\svalue\s*=\s*["\'](\d+)#';
 
     /**
      * @param string $phpunitXml       the phpunit.xml contents
@@ -38,8 +42,10 @@ final readonly class PhpUnitConfigDetector
     {
         $installedMajor = $this->major($installedVersion);
         $problems       = [];
+        // A commented-out element pins nothing.
+        $xml = \Safe\preg_replace(self::COMMENT_PATTERN, '', $phpunitXml);
 
-        if (1 === \Safe\preg_match(self::SCHEMA_PATTERN, $phpunitXml, $matches) && isset($matches[1])) {
+        if (1 === \Safe\preg_match(self::SCHEMA_PATTERN, $xml, $matches) && isset($matches[1])) {
             $schemaMajor = (int)$matches[1];
             if ($schemaMajor !== $installedMajor) {
                 $problems[] = \sprintf(
@@ -52,8 +58,8 @@ final readonly class PhpUnitConfigDetector
             }
         }
 
-        if (1 === \Safe\preg_match(self::SYMFONY_PIN_PATTERN, $phpunitXml, $matches) && isset($matches[1])) {
-            $pinMajor = (int)$matches[1];
+        $pinMajor = $this->symfonyPinMajor($xml);
+        if (null !== $pinMajor) {
             if ($pinMajor !== $installedMajor) {
                 $problems[] = \sprintf(
                     'SYMFONY_PHPUNIT_VERSION pins PHPUnit %d but PHPUnit %s is installed; '
@@ -66,6 +72,20 @@ final readonly class PhpUnitConfigDetector
         }
 
         return $problems;
+    }
+
+    /** The major a SYMFONY_PHPUNIT_VERSION element pins, its attributes in either order. */
+    private function symfonyPinMajor(string $xml): ?int
+    {
+        if (1 !== \Safe\preg_match(self::SYMFONY_ELEMENT_PATTERN, $xml, $element) || !isset($element[0])) {
+            return null;
+        }
+
+        if (1 !== \Safe\preg_match(self::VALUE_PATTERN, $element[0], $value) || !isset($value[1])) {
+            return null;
+        }
+
+        return (int)$value[1];
     }
 
     private function major(string $version): int
