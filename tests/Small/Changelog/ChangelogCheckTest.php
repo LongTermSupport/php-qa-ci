@@ -86,6 +86,8 @@ final class ChangelogCheckTest extends TestCase
 
     private const string CHANGED_SOURCE = "src/A.php\0";
 
+    private const string CHANGED_TEST = "tests/ATest.php\0";
+
     private const string COMPOSER_WITH_PCNTL = '{"require": {"php": "^8.5", "ext-pcntl": "*"}}';
 
     private const string CHANGED_COMPOSER = "composer.json\0";
@@ -297,7 +299,7 @@ final class ChangelogCheckTest extends TestCase
     public function anEmptySectionIsValidAndDuesNoRelease(): void
     {
         $this->project->write(ChangelogCheck::CHANGELOG, "# Changelog\n\n## Unreleased\n");
-        $this->featureBranch("tests/ATest.php\0");
+        $this->featureBranch(self::CHANGED_TEST);
         $this->composerUnchangedAndNoMessages();
 
         $result = $this->check();
@@ -324,7 +326,7 @@ final class ChangelogCheckTest extends TestCase
     public function aMisplacedChangelogLineOnABranchFailsNamingTheCommitAndTheRemedy(): void
     {
         $this->project->write(ChangelogCheck::CHANGELOG, self::BASE_CHANGELOG);
-        $this->featureBranch("tests/ATest.php\0");
+        $this->featureBranch(self::CHANGED_TEST);
         $this->processes->willSucceed()->willSucceed(self::COMPOSER);
         $this->processes->willSucceed(self::MISPLACED_MESSAGE);
 
@@ -408,6 +410,29 @@ final class ChangelogCheckTest extends TestCase
         $this->noMessages();
 
         self::assertTrue($this->check()->passed());
+    }
+
+    /** The default branch would fail on it after the merge, so the pull request fails on it first. */
+    #[Test]
+    public function aRequirementMergedSinceTheReleaseWithoutABreakingEntryFailsAnUnrelatedBranch(): void
+    {
+        $this->project->write(ChangelogCheck::CHANGELOG, self::WITH_ENTRY);
+        $this->project->write(self::COMPOSER_JSON, self::COMPOSER_WITH_PCNTL);
+        $this->featureBranch(self::CHANGED_TEST);
+        $this->processes->willSucceed()->willSucceed(self::COMPOSER_WITH_PCNTL);
+        $this->noMessages();
+        // The range since the release: its tag, its CHANGELOG.md, its changed files, then its composer.json.
+        $this->processes->willSucceed("85.1.0\n");
+        $this->processes->willSucceed()->willSucceed(self::BASE_CHANGELOG);
+        $this->processes->willSucceed(self::CHANGED_COMPOSER)->willSucceed();
+        $this->processes->willSucceed()->willSucceed(self::COMPOSER);
+
+        $result = $this->check();
+
+        self::assertContains('Release range: ' . self::RECORDED_ONE, $result->report);
+        self::assertCount(1, $result->problems, implode("\n", $result->problems));
+        self::assertStringContainsString('since the last release tag 85.1.0', $result->problems[0]);
+        self::assertStringContainsString('(ext-pcntl * added), and "## Unreleased" has no "### Changed — breaking" entry', $result->problems[0]);
     }
 
     #[Test]
