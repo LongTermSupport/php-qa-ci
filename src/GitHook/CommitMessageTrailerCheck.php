@@ -35,11 +35,14 @@ final readonly class CommitMessageTrailerCheck
             return 0;
         }
 
-        $changelogTrailers = implode("\n", self::matching('/^Changelog[ \t]*:/i', ...explode("\n", $trailers)));
-        $misplaced         = self::matching(
+        $changelogTrailers = implode("\n", array_filter(
+            explode("\n", $trailers),
+            static fn (string $line): bool => 1 === \Safe\preg_match('/^Changelog[ \t]*:/i', $line),
+        ));
+        $misplaced = array_filter(
+            new ChangelogTrailers()->misplaced(self::body(\Safe\file_get_contents($messageFile)), $changelogTrailers),
             // Only a line meant as a declaration: prose about a changelog is not one.
-            '/^Changelog[ \t]*:\s*none\b/i',
-            ...new ChangelogTrailers()->misplaced(self::body(\Safe\file_get_contents($messageFile)), $changelogTrailers),
+            static fn (string $line): bool => 1 === \Safe\preg_match('/^Changelog[ \t]*:\s*none\b/i', $line),
         );
         if ([] === $misplaced) {
             return 0;
@@ -53,15 +56,6 @@ final readonly class CommitMessageTrailerCheck
         $errors->writeln('Move it into the last paragraph, with Co-Authored-By: and the other trailers, with no blank line between them.', OutputInterface::OUTPUT_RAW);
 
         return self::BLOCKED;
-    }
-
-    /** @return list<string> */
-    private static function matching(string $pattern, string ...$lines): array
-    {
-        return array_values(array_filter(
-            array_values($lines),
-            static fn (string $line): bool => 1 === \Safe\preg_match($pattern, $line),
-        ));
     }
 
     private static function keepsAChangelog(string $projectRoot): bool
