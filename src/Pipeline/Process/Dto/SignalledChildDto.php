@@ -10,7 +10,8 @@ use LTS\PHPQA\ComposerPlugin\ChildExit;
  * A child process that a signal killed, which the child itself could say
  * nothing about, or one that exited 139 to report a segfault below it: the
  * command as it was echoed, the signal, and whether the child exited with the
- * signal's code itself rather than being killed by it.
+ * signal's code itself rather than being killed by it. A child the run stopped
+ * for passing its time limit is one too, with the limit it passed.
  *
  * @internal
  */
@@ -20,6 +21,7 @@ final readonly class SignalledChildDto
         public string $commandLine,
         public int $signal,
         public bool $exitedItself = false,
+        public ?float $timeLimit = null,
     ) {
     }
 
@@ -42,6 +44,10 @@ final readonly class SignalledChildDto
      */
     public function describe(): string
     {
+        if (null !== $this->timeLimit) {
+            return \sprintf('`%s` was stopped: it was still running after its time limit of %s seconds', $this->commandLine, $this->timeLimit);
+        }
+
         $exit = $this->exitedItself ? ChildExit::describeExitedItself($this->exitCode()) : ChildExit::describe($this->exitCode());
 
         return \sprintf('`%s` ended with %s', $this->commandLine, $exit);

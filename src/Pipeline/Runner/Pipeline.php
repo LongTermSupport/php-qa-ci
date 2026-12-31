@@ -266,9 +266,10 @@ final readonly class Pipeline
         $relayed = array_any($children, static fn (SignalledChildDto $child): bool => $child->exitedItself);
         $killed  = array_any($children, static fn (SignalledChildDto $child): bool => !$child->exitedItself);
         $how     = match (true) {
-            $killed && $relayed => 'was killed by a signal or reported a crash below it',
-            $relayed            => 'reported a crash below it',
-            default             => 'was killed by a signal',
+            array_all($children, static fn (SignalledChildDto $child): bool => null !== $child->timeLimit) => 'ran past its time limit',
+            $killed && $relayed                                                                            => 'was killed by a signal or reported a crash below it',
+            $relayed                                                                                       => 'reported a crash below it',
+            default                                                                                        => 'was killed by a signal',
         };
 
         $this->output->writeln('');

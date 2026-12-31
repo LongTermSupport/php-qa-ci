@@ -74,6 +74,17 @@ final class PhpcpdToolTest extends TestCase
         }
     }
 
+    /** phpcpd walks the whole project and waits for ever on a named pipe in it. */
+    #[Test]
+    public function theRunIsGivenAQuarterOfAnHour(): void
+    {
+        $this->factory->processes->willSucceed();
+
+        new PhpcpdTool()->run($this->factory->context());
+
+        self::assertSame(900.0, $this->factory->processes->lastSpec()->timeout);
+    }
+
     #[Test]
     public function noIgnoredPathMeansNoExclude(): void
     {

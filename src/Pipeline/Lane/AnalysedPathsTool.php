@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace LTS\PHPQA\Pipeline\Lane;
 
+use LTS\PHPQA\Filesystem\UnresolvablePath;
 use LTS\PHPQA\PHPStan\Rules\RuleIdentifierInterface;
 use LTS\PHPQA\Pipeline\Config\Dto\QaConfigDto;
+use LTS\PHPQA\Pipeline\Config\IgnoredPaths;
 use LTS\PHPQA\Pipeline\Lane\AnalysedPaths\AnalysedPathsAudit;
 use LTS\PHPQA\Pipeline\Lane\AnalysedPaths\Dto\AnalysedPathsVerdictDto;
 use LTS\PHPQA\Pipeline\Lane\Git\GitRepository;
@@ -17,7 +19,8 @@ use LTS\PHPQA\Pipeline\Tool\ToolInterface;
 
 /**
  * Every PHP file in the project is analysed, or declared unanalysed with a
- * reason. PHPStan, Rector, PHP-CS-Fixer and the lint lanes read only the
+ * reason, and no tracked symlink dangles: a link with no target is a project file no lane can
+ * read, which each of them would otherwise skip with a line or nothing. PHPStan, Rector, PHP-CS-Fixer and the lint lanes read only the
  * checked paths, so PHP outside them escapes every rule without a word: no
  * rule can report a file it is never shown. This lane is the one place that
  * looks at the whole project, through git, and asks the question.
@@ -33,6 +36,8 @@ use LTS\PHPQA\Pipeline\Tool\ToolInterface;
 final readonly class AnalysedPathsTool implements ToolInterface
 {
     public const string IDENTIFIER = RuleIdentifierInterface::PREFIX . '.analysedPaths';
+
+    private const string GIT = 'git';
 
     private const string PHP_EXTENSION = '.php';
 
@@ -68,6 +73,7 @@ final readonly class AnalysedPathsTool implements ToolInterface
             return $this->unlisted($context, $repository, $root);
         }
 
+        $dangling = $this->trackedDanglingLinks($context);
         if (null !== $repository) {
             $unreadable = [];
             array_push($files, ...$this->submoduleFiles($context, $repository, $unreadable));
@@ -84,7 +90,7 @@ final readonly class AnalysedPathsTool implements ToolInterface
         $analysed      = $this->analysedPaths($config);
         $verdict       = new AnalysedPathsAudit($analysed, $config->pathsToIgnore, $config->unanalysedPaths)->audit(...$phpFiles);
         $staleIgnored  = $this->staleIgnoredPaths($context);
-        if ($verdict->passes() && [] === $staleIgnored) {
+        if ($verdict->passes() && [] === $staleIgnored && [] === $dangling) {
             $this->reportPass($context, $verdict, ...$analysed);
 
             return ToolResultDto::passed();
@@ -94,9 +100,49 @@ final readonly class AnalysedPathsTool implements ToolInterface
         $this->reportStale($context, ...$verdict->stale);
         $this->reportContradicted($context, $verdict);
         $this->reportStaleIgnored($context, ...$staleIgnored);
+        $this->reportDangling($context, ...$dangling);
         $context->writeIdentifier(self::IDENTIFIER);
 
-        return ToolResultDto::failed('PHP that is neither analysed nor declared unanalysed, or a declaration that does not hold');
+        return ToolResultDto::failed('PHP that is neither analysed nor declared unanalysed, a declaration that does not hold, or a tracked symlink with no target');
+    }
+
+    /**
+     * The tracked symlinks whose target does not exist, outside `vendor/` and the ignored paths.
+     * An untracked one is the checkout's own affair and each lane skips it by name.
+     *
+     * @return list<string> project-relative
+     */
+    private function trackedDanglingLinks(ToolContext $context): array
+    {
+        $root    = rtrim($context->config->paths->projectRoot, self::SEPARATOR) . self::SEPARATOR;
+        $listing = $context->processes->run(new ProcessSpecDto(
+            [self::GIT, 'ls-files', '-z', '--cached', '--recurse-submodules'],
+            $context->config->paths->projectRoot,
+            streamOutput: false,
+        ));
+        if (!$listing->succeeded()) {
+            return [];
+        }
+
+        $ignored = IgnoredPaths::of($context->config);
+
+        return array_values(array_filter(
+            explode("\0", $listing->output),
+            fn (string $file): bool => '' !== $file
+                && !$this->isThirdParty($root, $file)
+                && UnresolvablePath::is($root . $file)
+                && !$ignored->contains($root . $file),
+        ));
+    }
+
+    private function reportDangling(ToolContext $context, string ...$dangling): void
+    {
+        foreach ($dangling as $link) {
+            $context->writeln(\sprintf(
+                '%s is a tracked symlink whose target does not exist, so no lane can check it: restore the target or remove the link.',
+                $link,
+            ));
+        }
     }
 
     /**
@@ -114,9 +160,31 @@ final readonly class AnalysedPathsTool implements ToolInterface
 
         return array_values(array_filter(
             $context->config->pathsToIgnore,
-            fn (string $path): bool => !file_exists($root . self::SEPARATOR . ltrim($path, self::SEPARATOR))
+            fn (string $path): bool => !$this->isThere($root . self::SEPARATOR . ltrim($path, self::SEPARATOR))
                 && !$this->gitIgnores($context, $path),
         ));
+    }
+
+    /** A dangling symlink is there to be ignored, though it names nothing. */
+    private function isThere(string $path): bool
+    {
+        return file_exists($path) || is_link(rtrim($path, self::SEPARATOR));
+    }
+
+    /**
+     * Whether a file is in the `vendor/` of the project or of a checked-out submodule.
+     */
+    private function isThirdParty(string $root, string $file): bool
+    {
+        $segments = explode(self::SEPARATOR, $file);
+        foreach (array_keys($segments, 'vendor', true) as $at) {
+            $owner = implode(self::SEPARATOR, \array_slice($segments, 0, $at));
+            if ('' === $owner || file_exists($root . $owner . '/.git')) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** Whether git's own ignore rules cover the path, asked of git rather than guessed from patterns. */
@@ -128,7 +196,7 @@ final readonly class AnalysedPathsTool implements ToolInterface
         }
 
         return $context->processes->run(new ProcessSpecDto(
-            ['git', 'check-ignore', '--quiet', '--no-index', '--', $relative],
+            [self::GIT, 'check-ignore', '--quiet', '--no-index', '--', $relative],
             $context->config->paths->projectRoot,
             streamOutput: false,
         ))->succeeded();
@@ -168,7 +236,7 @@ final readonly class AnalysedPathsTool implements ToolInterface
     private function listing(ToolContext $context, string $directory): ProcessResultDto
     {
         return $context->processes->run(new ProcessSpecDto(
-            ['git', 'ls-files', '-z', '--cached', '--others', '--exclude-standard'],
+            [self::GIT, 'ls-files', '-z', '--cached', '--others', '--exclude-standard'],
             $directory,
             streamOutput: false,
         ));

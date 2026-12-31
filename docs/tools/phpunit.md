@@ -16,6 +16,14 @@ This will run PHPUnit in isolation. The first run will be a full run (unless you
 
 This allows you to quickly iterate on your test suite and push it towards getting everything passing.
 
+## A bare `phpunit` run
+
+PHPUnit run by itself looks for `phpunit.xml`, `phpunit.dist.xml` or `phpunit.xml.dist` in the
+current directory only, so a configuration under `qaConfig/` is not read and the result cache
+lands beside the binary. When the project root has none, the lane prints a notice, not a failure,
+with the command to add one, normally `ln -s qaConfig/phpunit.xml phpunit.xml`. PHPUnit resolves
+the link and reads the file's relative paths from its real place.
+
 ## Quick Tests
 
 There is an environment variable for PHPUnit called `phpUnitQuickTests`.

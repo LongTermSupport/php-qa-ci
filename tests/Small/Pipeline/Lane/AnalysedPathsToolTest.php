@@ -43,6 +43,8 @@ use PHPUnit\Framework\TestCase;
 #[UsesClass(\LTS\PHPQA\Pipeline\Process\LogArchiver::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Process\PhpInvoker::class)]
 #[UsesClass(ProcessResultDto::class)]
+#[UsesClass(\LTS\PHPQA\Filesystem\UnresolvablePath::class)]
+#[UsesClass(\LTS\PHPQA\Pipeline\Config\IgnoredPaths::class)]
 #[UsesClass(ProcessSpecDto::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Tool\Dto\ToolResultDto::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Tool\ToolContext::class)]
@@ -68,6 +70,16 @@ final class AnalysedPathsToolTest extends TestCase
     private const string ROOT_SCRIPT = 'rector.php';
 
     private const string GIT = 'git';
+
+    private const string NO_TARGET = 'missing-target';
+
+    private const string DANGLING = 'src/Gone.php';
+
+    private const string IN_VENDOR = '/vendor/Gone.php';
+
+    private const string AT_TOP = '/Gone.php';
+
+    private const string ASSETS = 'tests/assets';
 
     private const string SUBMODULE = 'modules/pay';
 
@@ -108,6 +120,68 @@ final class AnalysedPathsToolTest extends TestCase
             $this->factory->output->fetch(),
             'with nothing declared, a pass prints no declaration heading',
         );
+    }
+
+    /** A tracked link with no target is checked by no lane, so it is a finding by name. */
+    #[Test]
+    public function aTrackedDanglingSymlinkFailsByName(): void
+    {
+        $this->factory->project->write(self::SRC_FILE, self::PHP);
+        \Safe\symlink(self::NO_TARGET, $this->factory->project->path . '/' . self::DANGLING);
+        $this->tracked(self::SRC_FILE, self::DANGLING);
+
+        $result = new AnalysedPathsTool()->run($this->factory->context());
+
+        self::assertSame(ToolOutcomeEnum::Failed, $result->outcome);
+        self::assertStringContainsString('src/Gone.php is a tracked symlink whose target does not exist', $this->factory->output->fetch());
+    }
+
+    /** The link itself can be named as ignored: it is there, though its target is not. */
+    #[Test]
+    public function anIgnoredPathNamingADanglingSymlinkIsNeitherStaleNorAFinding(): void
+    {
+        $this->factory->project->write(self::SRC_FILE, self::PHP);
+        \Safe\symlink(self::NO_TARGET, $this->factory->project->path . '/' . self::DANGLING);
+        $this->tracked(self::SRC_FILE, self::DANGLING);
+        $config = $this->factory->builder()->withIgnoredPaths(self::DANGLING)->build();
+
+        $result = new AnalysedPathsTool()->run($this->factory->context($config));
+
+        self::assertSame(ToolOutcomeEnum::Passed, $result->outcome);
+    }
+
+    #[Test]
+    public function aDanglingSymlinkInASubmodulesVendorDoesNotFailButOneElsewhereInItDoes(): void
+    {
+        $this->factory->project->write(self::SRC_FILE, self::PHP);
+        $this->factory->project->write(self::SUBMODULE . '/.git', 'gitdir: ../../.git/modules/pay');
+        $this->factory->project->mkdir(self::SUBMODULE . '/vendor');
+        \Safe\symlink(self::NO_TARGET, $this->factory->project->path . '/' . self::SUBMODULE . self::IN_VENDOR);
+        \Safe\symlink(self::NO_TARGET, $this->factory->project->path . '/' . self::SUBMODULE . self::AT_TOP);
+        $this->tracked(self::SRC_FILE, self::SUBMODULE . self::IN_VENDOR, self::SUBMODULE . self::AT_TOP);
+
+        $result  = new AnalysedPathsTool()->run($this->factory->context());
+        $printed = $this->factory->output->fetch();
+
+        self::assertSame(ToolOutcomeEnum::Failed, $result->outcome);
+        self::assertStringContainsString(self::SUBMODULE . '/Gone.php is a tracked symlink', $printed);
+        self::assertStringNotContainsString(self::SUBMODULE . self::IN_VENDOR, $printed);
+    }
+
+    #[Test]
+    public function aDanglingSymlinkUnderVendorOrAnIgnoredPathDoesNotFail(): void
+    {
+        $this->factory->project->write(self::SRC_FILE, self::PHP);
+        $this->factory->project->mkdir('vendor');
+        $this->factory->project->mkdir(self::ASSETS);
+        \Safe\symlink(self::NO_TARGET, $this->factory->project->path . self::IN_VENDOR);
+        \Safe\symlink(self::NO_TARGET, $this->factory->project->path . '/tests/assets/Gone.php');
+        $this->tracked(self::SRC_FILE, 'vendor/Gone.php', 'tests/assets/Gone.php');
+        $config = $this->factory->builder()->withIgnoredPaths(self::ASSETS)->build();
+
+        $result = new AnalysedPathsTool()->run($this->factory->context($config));
+
+        self::assertSame(ToolOutcomeEnum::Passed, $result->outcome);
     }
 
     /**
@@ -151,7 +225,7 @@ final class AnalysedPathsToolTest extends TestCase
         $result = new AnalysedPathsTool()->run($this->factory->context());
 
         self::assertSame(ToolOutcomeEnum::Failed, $result->outcome);
-        self::assertSame('PHP that is neither analysed nor declared unanalysed, or a declaration that does not hold', $result->summary);
+        self::assertSame('PHP that is neither analysed nor declared unanalysed, a declaration that does not hold, or a tracked symlink with no target', $result->summary);
         self::assertSame(
             <<<'TEXT'
                 PHP that no analysed path reaches and no declaration accounts for:
@@ -282,16 +356,16 @@ final class AnalysedPathsToolTest extends TestCase
         $this->factory->project->write('tests/assets/fixture.twig', '');
         $this->factory->processes->willFail(1);
 
-        $config = $this->factory->builder()->withIgnoredPaths('src/Removed', 'tests/assets')->build();
+        $config = $this->factory->builder()->withIgnoredPaths('src/Removed', self::ASSETS)->build();
 
         $result  = new AnalysedPathsTool()->run($this->factory->context($config));
         $printed = $this->factory->output->fetch();
 
         self::assertSame(ToolOutcomeEnum::Failed, $result->outcome);
         self::assertStringContainsString("withIgnoredPaths('src/Removed') names a path where nothing exists", $printed);
-        self::assertStringNotContainsString("withIgnoredPaths('tests/assets')", $printed);
+        self::assertStringNotContainsString("withIgnoredPaths('" . self::ASSETS . "')", $printed);
         self::assertStringContainsString(AnalysedPathsTool::IDENTIFIER, $printed);
-        self::assertCount(2, $this->factory->processes->specs, 'only the missing path is put to git; an existing one needs no answer');
+        self::assertCount(3, $this->factory->processes->specs, 'two listings, then only the missing path is put to git');
     }
 
     #[Test]
@@ -373,7 +447,7 @@ final class AnalysedPathsToolTest extends TestCase
 
         new AnalysedPathsTool()->run($this->factory->context());
 
-        $probe = $this->factory->processes->lastSpec();
+        $probe = $this->factory->processes->specs[0];
         self::assertSame([self::GIT, 'ls-files', '-z', '--cached', '--others', self::IGNORES], $probe->command);
         self::assertSame($this->factory->project->path, $probe->cwd);
         self::assertFalse($probe->streamOutput);
@@ -515,6 +589,8 @@ final class AnalysedPathsToolTest extends TestCase
 
     private function tracked(string ...$files): void
     {
-        $this->factory->processes->willSucceed(implode("\0", $files) . "\0");
+        // Listed twice: once for the project's files, once for the tracked symlinks among them.
+        $listing = implode("\0", $files) . "\0";
+        $this->factory->processes->willSucceed($listing)->willSucceed($listing);
     }
 }

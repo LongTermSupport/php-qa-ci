@@ -281,6 +281,10 @@ final readonly class PhpstanTool implements ToolInterface
 
         $crash = PhpstanCrash::reason($result);
         if (null !== $crash) {
+            if ($result->timedOut) {
+                return ToolResultDto::crashed($crash);
+            }
+
             $context->writeln('');
             $context->writeln('');
             $context->writeln('PHPStan Crashed!!....');

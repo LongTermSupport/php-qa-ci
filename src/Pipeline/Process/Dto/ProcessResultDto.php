@@ -19,7 +19,9 @@ use LTS\PHPQA\ComposerPlugin\ChildExit;
  * then 128 + the signal, as a shell reports it. A text that reports the exit
  * code says it with describeExit(), never by formatting `$exitCode` itself:
  * only the result knows whether a signal killed the child or the child exited
- * with a signal's code itself, relaying a crash below it.
+ * with a signal's code itself, relaying a crash below it. `$timedOut` says the
+ * run stopped the child at its time limit, so running it again would only wait
+ * that long once more.
  *
  * @api
  */
@@ -30,6 +32,7 @@ final readonly class ProcessResultDto
         public string $output,
         public string $stdout,
         public ?int $signal = null,
+        public bool $timedOut = false,
     ) {
     }
 

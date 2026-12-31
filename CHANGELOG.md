@@ -27,6 +27,24 @@ the release and its tag. The full rules are in
 
 ### Changed — breaking
 
+- **`analysedPaths` can newly fail a run that passed: a tracked symlink whose target does not
+  exist is a finding, named.** Restore the target, remove the link or ignore the path.
+
+### Added
+
+- **The phpunit lane says when the project root has no PHPUnit configuration**, so a bare
+  `phpunit` run would ignore the one `qa` uses, and prints the command that adds it.
+
+## 85.29.0 — 2026-12-31
+
+### Changed — breaking
+
+- **Every external tool now has a time limit, and can newly fail a run that hung or ran very
+  long.** A tool past it is stopped and its lane fails by name: one hour, six hours for PHPUnit
+  and Infection, fifteen minutes for phpcpd, which hangs on a named pipe in the project.
+- **The composer `suggest` check ignores letter case, and `dependencyFreshness` refuses a
+  `composer.lock` holding `[]`; either can newly fail a run that passed.** Requiring `psr/log`
+  while suggesting `PSR/Log` is now reported.
 - **`phpqaci.changelog` no longer counts a re-punctuated entry as new, and can newly fail a run
   that passed.** An entry changed only in letter case, spacing or closing punctuation records nothing.
 - **`phpqaci.versionPins` reads a `run` command folded over lines, and can newly fail a run that

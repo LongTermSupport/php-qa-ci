@@ -23,6 +23,7 @@ use RuntimeException;
 use Symfony\Component\Console\Output\BufferedOutput;
 use Symfony\Component\Console\Output\NullOutput;
 use Symfony\Component\Process\Exception\ProcessSignaledException;
+use Symfony\Component\Process\Exception\ProcessTimedOutException;
 
 /**
  * @internal
@@ -38,6 +39,8 @@ use Symfony\Component\Process\Exception\ProcessSignaledException;
 #[Small]
 final class SymfonyProcessRunnerTest extends TestCase
 {
+    private const array HANG = [\PHP_BINARY, '-d', 'display_errors=stderr', '-r', 'sleep(30);'];
+
     private const string XDEBUG_MODE = 'XDEBUG_MODE';
 
     private const string PRINT_MODE = 'echo getenv("XDEBUG_MODE");';
@@ -240,6 +243,56 @@ final class SymfonyProcessRunnerTest extends TestCase
 
         self::assertSame(139, $result->exitCode);
         self::assertNull($result->signal);
+    }
+
+    /** A child still running at its limit is stopped, and is a failure with a name rather than silence. */
+    #[Test]
+    public function aChildPastItsTimeLimitIsStoppedAndRecorded(): void
+    {
+        $output    = new BufferedOutput();
+        $signalled = new SignalledChildren();
+        $spec      = new ProcessSpecDto(self::HANG, \Safe\getcwd(), timeout: 0.2, streamOutput: false);
+
+        $result = new SymfonyProcessRunner($output, new RunningProcesses(), $signalled)->run($spec);
+
+        self::assertSame(137, $result->exitCode);
+        self::assertTrue($result->timedOut);
+        self::assertEquals([new SignalledChildDto($spec->commandLine(), \SIGKILL, timeLimit: 0.2)], $signalled->take());
+        self::assertStringContainsString('was still running after its time limit of 0.2 seconds', $output->fetch());
+    }
+
+    #[Test]
+    public function withoutARecordAChildPastItsTimeLimitThrowsNamingIt(): void
+    {
+        $spec = new ProcessSpecDto(self::HANG, \Safe\getcwd(), timeout: 0.2, streamOutput: false);
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessageIsOrContains('time limit');
+
+        new SymfonyProcessRunner(new NullOutput(), new RunningProcesses())->run($spec);
+    }
+
+    /** A caller with its own answer for a slow command gets the exception, and no lane is marked crashed. */
+    #[Test]
+    public function aCallerThatHandlesTheTimeoutGetsTheExceptionAndNothingIsRecorded(): void
+    {
+        $signalled = new SignalledChildren();
+        $spec      = new ProcessSpecDto(self::HANG, \Safe\getcwd(), timeout: 0.2, streamOutput: false, callerHandlesTimeout: true);
+
+        try {
+            new SymfonyProcessRunner(new NullOutput(), new RunningProcesses(), $signalled)->run($spec);
+            self::fail('the caller must hear of the timeout');
+        } catch (ProcessTimedOutException $processTimedOutException) {
+            self::assertSame(0.2, $processTimedOutException->getExceededTimeout());
+            self::assertSame([], $signalled->take());
+        }
+    }
+
+    /** A command whose caller names no limit still has one. */
+    #[Test]
+    public function aCommandIsBoundedByDefault(): void
+    {
+        self::assertSame(3600.0, new ProcessSpecDto(self::HANG, \Safe\getcwd())->timeout);
     }
 
     /** A child that exits with any other code, one above 128 included, is no crash. */

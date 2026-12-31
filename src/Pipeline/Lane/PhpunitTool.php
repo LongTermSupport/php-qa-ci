@@ -10,6 +10,7 @@ use LTS\PHPQA\Pipeline\Lane\Phpunit\ParatestCapabilities;
 use LTS\PHPQA\Pipeline\Lane\Phpunit\ParatestIncompatibleException;
 use LTS\PHPQA\Pipeline\Lane\Phpunit\PhpunitArguments;
 use LTS\PHPQA\Pipeline\Process\Dto\ProcessResultDto;
+use LTS\PHPQA\Pipeline\Process\Dto\ProcessSpecDto;
 use LTS\PHPQA\Pipeline\Tool\Dto\ToolResultDto;
 use LTS\PHPQA\Pipeline\Tool\ToolContext;
 use LTS\PHPQA\Pipeline\Tool\ToolInterface;
@@ -32,6 +33,8 @@ use LTS\PHPQA\Pipeline\Tool\ToolInterface;
 final readonly class PhpunitTool implements ToolInterface
 {
     public const string IDENTIFIER = RuleIdentifierInterface::PREFIX . '.phpunit';
+
+    private const array ROOT_CONFIGURATIONS = ['phpunit.xml', 'phpunit.dist.xml', 'phpunit.xml.dist'];
 
     private const string LOG_DIR = 'phpunit_logs';
 
@@ -139,6 +142,8 @@ final readonly class PhpunitTool implements ToolInterface
             );
         }
 
+        $this->noticeNoRootConfiguration($context);
+
         $junitLog = $logDir . '/' . self::JUNIT_LOG;
         if (null !== $config->specifiedPath) {
             $context->writeln('Running PHPUnit on specified paths: ' . implode(' ', $config->pathsToCheck));
@@ -200,10 +205,13 @@ final readonly class PhpunitTool implements ToolInterface
             $context->writeln('');
             $context->writeln('PHPUnit Crashed');
             $context->writeln('');
-            $context->writeln('Running again with Debug mode...');
-            $context->writeln('');
-            $context->writeln('');
-            $context->php->withoutXdebug($phpunitBinary, [$paths->testsDir, '--debug'], $paths->projectRoot, ['qaQuickTests' => $env['phpUnitQuickTests']]);
+            if (!$result->timedOut) {
+                $context->writeln('Running again with Debug mode...');
+                $context->writeln('');
+                $context->writeln('');
+                $context->php->withoutXdebug($phpunitBinary, [$paths->testsDir, '--debug'], $paths->projectRoot, ['qaQuickTests' => $env['phpUnitQuickTests']], timeout: ProcessSpecDto::TEST_SUITE_TIMEOUT_SECONDS);
+            }
+
             $context->writeIdentifier(self::IDENTIFIER);
 
             return ToolResultDto::crashed(\sprintf('PHPUnit crashed (%s)', $result->describeExit()));
@@ -212,6 +220,26 @@ final readonly class PhpunitTool implements ToolInterface
         $context->writeIdentifier(self::IDENTIFIER);
 
         return ToolResultDto::failed(\sprintf('PHPUnit Tests failed (exit %d)', $exitCode));
+    }
+
+    /**
+     * A bare phpunit run looks for its configuration in the project root alone, so without one
+     * there it silently runs on PHPUnit's defaults and caches beside its binary. A notice, never a
+     * failure: this run passes the configuration itself. A symlink is enough, because PHPUnit
+     * resolves it and reads the relative paths from the real file.
+     */
+    private function noticeNoRootConfiguration(ToolContext $context): void
+    {
+        $root = $context->config->paths->projectRoot . '/';
+        if (array_any(self::ROOT_CONFIGURATIONS, static fn (string $name): bool => is_file($root . $name))) {
+            return;
+        }
+
+        $used = $context->configPath('phpunit.xml');
+        $used = str_starts_with($used, $root) ? substr($used, \strlen($root)) : $used;
+
+        $context->writeln('NOTICE: the project root has no PHPUnit configuration, so a bare phpunit run ignores the one used here.');
+        $context->writeln(\sprintf('        Add it with: ln -s %s phpunit.xml', $used));
     }
 
     private function seedBootstrap(ToolContext $context): void
@@ -246,8 +274,8 @@ final readonly class PhpunitTool implements ToolInterface
         $argList = array_values($args);
 
         return $config->phpUnit->coverage
-            ? $context->php->withCoverage($config->coverageDriver, $script, $argList, $cwd, $env, $streamOutput)
-            : $context->php->withoutXdebug($script, $argList, $cwd, $env, $streamOutput);
+            ? $context->php->withCoverage($config->coverageDriver, $script, $argList, $cwd, $env, $streamOutput, timeout: ProcessSpecDto::TEST_SUITE_TIMEOUT_SECONDS)
+            : $context->php->withoutXdebug($script, $argList, $cwd, $env, $streamOutput, timeout: ProcessSpecDto::TEST_SUITE_TIMEOUT_SECONDS);
     }
 
     private function majorVersion(string $versionOutput): ?int
