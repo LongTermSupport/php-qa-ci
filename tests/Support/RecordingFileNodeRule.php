@@ -28,6 +28,9 @@ final class RecordingFileNodeRule implements Rule
     /** @var list<list<string>> */
     public array $calls = [];
 
+    /** The node of the last analysed file, for calling the inner rule with another scope. */
+    public ?FileNode $lastNode = null;
+
     public function __construct(private readonly ForbidHttpPrefixedEnvVarsRule $inner)
     {
     }
@@ -54,7 +57,8 @@ final class RecordingFileNodeRule implements Rule
             restore_error_handler();
         }
 
-        $this->calls[] = array_map(static fn (RuleError $error): string => $error->getMessage(), $errors);
+        $this->lastNode = $node instanceof FileNode ? $node : null;
+        $this->calls[]  =array_map(static fn (RuleError $error): string => $error->getMessage(), $errors);
 
         return [];
     }

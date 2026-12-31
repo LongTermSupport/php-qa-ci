@@ -7,7 +7,6 @@ namespace LTS\PHPQA\Tests\Small\PHPStan\Rules;
 use LTS\PHPQA\PHPStan\Rules\ForbidHttpPrefixedEnvVarsRule;
 use LTS\PHPQA\Tests\Support\RecordingFileNodeRule;
 use LTS\PHPQA\Tests\Support\TempDir;
-use PHPStan\Analyser\ResultCache\ResultCacheMetaExtension;
 use PHPStan\Node\FileNode;
 use PHPStan\Rules\Rule;
 use PHPStan\Testing\RuleTestCase;
@@ -35,6 +34,8 @@ use PHPUnit\Framework\Attributes\Test;
 #[Medium]
 final class ForbidHttpPrefixedEnvVarsRuleTest extends RuleTestCase
 {
+    use ScopeStubTrait;
+
     private const string DUMMY_PHP = '/dummy.php';
 
     private const string HTTP_API_KEY = 'HTTP_API_KEY';
@@ -169,41 +170,53 @@ final class ForbidHttpPrefixedEnvVarsRuleTest extends RuleTestCase
     }
 
     /**
-     * PHPStan's result cache tracks PHP files only, so the files the rule reads are part of the
-     * cache's key: a change to one has to be a change to the hash.
+     * PHPStan's result cache follows PHP files only, so the rule declares what else its verdict
+     * depends on. Every analysed file declares it, not only the one that carries the scan, so
+     * deleting that file does not leave the rest of the cache blind to a change.
      */
     #[Test]
-    public function theResultCacheHashFollowsTheFilesTheRuleReads(): void
+    public function everyAnalysedFileDependsOnTheFilesTheRuleReads(): void
     {
         $root = TempDir::create('phpqaci-http-env-cache');
 
         try {
             $root->write('vendor/symfony/dotenv/.keep', '');
-            $root->write('config/a.yaml', "a: 1\n");
-            $rule = new ForbidHttpPrefixedEnvVarsRule($root->path);
-            self::assertInstanceOf(ResultCacheMetaExtension::class, $rule);
-            $first = $rule->getHash();
-            self::assertSame($first, $rule->getHash());
+            $root->write('.env.staging', "APP_X=1\n");
+            $inner     = new ForbidHttpPrefixedEnvVarsRule($root->path);
+            $spy       = new RecordingFileNodeRule($inner);
+            $this->spy = $spy;
+            $this->analyse([self::ASSETS . self::DUMMY_PHP], []);
+            self::assertNotNull($spy->lastNode);
 
-            $root->write('config/a.yaml', "a: 2\n");
-            $second = $rule->getHash();
-            self::assertNotSame($first, $second);
+            $tracked = [];
+            $scope   = self::scopeStub();
+            $scope->method('trackDirectoryDependency')->willReturnCallback(
+                static function (string $directory) use (&$tracked): void {
+                    $tracked[] = $directory . '/';
+                },
+            );
+            $scope->method('trackFileDependency')->willReturnCallback(
+                static function (string $file) use (&$tracked): void {
+                    $tracked[] = $file;
+                },
+            );
+            $inner->processNode($spy->lastNode, $scope);
 
-            $root->write('.env.local', "APP_X=1\n");
-            self::assertNotSame($second, $rule->getHash());
-            self::assertSame(ForbidHttpPrefixedEnvVarsRule::IDENTIFIER, $rule->getKey());
+            self::assertSame(
+                [
+                    $root->path . '/config/',
+                    $root->path . '/.env',
+                    $root->path . '/.env.local',
+                    $root->path . '/.env.dev',
+                    $root->path . '/.env.test',
+                    $root->path . '/.env.prod',
+                    $root->path . '/.env.staging',
+                ],
+                $tracked,
+            );
         } finally {
             $root->remove();
         }
-    }
-
-    #[Test]
-    public function theBundleRegistersTheRuleWithTheResultCache(): void
-    {
-        self::assertStringContainsString(
-            "projectRoot: %currentWorkingDirectory%\n        tags:\n            - phpstan.rules.rule\n            - phpstan.resultCacheMetaExtension\n",
-            \Safe\file_get_contents(__DIR__ . '/../../../../rules-default.neon'),
-        );
     }
 
     protected function getRule(): Rule
