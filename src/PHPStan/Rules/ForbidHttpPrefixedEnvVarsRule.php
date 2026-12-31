@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace LTS\PHPQA\PHPStan\Rules;
 
 use PhpParser\Node;
-use PHPStan\Analyser\ResultCache\ResultCacheMetaExtension;
+use PHPStan\Analyser\DependencyTracker;
 use PHPStan\Analyser\Scope;
 use PHPStan\Node\FileNode;
 use PHPStan\Rules\Rule;
@@ -52,7 +52,7 @@ use SplFileInfo;
  *
  * @implements Rule<FileNode>
  */
-final class ForbidHttpPrefixedEnvVarsRule implements Rule, ResultCacheMetaExtension
+final class ForbidHttpPrefixedEnvVarsRule implements Rule
 {
     public const string IDENTIFIER = RuleIdentifierInterface::PREFIX . '.httpPrefixedEnvVars';
 
@@ -68,19 +68,23 @@ final class ForbidHttpPrefixedEnvVarsRule implements Rule, ResultCacheMetaExtens
     }
 
     /**
+     * @param Scope&DependencyTracker $scope
+     *
      * @return list<\PHPStan\Rules\IdentifierRuleError>
      */
     public function processNode(Node $node, Scope $scope): array
     {
+        if (!$this->symfonyEnvCarveOutApplies()) {
+            return [];
+        }
+
+        $this->trackScannedFiles($scope);
+
         if ($this->alreadyScanned) {
             return [];
         }
 
         $this->alreadyScanned = true;
-
-        if (!$this->symfonyEnvCarveOutApplies()) {
-            return [];
-        }
 
         $offenders = [
             ...$this->scanConfigDir($this->projectRoot . '/config'),
@@ -110,36 +114,22 @@ final class ForbidHttpPrefixedEnvVarsRule implements Rule, ResultCacheMetaExtens
         return $errors;
     }
 
-    public function getKey(): string
-    {
-        return self::IDENTIFIER;
-    }
-
     /**
-     * PHPStan's result cache tracks PHP files only, so a change to a YAML or .env file this
-     * rule reads has to reach the cache's key, or a warm run repeats the old verdict.
+     * PHPStan's result cache follows PHP files only, so each analysed file declares what else the
+     * verdict depends on: a change to it, or its creation, has the files analysed again.
      */
-    public function getHash(): string
+    private function trackScannedFiles(DependencyTracker $tracker): void
     {
-        if (!$this->symfonyEnvCarveOutApplies()) {
-            return '';
-        }
+        $tracker->trackDirectoryDependency($this->projectRoot . '/config');
 
-        $paths     = $this->findEnvFilePaths($this->projectRoot);
-        $configDir = $this->projectRoot . '/config';
-        if (is_dir($configDir)) {
-            foreach ($this->walkFiles($configDir) as $fileInfo) {
-                $paths[] = $fileInfo->getPathname();
-            }
+        // Dotenv's usual names, so that creating one is seen, then whatever else is there.
+        $usual = array_map(
+            fn (string $name): string => $this->projectRoot . '/' . $name,
+            ['.env', '.env.local', '.env.dev', '.env.test', '.env.prod'],
+        );
+        foreach (array_unique([...$usual, ...$this->findEnvFilePaths($this->projectRoot)]) as $path) {
+            $tracker->trackFileDependency($path);
         }
-
-        sort($paths);
-        $hashes = [];
-        foreach ($paths as $path) {
-            $hashes[$path] = \Safe\hash_file('sha256', $path);
-        }
-
-        return hash('sha256', serialize($hashes));
     }
 
     /**

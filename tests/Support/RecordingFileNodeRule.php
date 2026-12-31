@@ -47,7 +47,12 @@ final class RecordingFileNodeRule implements Rule
     {
         // PHPStan's analysis swallows a PHP warning raised inside a rule, so one is made
         // to fail the analysis instead: a rule that scans the project must do so warning-free.
-        set_error_handler(static function (int $severity, string $message, string $file, int $line): never {
+        set_error_handler(static function (int $severity, string $message, string $file, int $line): bool {
+            // A call silenced with `@`, such as PHPStan's own stat of a missing file.
+            if (0 === (error_reporting() & $severity)) {
+                return true;
+            }
+
             throw new ErrorException($message, 0, $severity, $file, $line);
         });
 
