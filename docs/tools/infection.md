@@ -387,6 +387,10 @@ when their shares do not add up to that list. A shard removes its earlier report
 Run the combine step only on the reports of one run whose shard jobs all succeeded. A config that sets
 `maxTimeouts` cannot be split, since no single shard sees every timeout.
 
+The shipped GitHub Actions template does this when the repository variable
+`PHP_QA_CI_INFECTION_SHARDS` is 2 or more; see "SPLITTING INFECTION" in
+[the template](../../templates/github-actions/php-qa-ci.yml).
+
 ## How the lane runs
 
 The lane is `LTS\PHPQA\Pipeline\Lane\InfectionTool` (identifier `phpqaci.infection`). Its pure parts are split out under `Lane/Infection/`: `InfectionDiffBaseResolver` (the auto-mode decision), `InfectionDiffFilter` and `TestSourceMirror` (the changed-file list from `git diff`), `InfectionFullRunTriggers` (the files that force a full run), `CommentOnlyChange` (the token comparison), `InfectionSourceScope` (whether Infection collects a file from the config's `source`), `PreloadedSourceFinder` (which loaded files Infection mutates) and `InfectionArguments` (the argv for the full and diff lanes), all unit-tested without a real process. `AutoloadIncludedFilesProbe` runs `bin/autoload-included-files`.

@@ -34,7 +34,9 @@ the release and its tag. The full rules are in
 
 - **An Infection run can be split across jobs.** `infectionShard=2/4` judges one share of the
   mutants, and `infection-combine` scores the shares as one run, failing when any is missing.
-  Nothing changes until it is set.
+  Nothing changes until it is set. The GitHub Actions template runs it as matrix jobs when the
+  repository variable `PHP_QA_CI_INFECTION_SHARDS` is 2 or more: copy the new template to your
+  `.github/workflows/qa.yml`.
 - **The phpunit lane says when the project root has no PHPUnit configuration**, so a bare
   `phpunit` run would ignore the one `qa` uses, and prints the command that adds it.
 

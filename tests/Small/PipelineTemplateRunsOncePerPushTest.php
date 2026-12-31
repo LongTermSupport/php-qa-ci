@@ -42,6 +42,8 @@ final class PipelineTemplateRunsOncePerPushTest extends TestCase
 
     private const string SCOPE_JOB = 'scope';
 
+    private const string SHARD_JOB = 'mutation';
+
     private const string NAME = 'name';
 
     private const string COVERAGE_JOB = 'coverage-report';
@@ -112,8 +114,8 @@ final class PipelineTemplateRunsOncePerPushTest extends TestCase
         $jobs = $this->template()->child(self::JOBS);
         $qa   = $jobs->child(self::QA_JOB);
 
-        self::assertSame([self::SCOPE_JOB, self::QA_JOB, self::COVERAGE_JOB], $jobs->keys(), 'The scope gate runs first, then the QA job: a job of its own for the PHP version costs a runner and a check name.');
-        self::assertSame(self::SCOPE_JOB, $qa->child('needs')->string());
+        self::assertSame([self::SCOPE_JOB, self::SHARD_JOB, self::QA_JOB, self::COVERAGE_JOB], $jobs->keys(), 'The scope gate runs first, then any Infection shards, then the QA job: a job of its own for the PHP version costs a runner and a check name.');
+        self::assertSame([self::SCOPE_JOB, self::SHARD_JOB], $qa->child('needs')->strings());
         self::assertFalse($qa->has('outputs'));
 
         // Each leg's check name is a constant of its matrix entry: one that followed the PHP
@@ -137,6 +139,31 @@ final class PipelineTemplateRunsOncePerPushTest extends TestCase
 
         $detecting = array_filter($qa->child(self::STEPS)->items(), static fn (WorkflowNode $step): bool => str_contains($step->child('run')->text(), 'composer.json'));
         self::assertNotSame([], $detecting, 'A step must read composer.json for the PHP version.');
+    }
+
+    /** A split run must not pass on less than the whole run, and unsplit nothing changes. */
+    #[Test]
+    public function aSplitInfectionRunIsRequiredAndScoredByEveryLegOfTheQaJob(): void
+    {
+        $jobs   = $this->template()->child(self::JOBS);
+        $shards = $jobs->child(self::SHARD_JOB);
+
+        self::assertStringContainsString("needs.scope.outputs.shards != ''", $shards->child('if')->text(), 'Without the repository variable there is no shard job.');
+        self::assertFalse($shards->child('strategy', 'fail-fast')->boolean());
+        $timeout = $shards->child('timeout-minutes')->integer();
+        self::assertNotNull($timeout);
+        self::assertLessThanOrEqual(60, $timeout);
+
+        $steps = [];
+        foreach ($jobs->child(self::QA_JOB, self::STEPS)->items() as $step) {
+            $steps[$step->child(self::NAME)->text()] = $step;
+        }
+
+        foreach (['Require every Infection shard to have succeeded', 'Score the Infection shards as one run'] as $name) {
+            self::assertArrayHasKey($name, $steps);
+            self::assertStringContainsString('!cancelled()', $steps[$name]->child('if')->text(), $name . ' must run even when the pipeline failed.');
+            self::assertStringContainsString("needs.scope.outputs.shards != ''", $steps[$name]->child('if')->text());
+        }
     }
 
     /** A hung lane (an Infection run was seen to sit for 20 minutes without output) must not hold the check open for hours. */
@@ -211,7 +238,7 @@ final class PipelineTemplateRunsOncePerPushTest extends TestCase
             ));
             self::assertCount(1, $steps, $file);
             self::assertSame(
-                "\${{ github.event_name == 'push' && '0' || '1' }}",
+                "\${{ (github.event_name == 'push' || needs.scope.outputs.shards != '') && '0' || '1' }}",
                 $steps[0]->child('env', 'useInfection')->string(),
                 basename($file) . ' must skip Infection on push and keep it for pull requests.',
             );
