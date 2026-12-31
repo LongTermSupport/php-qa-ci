@@ -266,7 +266,12 @@ final readonly class RuleDocResolver
             return [];
         }
 
-        $declared = \Safe\json_decode(\Safe\file_get_contents($this->projectRoot . self::PROJECT_DECLARATION), true);
+        $contents = \Safe\file_get_contents($this->projectRoot . self::PROJECT_DECLARATION);
+        if (!json_validate($contents)) {
+            return [];
+        }
+
+        $declared = \Safe\json_decode($contents, true);
         if (!\is_array($declared) || !isset($declared['indexes']) || !\is_array($declared['indexes'])) {
             return [];
         }

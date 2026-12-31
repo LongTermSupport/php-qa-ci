@@ -83,6 +83,22 @@ final class ActiveRulesListerRenderTest extends TestCase
         self::assertSame($expected, $lister->renderText($listing));
     }
 
+    public function testAnUnindexedIdentifierSaysWhereItsSummaryWouldComeFrom(): void
+    {
+        $text = new ActiveRulesLister(self::QA_CI_ROOT, new NullOutput())->renderText(new ActiveDefencesListingDto(
+            self::CONFIG_PATH,
+            [
+                new ActiveRuleEntryDto('My\Rule\Unindexed', 'acme.unindexed', null, null),
+                new ActiveRuleEntryDto('Vendor\Rule\Named', 'vendor.named', null, null, 'vendor/rules'),
+            ],
+            [],
+            [],
+        ));
+
+        self::assertStringContainsString('summary:    no summary (the identifier is in no index; a project lists its own in qaConfig/rule-docs.json)', $text);
+        self::assertStringContainsString('summary:    no summary (vendor/rules documents its own identifiers)', $text);
+    }
+
     public function testRenderTextEmptyListingsShowNoneMarkers(): void
     {
         $lister  = new ActiveRulesLister(self::QA_CI_ROOT, new NullOutput());

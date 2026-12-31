@@ -213,6 +213,7 @@ final class RuleDocResolverTest extends TestCase
     /** @return iterable<string, array{string}> */
     public static function malformedDeclarations(): iterable
     {
+        yield 'not JSON' => ['{"indexes": ["rules.md"'];
         yield 'not an object' => ['"rules.md"'];
         yield 'no indexes key' => ['{"index": ["rules.md"]}'];
         yield 'indexes not a list' => ['{"indexes": "rules.md"}'];

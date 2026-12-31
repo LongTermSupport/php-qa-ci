@@ -123,9 +123,7 @@ final readonly class ActiveRulesLister
 
         foreach ($listing->rules as $rule) {
             $identifier = $rule->identifier ?? 'not declared';
-            $summary    = $rule->summary    ?? (null === $rule->identifier || null !== $rule->package
-                ? 'no summary (no identifier constant found)'
-                : 'no summary (the identifier is in no index; a project lists its own in qaConfig/rule-docs.json)');
+            $summary    = $rule->summary    ?? $this->missingSummary($rule);
             $docRoute   = $rule->docPath    ?? (null === $rule->package
                 ? self::NO_PAGE
                 : \sprintf('documented by %s; its findings carry PHPStan identifiers, which bin/rule-doc routes', $rule->package));
@@ -230,6 +228,17 @@ final readonly class ActiveRulesLister
             'pipelineLanes' => $lanes,
             'projectRecord' => $projectRecord,
         ], \JSON_PRETTY_PRINT | \JSON_UNESCAPED_SLASHES);
+    }
+
+    private function missingSummary(ActiveRuleEntryDto $rule): string
+    {
+        if (null === $rule->identifier) {
+            return 'no summary (no identifier constant found)';
+        }
+
+        return null === $rule->package
+            ? 'no summary (the identifier is in no index; a project lists its own in qaConfig/rule-docs.json)'
+            : \sprintf('no summary (%s documents its own identifiers)', $rule->package);
     }
 
     private function arkitectText(ActiveArkitectRulesDto $arkitect): string
