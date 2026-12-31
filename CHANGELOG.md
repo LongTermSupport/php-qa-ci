@@ -27,6 +27,9 @@ the release and its tag. The full rules are in
 
 ### Changed — breaking
 
+- **The composer `suggest` check ignores letter case, and `dependencyFreshness` refuses a
+  `composer.lock` holding `[]`; either can newly fail a run that passed.** Requiring `psr/log`
+  while suggesting `PSR/Log` is now reported.
 - **`phpqaci.changelog` no longer counts a re-punctuated entry as new, and can newly fail a run
   that passed.** An entry changed only in letter case, spacing or closing punctuation records nothing.
 - **`phpqaci.versionPins` reads a `run` command folded over lines, and can newly fail a run that

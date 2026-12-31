@@ -47,13 +47,15 @@ final readonly class ComposerLock
     /** @return list<array{string, ?string}> name and version of each locked package, production then dev */
     private static function entries(string $path): array
     {
+        $json = \Safe\file_get_contents($path);
         try {
-            $lock = \Safe\json_decode(\Safe\file_get_contents($path), true);
+            $lock = \Safe\json_decode($json, true);
         } catch (JsonException $jsonException) {
             throw new RuntimeException(\sprintf('%s is not valid JSON: %s', basename($path), $jsonException->getMessage()), 0, $jsonException);
         }
 
-        if (!\is_array($lock)) {
+        // An empty list and an empty object decode to the same value, so the text says which it is.
+        if (!\is_array($lock) || !str_starts_with(ltrim($json), '{')) {
             throw new RuntimeException(\sprintf('%s is not a JSON object', basename($path)));
         }
 

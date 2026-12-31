@@ -39,13 +39,14 @@ final readonly class RedundantSuggestDetector
         $found = [];
         foreach (array_keys($suggest) as $package) {
             $name = (string)$package;
-            if (\in_array($name, $require, true)) {
+            $key  = strtolower($name);
+            if (\in_array($key, $require, true)) {
                 $found[] = $name . ' (' . self::REQUIRE . ')';
 
                 continue;
             }
 
-            if (\in_array($name, $requireDev, true)) {
+            if (\in_array($key, $requireDev, true)) {
                 $found[] = $name . ' (' . self::REQUIRE_DEV . ')';
             }
         }
@@ -56,12 +57,12 @@ final readonly class RedundantSuggestDetector
     /**
      * @param array<int|string, mixed> $composerJson
      *
-     * @return list<string>
+     * @return list<string> the package names, lower-cased as Composer compares them
      */
     private function section(array $composerJson, string $name): array
     {
         $section = $composerJson[$name] ?? null;
 
-        return \is_array($section) ? array_map(strval(...), array_keys($section)) : [];
+        return \is_array($section) ? array_map(static fn (int|string $key): string => strtolower((string)$key), array_keys($section)) : [];
     }
 }
