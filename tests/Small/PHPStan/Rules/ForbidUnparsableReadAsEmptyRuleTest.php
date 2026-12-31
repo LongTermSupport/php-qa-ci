@@ -36,6 +36,7 @@ final class ForbidUnparsableReadAsEmptyRuleTest extends RuleTestCase
                 [self::MESSAGE, 23],
                 [self::MESSAGE, 33],
                 [self::MESSAGE, 39],
+                [self::MESSAGE, 45],
             ],
         );
     }

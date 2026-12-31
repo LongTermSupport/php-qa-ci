@@ -38,4 +38,15 @@ final class Reportable
     {
         return !json_validate($contents) ? [] : ['read' => true];
     }
+
+    /** @return array<array-key, mixed> */
+    public function guardWithATrailingComment(string $contents): array
+    {
+        if (!json_validate($contents)) {
+            return [];
+            // The comment is a statement of its own to the parser.
+        }
+
+        return ['read' => true];
+    }
 }

@@ -12,7 +12,9 @@ use PhpParser\Node\Expr\BooleanNot;
 use PhpParser\Node\Expr\FuncCall;
 use PhpParser\Node\Expr\Ternary;
 use PhpParser\Node\Name;
+use PhpParser\Node\Stmt;
 use PhpParser\Node\Stmt\If_;
+use PhpParser\Node\Stmt\Nop;
 use PhpParser\Node\Stmt\Return_;
 use PHPStan\Analyser\Scope;
 use PHPStan\Rules\IdentifierRuleError;
@@ -76,7 +78,9 @@ final readonly class ForbidUnparsableReadAsEmptyRule implements Rule
 
     private function onlyReturnsEmpty(If_ $if): bool
     {
-        $only = 1 === \count($if->stmts) ? $if->stmts[0] : null;
+        // A comment after the last statement is a Nop, which does nothing.
+        $statements = array_values(array_filter($if->stmts, static fn (Stmt $statement): bool => !$statement instanceof Nop));
+        $only       = 1 === \count($statements) ? $statements[0] : null;
 
         return $only instanceof Return_ && $this->isEmptyArray($only->expr);
     }
