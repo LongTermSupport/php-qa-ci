@@ -25,6 +25,10 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+### Changed — breaking
+
+- **`phpqaci.deprecatedSerializable` reports an interface that extends `Serializable`, and can newly fail a project that passed.** Only classes declaring it were judged. The identifier index no longer says `phpqaci.newDateTime` bans `new DateTimeImmutable`.
+
 ## 85.25.0 — 2026-12-31
 
 ### Added
@@ -33,7 +37,6 @@ the release and its tag. The full rules are in
 
 ### Changed — breaking
 
-- **`phpqaci.deprecatedSerializable` reports an interface that extends `Serializable`, and can newly fail a project that passed.** Only classes declaring it were judged. The identifier index no longer says `phpqaci.newDateTime` bans `new DateTimeImmutable`.
 - **`phpqaci.mockFinalClass` reports `self::createStub()` and `static::createStub()`, and can newly fail a project that passed.** Only calls on an object were reported.
 - **A malformed setting refuses the run, and can newly fail one that passed.** `mutationScoreIndicator=85%` enforced the default, and `QA_READONLY=yes` left the run writable. A switch takes `1`, `true`, `0` or `false`, and a number takes digits; `CI` and `GITHUB_ACTIONS` are excepted.
 - **Agent mode says when the lane was skipped** instead of printing nothing.
