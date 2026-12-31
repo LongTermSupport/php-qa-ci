@@ -467,7 +467,7 @@ final readonly class WorkflowBaseGateDetector
             return \PHP_INT_MAX;
         }
 
-        return $this->matchPosition(self::GATE_LINE, $jobBody) + (int)strpos($match[0], 'merge-base');
+        return $this->matchPosition(self::GATE_LINE, $jobBody) + (int)strpos($match[0], 'merge-base --is-ancestor');
     }
 
     /**
