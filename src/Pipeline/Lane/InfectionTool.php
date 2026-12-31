@@ -183,6 +183,7 @@ final readonly class InfectionTool implements ToolInterface
             [],
             true,
             lowPriority: true,
+            timeout: ProcessSpecDto::TEST_SUITE_TIMEOUT_SECONDS,
         ));
 
         $kills = [] === $positionalPaths
@@ -670,6 +671,7 @@ final readonly class InfectionTool implements ToolInterface
             $paths->binDir . '/phpunit',
             ['-c', $context->configPath('phpunit.xml'), '--coverage-xml', $coverageXmlDir, '--log-junit', $logsDir . '/phpunit.junit.xml'],
             $paths->projectRoot,
+            timeout: ProcessSpecDto::TEST_SUITE_TIMEOUT_SECONDS,
         );
         if ($result->succeeded()) {
             return null;

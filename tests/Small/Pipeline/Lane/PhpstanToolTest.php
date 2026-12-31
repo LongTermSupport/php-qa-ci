@@ -677,6 +677,19 @@ final class PhpstanToolTest extends TestCase
         self::assertCount(2, $this->factory->processes->specs, 'an abandoned analysis gets the same debug re-run as any crash');
     }
 
+    /** An analysis stopped at its time limit is not run again in debug mode, which would wait as long once more. */
+    #[Test]
+    public function anAnalysisStoppedAtItsTimeLimitIsNotRunAgain(): void
+    {
+        $this->factory->processes->willReturn(new ProcessResultDto(137, '', '', \SIGKILL, true));
+
+        $result = $this->tool()->run($this->factory->context($this->factory->builder(ci: true)->build()));
+
+        self::assertSame(ToolOutcomeEnum::Crashed, $result->outcome);
+        self::assertStringNotContainsString('PHPStan Crashed!!....', $this->factory->output->fetch());
+        self::assertCount(1, $this->factory->processes->specs);
+    }
+
     /** A config error also exits 1, before anything is analysed: there are no findings to fix. */
     #[Test]
     public function aConfigurationErrorIsACrashNotFindings(): void

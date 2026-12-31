@@ -10,6 +10,7 @@ use LTS\PHPQA\Pipeline\Lane\Phpunit\ParatestCapabilities;
 use LTS\PHPQA\Pipeline\Lane\Phpunit\ParatestIncompatibleException;
 use LTS\PHPQA\Pipeline\Lane\Phpunit\PhpunitArguments;
 use LTS\PHPQA\Pipeline\Process\Dto\ProcessResultDto;
+use LTS\PHPQA\Pipeline\Process\Dto\ProcessSpecDto;
 use LTS\PHPQA\Pipeline\Tool\Dto\ToolResultDto;
 use LTS\PHPQA\Pipeline\Tool\ToolContext;
 use LTS\PHPQA\Pipeline\Tool\ToolInterface;
@@ -200,10 +201,13 @@ final readonly class PhpunitTool implements ToolInterface
             $context->writeln('');
             $context->writeln('PHPUnit Crashed');
             $context->writeln('');
-            $context->writeln('Running again with Debug mode...');
-            $context->writeln('');
-            $context->writeln('');
-            $context->php->withoutXdebug($phpunitBinary, [$paths->testsDir, '--debug'], $paths->projectRoot, ['qaQuickTests' => $env['phpUnitQuickTests']]);
+            if (!$result->timedOut) {
+                $context->writeln('Running again with Debug mode...');
+                $context->writeln('');
+                $context->writeln('');
+                $context->php->withoutXdebug($phpunitBinary, [$paths->testsDir, '--debug'], $paths->projectRoot, ['qaQuickTests' => $env['phpUnitQuickTests']], timeout: ProcessSpecDto::TEST_SUITE_TIMEOUT_SECONDS);
+            }
+
             $context->writeIdentifier(self::IDENTIFIER);
 
             return ToolResultDto::crashed(\sprintf('PHPUnit crashed (%s)', $result->describeExit()));
@@ -246,8 +250,8 @@ final readonly class PhpunitTool implements ToolInterface
         $argList = array_values($args);
 
         return $config->phpUnit->coverage
-            ? $context->php->withCoverage($config->coverageDriver, $script, $argList, $cwd, $env, $streamOutput)
-            : $context->php->withoutXdebug($script, $argList, $cwd, $env, $streamOutput);
+            ? $context->php->withCoverage($config->coverageDriver, $script, $argList, $cwd, $env, $streamOutput, timeout: ProcessSpecDto::TEST_SUITE_TIMEOUT_SECONDS)
+            : $context->php->withoutXdebug($script, $argList, $cwd, $env, $streamOutput, timeout: ProcessSpecDto::TEST_SUITE_TIMEOUT_SECONDS);
     }
 
     private function majorVersion(string $versionOutput): ?int

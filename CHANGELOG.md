@@ -27,6 +27,9 @@ the release and its tag. The full rules are in
 
 ### Changed — breaking
 
+- **Every external tool now has a time limit, and can newly fail a run that hung or ran very
+  long.** A tool past it is stopped and its lane fails by name: one hour, six hours for PHPUnit
+  and Infection, fifteen minutes for phpcpd, which hangs on a named pipe in the project.
 - **The composer `suggest` check ignores letter case, and `dependencyFreshness` refuses a
   `composer.lock` holding `[]`; either can newly fail a run that passed.** Requiring `psr/log`
   while suggesting `PSR/Log` is now reported.

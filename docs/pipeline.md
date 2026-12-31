@@ -26,6 +26,12 @@ A **segmentation fault** (SIGSEGV, exit 139) is never retried past and never acc
 
 In an interactive run (a TTY, `CI` unset) a failed tool prints its failure banner and asks whether to try again; you can retry indefinitely until it passes. In CI mode (`CI=true`, a Claude Code session, or no TTY) the answer is always no. A tool that **crashed** (an exit code outside its documented pass/fail set) is never offered a retry. If any tool was retried, the run ends with a warning to run the whole pipeline again.
 
+## Time limits
+
+Every external tool is bounded, so one that hangs is a named failure instead of silence: one hour,
+six hours for PHPUnit and Infection, fifteen minutes for phpcpd. A tool past its limit is stopped
+and the lane that ran it is reported as crashed.
+
 ## Hooks
 
 Two hooks let you run project-specific tasks before the QA process commences and after it has successfully completed. They are PHP files in your project's `qaConfig` folder, `hookPre.php` and `hookPost.php`, each returning a callable that receives the `ToolContext` (the built configuration, the process runner, the PHP invoker and the console output):
