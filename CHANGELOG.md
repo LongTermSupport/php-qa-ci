@@ -32,8 +32,21 @@ the release and its tag. The full rules are in
 
 ### Added
 
+- **An Infection run can be split across jobs.** `infectionShard=2/4` judges one share of the
+  mutants, and `infection-combine` scores the shares as one run, failing when any is missing.
+  Nothing changes until it is set. The GitHub Actions template runs it as matrix jobs when the
+  repository variable `PHP_QA_CI_INFECTION_SHARDS` is 2 or more: copy the new template to your
+  `.github/workflows/qa.yml`.
 - **The phpunit lane says when the project root has no PHPUnit configuration**, so a bare
   `phpunit` run would ignore the one `qa` uses, and prints the command that adds it.
+
+### Fixed
+
+- **The shipped workflow's `coverage-report` job skips a documentation-only change**, as the
+  other jobs do.
+- **`rules` lists a project's own PHPStan rules with their identifiers**, summaries and pages from
+  the indexes in `qaConfig/rule-docs.json`, including a rule whose identifier constant is named
+  only in its `identifier(self::…)` call.
 
 ## 85.29.0 — 2026-12-31
 

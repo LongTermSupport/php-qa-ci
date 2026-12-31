@@ -93,6 +93,20 @@ final readonly class VacuousKillDetector
     }
 
     /**
+     * The same judgement always carrying the counts Infection scores from, for
+     * a run whose scores are added to other runs'.
+     *
+     * @throws JsonException
+     */
+    public function scored(string $jsonLog): KillJudgementDto
+    {
+        $judgement = $this->find($jsonLog);
+        $log       = \Safe\json_decode($jsonLog, true, flags: \JSON_THROW_ON_ERROR);
+
+        return $this->withCounts($judgement->judged, \is_array($log) ? ($log['stats'] ?? null) : null, ...$judgement->vacuous);
+    }
+
+    /**
      * Some kills ran no test and some did, so the verdict may rest on the
      * vacuous ones: the judgement carries the counts Infection scores from.
      * Detected is every kill, error and timeout, unless the run counted

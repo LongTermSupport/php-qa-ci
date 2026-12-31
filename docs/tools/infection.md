@@ -375,6 +375,22 @@ export useInfection=0
 vendor/bin/qa
 ```
 
+## Splitting a run across jobs
+
+A run too long for one job is split: each job sets `infectionShard=<shard>/<shards>` (such as
+`2/4`) and runs `qa -t infection`. The shard lists every mutant of the run with a dry run, takes
+every n-th of their sorted ids, runs those with no score floor and writes
+`var/qa/infection-shard/shard-<shard>-of-<shards>.json`. With every report in one directory,
+`vendor/bin/infection-combine <directory> <shards>` scores them as one run against the same
+floors. It fails when a shard left no report, when the shards did not list the same mutants, or
+when their shares do not add up to that list. A shard removes its earlier report as it starts.
+Run the combine step only on the reports of one run whose shard jobs all succeeded. A config that sets
+`maxTimeouts` cannot be split, since no single shard sees every timeout.
+
+The shipped GitHub Actions template does this when the repository variable
+`PHP_QA_CI_INFECTION_SHARDS` is 2 or more; see "SPLITTING INFECTION" in
+[the template](../../templates/github-actions/php-qa-ci.yml).
+
 ## How the lane runs
 
 The lane is `LTS\PHPQA\Pipeline\Lane\InfectionTool` (identifier `phpqaci.infection`). Its pure parts are split out under `Lane/Infection/`: `InfectionDiffBaseResolver` (the auto-mode decision), `InfectionDiffFilter` and `TestSourceMirror` (the changed-file list from `git diff`), `InfectionFullRunTriggers` (the files that force a full run), `CommentOnlyChange` (the token comparison), `InfectionSourceScope` (whether Infection collects a file from the config's `source`), `PreloadedSourceFinder` (which loaded files Infection mutates) and `InfectionArguments` (the argv for the full and diff lanes), all unit-tested without a real process. `AutoloadIncludedFilesProbe` runs `bin/autoload-included-files`.
