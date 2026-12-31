@@ -19,10 +19,11 @@ turns that runtime error into a build failure.
   after the shipped linting lanes (see [Platform Detection](../platform-detection.md)).
 - It is a platform lane, so it has no `-t` token and runs only as part of the full pipeline or
   the linting phase (`vendor/bin/qa -t allLints`).
-- The lane first lists the console's commands (`bin/console`, output captured) and skips with
-  "Twig Lint not found in bin/console, skipping" when no `lint:twig` command is registered.
-- It also skips with "Twig Not Installed, nothing to do" when `vendor/symfony/twig-bundle` is
-  not a directory.
+- It skips with "Twig Not Installed, nothing to do" when `vendor/symfony/twig-bundle` is not a
+  directory.
+- It then lists the console's commands (`bin/console`, output captured) and skips with
+  "Twig Lint not found in bin/console, skipping" when no `lint:twig` command is registered. A
+  console that cannot list its commands (a container that does not boot) fails the lane.
 - It skips loudly, with the reason "no template directory of its own", when no configured
   directory exists or every one resolves under the project's `vendor/`; a path under `vendor/`
   is never linted and `lint:twig` never runs on a missing path (see
