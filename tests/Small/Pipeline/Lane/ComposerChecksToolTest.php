@@ -42,6 +42,8 @@ use PHPUnit\Framework\TestCase;
 #[UsesClass(\LTS\PHPQA\Pipeline\Lane\ComposerChecks\RedundantSuggestDetector::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Lane\ComposerChecks\CooldownPolicyChecker::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Lane\ComposerChecks\CooldownReport::class)]
+#[UsesClass(\LTS\PHPQA\Pipeline\Lane\ComposerChecks\AuditIgnoreExpiryChecker::class)]
+#[UsesClass(\LTS\PHPQA\Pipeline\Lane\ComposerChecks\Dto\AuditIgnoreReportDto::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Lock\SystemClock::class)]
 #[UsesClass(\LTS\PHPQA\Helper::class)]
 #[UsesClass(\LTS\PHPQA\Changelog\ReleaseVersionPolicy::class)]
@@ -226,9 +228,50 @@ final class ComposerChecksToolTest extends TestCase
         self::assertSame('composer audit found advisories or could not run (exit 1)', $result->summary);
         self::assertCount(3, $this->factory->processes->specs, 'nothing after the audit runs');
         self::assertStringContainsString('composer update <vendor/package> --with-all-dependencies', $printed);
-        self::assertStringContainsString('config.audit.ignore', $printed);
+        self::assertStringContainsString('config.policy.advisories.ignore-id', $printed);
         self::assertStringContainsString('withComposerAudit(false)', $printed);
         self::assertStringContainsString(ComposerChecksTool::IDENTIFIER, $printed);
+    }
+
+    #[Test]
+    public function anExpiredAdvisoryExceptionFailsTheLaneBeforeTheAudit(): void
+    {
+        $this->writeException('expires:2000-01-01; waits for a major upgrade');
+        $this->factory->processes->willSucceed()->willSucceed(self::MODERN);
+
+        $result  = $this->tool()->run($this->factory->context());
+        $printed = $this->factory->output->fetch();
+
+        self::assertSame(ToolOutcomeEnum::Failed, $result->outcome);
+        self::assertSame('1 advisory exception(s) without a current expiry', $result->summary);
+        self::assertCount(2, $this->factory->processes->specs, 'nothing after the expiry check runs');
+        self::assertStringContainsString('config.audit.ignore: CVE-2000-1: the exception expired on 2000-01-01', $printed);
+        self::assertStringContainsString(ComposerChecksTool::IDENTIFIER, $printed);
+    }
+
+    #[Test]
+    public function anExpiredAdvisoryExceptionFailsTheLaneWithTheAuditSwitchedOff(): void
+    {
+        $this->writeException('expires:2000-01-01; waits for a major upgrade');
+        $this->factory->processes->willSucceed()->willSucceed(self::MODERN);
+
+        $config = $this->factory->builder()->withComposerAudit(false)->build();
+        $result = $this->tool()->run($this->factory->context($config));
+
+        self::assertSame(ToolOutcomeEnum::Failed, $result->outcome);
+        self::assertSame('1 advisory exception(s) without a current expiry', $result->summary);
+    }
+
+    #[Test]
+    public function anAdvisoryExceptionStillInForcePasses(): void
+    {
+        $this->writeException('expires:2999-12-31; waits for a major upgrade');
+        $this->factory->processes->willSucceed()->willSucceed(self::MODERN)->willSucceed()->willSucceed()->willSucceed();
+
+        $result = $this->tool()->run($this->factory->context());
+
+        self::assertSame(ToolOutcomeEnum::Passed, $result->outcome);
+        self::assertStringNotContainsString('advisories without a current expiry', $this->factory->output->fetch());
     }
 
     #[Test]
@@ -378,7 +421,7 @@ final class ComposerChecksToolTest extends TestCase
                   - Update the affected package to a patched release and commit composer.lock:
                         composer update <vendor/package> --with-all-dependencies
                   - If no patched release exists yet, pin an explicit exception in composer.json
-                    under config.audit.ignore with the advisory id and a comment saying why.
+                    under config.policy.advisories.ignore-id: the advisory id, and "expires:YYYY-MM-DD; why".
                   - An abandoned package is reported, not failed: plan its replacement.
                   - Offline builds: ->withComposerAudit(false) in qaConfig/qa.php, or
                     useComposerAudit=0 for one run.
@@ -474,6 +517,21 @@ final class ComposerChecksToolTest extends TestCase
         } finally {
             \Safe\putenv(false === $path ? 'PATH' : 'PATH=' . $path);
         }
+    }
+
+    /** The compliant manifest, with one advisory ignored for the reason given. */
+    private function writeException(string $reason): void
+    {
+        $this->factory->project->write(self::COMPOSER_FILE, \sprintf(<<<'JSON'
+            {
+              "name": "fixture/ctx",
+              "type": "project",
+              "config": {
+                "policy": { "cooldown": { "period": "7 days", "ignore": { "fixture/*": "our own packages are released by us" } } },
+                "audit": { "ignore": { "CVE-2000-1": "%s" } }
+              }
+            }
+            JSON, $reason));
     }
 
     /** A step heading as the lane prints it: two blank lines, the title, the rule and a blank line. */
