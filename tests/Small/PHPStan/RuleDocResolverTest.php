@@ -58,6 +58,8 @@ final class RuleDocResolverTest extends TestCase
     /** Where a project declares its own indexes, relative to the project root. */
     private const string DECLARATION = 'qaConfig/rule-docs.json';
 
+    private const string ONE_INDEX = '{"indexes": ["rules.md"]}';
+
     /** Where the resolver reads this package's own index, relative to the library root. */
     private const string OWN_INDEX = 'docs/phpstan-rules/README.md';
 
@@ -188,7 +190,7 @@ final class RuleDocResolverTest extends TestCase
     public function aProjectRowCannotShadowAShippedIdentifier(): void
     {
         $project = $this->project(
-            '{"indexes": ["rules.md"]}',
+            self::ONE_INDEX,
             ['rules.md' => '| `' . ForbidEmptyCatchBlockRule::IDENTIFIER . "` | `ShadowRule` | A project row claiming a shipped identifier |\n"],
         );
 
@@ -240,7 +242,7 @@ final class RuleDocResolverTest extends TestCase
     #[Test]
     public function aSoundDeclarationAndAProjectWithNoneHaveNoProblems(): void
     {
-        $project = $this->project('{"indexes": ["rules.md"]}', ['rules.md' => '']);
+        $project = $this->project(self::ONE_INDEX, ['rules.md' => '']);
 
         self::assertSame([], new RuleDocResolver(self::REPO_ROOT, $project->path)->declarationProblems());
         self::assertSame([], $this->resolver()->declarationProblems());
@@ -279,7 +281,7 @@ final class RuleDocResolverTest extends TestCase
     public function anIndentedHeaderIsReadAndAShortRowFallsBackToItsLastCell(): void
     {
         $project = $this->project(
-            '{"indexes": ["rules.md"]}',
+            self::ONE_INDEX,
             ['rules.md' => "  | Identifier | Rule class | Summary | Origin |\n"
                 . "  | --- | --- | --- | --- |\n"
                 . "| `fixtureApp.indented` | `IndentedRule` | The summary column | Plan 00009 |\n"
