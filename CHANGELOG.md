@@ -32,6 +32,9 @@ the release and its tag. The full rules are in
 
 ### Added
 
+- **An Infection run can be split across jobs.** `infectionShard=2/4` judges one share of the
+  mutants, and `infection-combine` scores the shares as one run, failing when any is missing.
+  Nothing changes until it is set.
 - **The phpunit lane says when the project root has no PHPUnit configuration**, so a bare
   `phpunit` run would ignore the one `qa` uses, and prints the command that adds it.
 

@@ -70,6 +70,10 @@ use PHPUnit\Framework\TestCase;
 #[UsesClass(ToolContext::class)]
 #[UsesClass(\LTS\PHPQA\Changelog\ReleaseVersionPolicy::class)]
 #[UsesClass(\LTS\PHPQA\Filesystem\DirectoryTree::class)]
+#[UsesClass(\LTS\PHPQA\Pipeline\Lane\Infection\ShardedInfectionRun::class)]
+#[UsesClass(\LTS\PHPQA\Pipeline\Lane\Infection\MutantListing::class)]
+#[UsesClass(\LTS\PHPQA\Pipeline\Lane\Infection\Dto\InfectionShardDto::class)]
+#[UsesClass(\LTS\PHPQA\Pipeline\Lane\Infection\Dto\ShardReportDto::class)]
 #[Small]
 #[UsesClass(\LTS\PHPQA\ComposerPlugin\ChildExit::class)]
 final class InfectionToolTest extends TestCase
@@ -1435,6 +1439,43 @@ final class InfectionToolTest extends TestCase
     }
 
     #[Test]
+    public function aShardSettingThatIsNotAShardCrashesBeforeAnythingRuns(): void
+    {
+        $result = $this->tool(env: ['infectionShard' => '3/2'])->run($this->context($this->factory->builder(env: self::FLOORS)));
+
+        self::assertSame(ToolOutcomeEnum::Crashed, $result->outcome);
+        self::assertSame([], $this->factory->processes->specs);
+        self::assertStringContainsString('infectionShard names shard 3 of 2', $this->factory->output->fetch());
+    }
+
+    #[Test]
+    public function aShardListsThenRunsWithNoFloorAndReports(): void
+    {
+        $this->factory->project->write(self::COVERAGE_XML_INDEX_XML, self::MINIMAL_XML);
+        $listing = fn (ProcessSpecDto $spec): ProcessResultDto => $this->infection()($spec);
+        $this->factory->processes->willRun($listing);
+
+        // The stand-in's entries carry no id, so the listing is refused: the shard reached it.
+        $result = $this->tool(env: ['infectionShard' => '1/2'])->run($this->context($this->factory->builder(env: self::FLOORS)));
+
+        self::assertSame(ToolOutcomeEnum::Crashed, $result->outcome);
+        $command = $this->factory->processes->lastSpec()->command;
+        self::assertContains('--dry-run', $command);
+        self::assertNotContains(self::FULL_FLOOR_ARG, $command);
+    }
+
+    #[Test]
+    public function aShardWithNothingToMutateStillReports(): void
+    {
+        $this->factory->processes->willSucceed('')->willSucceed('');
+
+        $result = $this->tool(env: ['infectionShard' => '2/2'])->run($this->context($this->diffBuilder()));
+
+        self::assertSame(ToolOutcomeEnum::Skipped, $result->outcome);
+        self::assertFileExists($this->root . '/var/qa/infection-shard/shard-2-of-2.json');
+    }
+
+    #[Test]
     public function anEmptyDiffSkips(): void
     {
         $this->factory->project->write(self::COVERAGE_XML_INDEX_XML, self::MINIMAL_XML);
@@ -1737,13 +1778,14 @@ final class InfectionToolTest extends TestCase
      * An environment-free lane, so a GITHUB_BASE_REF in the test runner's own environment cannot steer it.
      * Its autoloader probe answers $included (by default only a vendor file) without running anything.
      *
-     * @param list<string>|string $included
+     * @param list<string>|string   $included
+     * @param array<string, string> $env
      */
-    private function tool(array|string $included = ['/project/vendor/autoload.php']): InfectionTool
+    private function tool(array|string $included = ['/project/vendor/autoload.php'], array $env = []): InfectionTool
     {
         $this->probe = new FakeIncludedFilesProbe($included);
 
-        return new InfectionTool(environment: new EnvironmentReader([]), includedFiles: $this->probe);
+        return new InfectionTool(environment: new EnvironmentReader($env), includedFiles: $this->probe);
     }
 
     /**

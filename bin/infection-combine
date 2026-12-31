@@ -1,0 +1,25 @@
+#!/usr/bin/env php
+<?php declare(strict_types=1);
+
+/*
+ * Scores the shard reports of a split Infection run as one run
+ * (LTS\PHPQA\Pipeline\Lane\Infection\ShardCombiner).
+ *
+ *   bin/infection-combine <directory of shard reports> <number of shards>
+ *
+ * Exit 0 when every shard reported and the whole run meets its floors, 1 when
+ * not, 2 on a usage error.
+ */
+
+require __DIR__.'/bootstrap.php';
+
+if (3 !== $argc || !ctype_digit($argv[2]) || (int)$argv[2] < 1) {
+    fwrite(STDERR, "usage: infection-combine <report directory> <number of shards>\n");
+    exit(2);
+}
+
+exit(new \LTS\PHPQA\Pipeline\Lane\Infection\ShardCombiner()->combine(
+    new \Symfony\Component\Console\Output\StreamOutput(STDOUT),
+    $argv[1],
+    (int)$argv[2],
+));
