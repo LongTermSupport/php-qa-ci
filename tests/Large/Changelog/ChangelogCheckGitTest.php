@@ -110,6 +110,20 @@ final class ChangelogCheckGitTest extends TestCase
         self::assertSame('1 watched file changed; recorded by 1 new "## Unreleased" entry.', $passed->report[2]);
     }
 
+    /** With no tag the release range has nothing to start from; the branch's own range still decides. */
+    #[Test]
+    public function aCloneWithNoReleaseTagJudgesTheBranchAndSaysTheReleaseRangeWasNot(): void
+    {
+        $this->sandbox->git(self::TAG, '-d', self::FIRST_RELEASE);
+        $this->sandbox->commit(self::SOURCE, self::CHANGED_SOURCE);
+        $this->sandbox->commit(self::CHANGELOG_FILE, self::WITH_FIX);
+
+        $result = $this->check();
+
+        self::assertSame([], $result->problems, implode("\n", $result->problems));
+        self::assertStringContainsString('Release range not judged here: ', implode("\n", $result->report));
+    }
+
     #[Test]
     public function anUncommittedChangeIsJudgedToo(): void
     {
