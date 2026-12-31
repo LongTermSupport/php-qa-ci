@@ -137,10 +137,12 @@ two `global-ignoreSourceCodeByRegex` entries. Infection matches an entry as `^-\
 against the mutant's diff, so it sees one removed line and the few lines after it:
 
 - `#\[\s*[A-Za-z].*` ignores a mutated line that opens an attribute;
-- `.*(?=(?:\n[ +][^\n;{}]*){0,3}?\n[ +]\s*\)\])` ignores a mutated continuation line of a
-  multi-line attribute: a line followed, within the diff's three lines of context and with no
-  `;`, `{` or `}` between, by a line that closes the attribute (`)]`). An attribute whose
-  mutated argument sits more than three lines above its closing `)]` is not ignored.
+- `.*(?=(?:\n[ +][^\n;{}]*){0,3}?\n[ +]\s*\)\](?=[ \t]*$|[ \t]*//|[ \t]+(?:\??[A-Za-z\\]|[$&]|\.\.\.)))`
+  ignores a mutated continuation line of a multi-line attribute: a line followed, within the
+  diff's three lines of context and with no `;`, `{` or `}` between, by a line that closes the
+  attribute. That is a `)]` followed by nothing, a comment or a declaration, so an array that
+  closes on a call (`)];`, `)],`) hides nothing. An attribute whose mutated argument sits more
+  than three lines above its closing `)]` is not ignored.
 
 A project that overrides `infection.json` copies both entries to keep this.
 
