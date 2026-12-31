@@ -112,6 +112,84 @@ final class Psr4ValidatorTest extends TestCase
         }
     }
 
+    /** The autoloader follows a symlinked directory, so its files are checked under the path that names them. */
+    public function testAFileInASymlinkedDirectoryIsChecked(): void
+    {
+        $project = TempDir::create('phpqa-psr4-symlinked-dir');
+
+        try {
+            $project->write(self::COMPOSER_FILE, self::PROBE_PSR4);
+            $project->write('shared/Thing.php', "<?php\n\nnamespace Elsewhere;\n\nfinal class Thing\n{\n}\n");
+            $project->write('src/Real.php', "<?php\n\nnamespace Probe;\n\nfinal class Real\n{\n}\n");
+            \Safe\symlink('../shared', $project->path . '/src/Shared');
+            $validator = new Psr4Validator([], $project->path, Helper::getComposerJsonDecoded($project->path . self::COMPOSER_JSON));
+
+            $errors = $validator->main();
+
+            self::assertSame(
+                [
+                    'Probe\\' => [
+                        [
+                            'fileInfo'          => \Safe\realpath($project->path) . '/shared/Thing.php',
+                            'expectedNamespace' => 'Probe\Shared',
+                            'actualNamespace'   => 'Elsewhere',
+                        ],
+                    ],
+                ],
+                $errors['PSR-4 Errors:'] ?? null,
+            );
+        } finally {
+            $project->remove();
+        }
+    }
+
+    /** Links back into their own ancestors, directly or through each other, are walked once. */
+    public function testSymlinkLoopsEndTheWalk(): void
+    {
+        $project = TempDir::create('phpqa-psr4-symlink-loop');
+
+        try {
+            $project->write(self::COMPOSER_FILE, self::PROBE_PSR4);
+            $project->write('src/A/One.php', "<?php\n\nnamespace Probe\\A;\n\nfinal class One\n{\n}\n");
+            $project->write('src/B/Two.php', "<?php\n\nnamespace Probe\\B;\n\nfinal class Two\n{\n}\n");
+            \Safe\symlink('.', $project->path . '/src/A/Self');
+            \Safe\symlink('../B', $project->path . '/src/A/ToB');
+            \Safe\symlink('../A', $project->path . '/src/B/ToA');
+            $validator = new Psr4Validator([], $project->path, Helper::getComposerJsonDecoded($project->path . self::COMPOSER_JSON));
+
+            $errors = $validator->main();
+
+            // Only the two files seen through the other's link disagree with their path.
+            self::assertArrayHasKey('PSR-4 Errors:', $errors);
+            self::assertCount(2, $errors['PSR-4 Errors:']['Probe\\'] ?? []);
+        } finally {
+            $project->remove();
+        }
+    }
+
+    /** The shipped pattern names the fixture directories, not every test whose name starts the same. */
+    public function testShippedDefaultIgnoreListSkipsAssetDirectoriesOnly(): void
+    {
+        $project = TempDir::create('phpqa-psr4-assets');
+
+        try {
+            $project->write(self::COMPOSER_FILE, '{"autoload-dev": {"psr-4": {"Probe\\\": "tests/"}}}');
+            $wrong = "<?php\n\nnamespace Elsewhere;\n";
+            $project->write('tests/Asset/Fixture.php', $wrong);
+            $project->write('tests/Assets/Fixture.php', $wrong);
+            $project->write('tests/AssetManagerTest.php', $wrong);
+            $validator = new Psr4Validator($this->loadShippedDefaultIgnoreList(), $project->path, Helper::getComposerJsonDecoded($project->path . self::COMPOSER_JSON));
+            $root      = \Safe\realpath($project->path);
+
+            $errors = $validator->main();
+
+            self::assertSame([$root . '/tests/Asset/Fixture.php', $root . '/tests/Assets/Fixture.php'], $errors['Ignored Files:'] ?? null);
+            self::assertArrayHasKey('PSR-4 Errors:', $errors);
+        } finally {
+            $project->remove();
+        }
+    }
+
     public function testItFindsErrorsAndThrowsAnExceptionOnAnInvalidProject(): void
     {
         $assetsPath  = __DIR__ . '/../assets/psr4/projectInValid/';
