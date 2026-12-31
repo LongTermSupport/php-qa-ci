@@ -25,6 +25,8 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+## 85.31.0 — 2026-12-31
+
 ### Changed — breaking
 
 - **`composerChecks` fails on an ignored security advisory that has no expiry date, or an expired
