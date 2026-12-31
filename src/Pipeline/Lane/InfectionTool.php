@@ -13,6 +13,7 @@ use LTS\PHPQA\Pipeline\Config\EnvironmentReader;
 use LTS\PHPQA\Pipeline\Config\IgnoredPaths;
 use LTS\PHPQA\Pipeline\Lane\Infection\AutoloadIncludedFilesProbe;
 use LTS\PHPQA\Pipeline\Lane\Infection\Dto\InfectionDiffFilterDto;
+use LTS\PHPQA\Pipeline\Lane\Infection\Dto\InfectionShardDto;
 use LTS\PHPQA\Pipeline\Lane\Infection\Dto\KillJudgementDto;
 use LTS\PHPQA\Pipeline\Lane\Infection\Dto\VacuousKillDto;
 use LTS\PHPQA\Pipeline\Lane\Infection\IgnoredPathsInfectionConfig;
@@ -23,12 +24,14 @@ use LTS\PHPQA\Pipeline\Lane\Infection\InfectionDiffFilter;
 use LTS\PHPQA\Pipeline\Lane\Infection\InfectionFullRunTriggers;
 use LTS\PHPQA\Pipeline\Lane\Infection\InfectionSourceScope;
 use LTS\PHPQA\Pipeline\Lane\Infection\PreloadedSourceFinder;
+use LTS\PHPQA\Pipeline\Lane\Infection\ShardedInfectionRun;
 use LTS\PHPQA\Pipeline\Lane\Infection\VacuousKillDetector;
 use LTS\PHPQA\Pipeline\Process\Dto\ProcessResultDto;
 use LTS\PHPQA\Pipeline\Process\Dto\ProcessSpecDto;
 use LTS\PHPQA\Pipeline\Tool\Dto\ToolResultDto;
 use LTS\PHPQA\Pipeline\Tool\ToolContext;
 use LTS\PHPQA\Pipeline\Tool\ToolInterface;
+use LTS\PHPQA\Pipeline\Tool\ToolOutcomeEnum;
 
 /**
  * Mutation testing: does the test suite kill injected faults? Self-contained
@@ -99,6 +102,7 @@ final readonly class InfectionTool implements ToolInterface
         private IncludedFilesProbeInterface $includedFiles = new AutoloadIncludedFilesProbe(),
         private PreloadedSourceFinder $preloadedSource = new PreloadedSourceFinder(),
         private InfectionSourceScope $sourceScope = new InfectionSourceScope(),
+        private ?ShardedInfectionRun $sharded = null,
     ) {
     }
 
@@ -118,6 +122,22 @@ final readonly class InfectionTool implements ToolInterface
         $paths   = $config->paths;
         $options = $config->infection;
 
+        $environment = $this->environment ?? new EnvironmentReader(EnvironmentReader::fromProcess());
+
+        try {
+            $setting = $environment->string('infectionShard');
+            $shard   = null === $setting ? null : InfectionShardDto::fromString($setting);
+        } catch (InvalidArgumentException $invalidArgumentException) {
+            $context->writeln('Infection: ' . $invalidArgumentException->getMessage() . '.');
+            $context->writeIdentifier(self::IDENTIFIER);
+
+            return ToolResultDto::crashed('infectionShard is not a shard');
+        }
+
+        if ($shard instanceof InfectionShardDto) {
+            ($this->sharded ?? new ShardedInfectionRun())->discardReport($context, $shard);
+        }
+
         if ($options->floorsUnenforceable) {
             $context->writeln('Infection: no coverage driver (pcov or Xdebug) is loaded, so the mutation floors this project set cannot be enforced. Load a driver, or turn the check off with phpUnitCoverage=0 or useInfection=0.');
 
@@ -132,24 +152,19 @@ final readonly class InfectionTool implements ToolInterface
 
         $runConfig = $this->runConfig($context);
         if ($runConfig instanceof ToolResultDto) {
-            return $runConfig;
+            return $this->reportNothingToMutate($context, $shard, $runConfig);
         }
 
         [$configPath, $jsonLog, $source] = $runConfig;
 
-        $base = $this->diffBaseResolver->resolve(
-            $options,
-            $context->processes,
-            $paths->projectRoot,
-            $this->environment ?? new EnvironmentReader(EnvironmentReader::fromProcess()),
-        );
+        $base = $this->diffBaseResolver->resolve($options, $context->processes, $paths->projectRoot, $environment);
         $context->writeln($base->description);
 
         $positionalPaths = [];
         if (null !== $base->ref) {
             $scope = $this->resolveDiffScope($context, $base->ref, $base->strict, $source);
             if ($scope instanceof ToolResultDto) {
-                return $scope;
+                return $this->reportNothingToMutate($context, $shard, $scope);
             }
 
             $positionalPaths = $scope;
@@ -176,19 +191,24 @@ final readonly class InfectionTool implements ToolInterface
             \Safe\unlink($jsonLog);
         }
 
-        $result = $context->processes->run($context->php->specWithoutXdebug(
+        $infect = static fn (array $arguments): ProcessResultDto => $context->processes->run($context->php->specWithoutXdebug(
             $paths->pharDir . '/infection.phar',
-            $args,
+            array_values(array_filter($arguments, \is_string(...))),
             $paths->projectRoot,
             [],
             true,
             lowPriority: true,
             timeout: ProcessSpecDto::TEST_SUITE_TIMEOUT_SECONDS,
         ));
+        [$minMsi, $minCoveredMsi] = [] === $positionalPaths
+            ? [$options->minMsi, $options->minCoveredMsi]
+            : [$options->diffCoveredMsi, $options->diffCoveredMsi];
+        if ($shard instanceof InfectionShardDto) {
+            return ($this->sharded ?? new ShardedInfectionRun())->run($context, $shard, $infect, $configPath, $jsonLog, $minMsi, $minCoveredMsi, [] !== $positionalPaths, ...$args);
+        }
 
-        $kills = [] === $positionalPaths
-            ? $this->judgeKills($context, $jsonLog, $result, $options->minMsi, $options->minCoveredMsi)
-            : $this->judgeKills($context, $jsonLog, $result, $options->diffCoveredMsi, $options->diffCoveredMsi);
+        $result = $infect($args);
+        $kills  = $this->judgeKills($context, $jsonLog, $result, $minMsi, $minCoveredMsi);
         if ($kills instanceof ToolResultDto) {
             return $kills;
         }
@@ -200,6 +220,17 @@ final readonly class InfectionTool implements ToolInterface
         $context->writeIdentifier(self::IDENTIFIER);
 
         return ToolResultDto::failed(\sprintf('Infection failed (%s)', $result->describeExit()));
+    }
+
+    /** A shard of a run with nothing to mutate still writes its report, which the combine step requires. */
+    private function reportNothingToMutate(ToolContext $context, ?InfectionShardDto $shard, ToolResultDto $result): ToolResultDto
+    {
+        if ($shard instanceof InfectionShardDto && ToolOutcomeEnum::Skipped === $result->outcome) {
+            $floor = $context->config->infection->diffCoveredMsi;
+            ($this->sharded ?? new ShardedInfectionRun())->nothingToMutate($context, $shard, $floor, $floor);
+        }
+
+        return $result;
     }
 
     /**
