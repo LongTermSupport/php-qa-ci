@@ -25,13 +25,16 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
-## 85.28.0 — 2026-12-31
-
 ### Changed — breaking
 
 - **`phpqaci.versionPins` reads a `run` command folded over lines, and can newly fail a run that
   passed.** `composer` and `install` on separate lines of a `run: >` block went unseen by the
   base-gate check.
+
+## 85.28.0 — 2026-12-31
+
+### Changed — breaking
+
 - **`phpqaci.markdownLinks` checks directories linked into `docs/`, and can newly fail a run that
   passed.** A broken link behind such a symlink was not reported. A `.mdx` file under `docs/` no
   longer stops the lane.
