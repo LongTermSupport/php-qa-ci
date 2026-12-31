@@ -213,26 +213,21 @@ final readonly class RequireSensitiveParameterAttributeRule implements Rule
             return true;
         }
 
-        if ($type instanceof Identifier) {
-            $name = strtolower($type->name);
-
-            return 'string' === $name || 'mixed' === $name;
+        if ($type instanceof Identifier && 'mixed' === strtolower($type->name)) {
+            return true;
         }
 
-        // ?string is a plausible plaintext value; any other nullable (e.g. ?Foo) is not.
-        if ($type instanceof NullableType) {
-            return $type->type instanceof Identifier && 'string' === strtolower($type->type->name);
-        }
+        // string itself, ?string, or a union holding it such as string|null; not ?Foo.
+        $members = match (true) {
+            $type instanceof NullableType => [$type->type],
+            $type instanceof UnionType    => $type->types,
+            default                       => [$type],
+        };
 
-        // A union with string in it, such as string|null, carries a plaintext string too.
-        if ($type instanceof UnionType) {
-            return array_any(
-                $type->types,
-                static fn (Node $member): bool => $member instanceof Identifier && 'string' === strtolower($member->name),
-            );
-        }
-
-        return false;
+        return array_any(
+            $members,
+            static fn (Node $member): bool => $member instanceof Identifier && 'string' === strtolower($member->name),
+        );
     }
 
     private function hasSensitiveParameterAttribute(Param $param): bool
