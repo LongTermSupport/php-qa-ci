@@ -67,11 +67,11 @@ final class LinksCheckerSymlinkedDocsTest extends TestCase
     /** @return array{int, string} */
     private function check(): array
     {
-        ob_start();
+        \Safe\ob_start();
         try {
             $exit = LinksChecker::main($this->project->path);
         } finally {
-            $output = (string)ob_get_clean();
+            $output = \Safe\ob_get_clean();
         }
 
         return [$exit, $output];
