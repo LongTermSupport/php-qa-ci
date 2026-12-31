@@ -8,11 +8,15 @@ use LTS\PHPQA\PHPStan\Rules\ForbidLooseComparisonRule;
 use LTS\PHPQA\PHPStan\Rules\ForbidMockingFinalClassRule;
 use LTS\PHPQA\PHPStan\Rules\VendoredCodeDetector;
 use PhpParser\Node\Arg;
+use PhpParser\Node\Expr\CallLike;
 use PhpParser\Node\Expr\ClassConstFetch;
+use PhpParser\Node\Expr\FuncCall;
 use PhpParser\Node\Expr\MethodCall;
+use PhpParser\Node\Expr\StaticCall;
 use PhpParser\Node\Expr\Variable;
 use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
+use PhpParser\Node\VariadicPlaceholder;
 use PHPStan\Analyser\CollectedDataEmitter;
 use PHPStan\Analyser\DependencyTracker;
 use PHPStan\Analyser\NodeCallbackInvoker;
@@ -22,6 +26,8 @@ use PHPStan\Testing\RuleTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Medium;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
+use PHPUnit\Framework\TestCase;
 
 /**
  * Drives the rule directly with a real ReflectionProvider (over real, already
@@ -43,15 +49,77 @@ final class ForbidMockingFinalClassRuleTest extends RuleTestCase
 
     private const string CREATE_MOCK = 'createMock';
 
+    private const string CREATE_STUB = 'createStub';
+
+    private const string CLASS_FETCH = 'class';
+
     private const string VARIABLE_THIS = 'this';
 
     // A final class shipped by this project (source lives in src/, not vendor/).
     private const string PROJECT_FINAL = ForbidLooseComparisonRule::class;
 
     #[Test]
-    public function getNodeTypeIsMethodCall(): void
+    public function getNodeTypeCoversEveryKindOfCall(): void
     {
-        self::assertSame(MethodCall::class, $this->getRule()->getNodeType());
+        self::assertSame(CallLike::class, $this->getRule()->getNodeType());
+    }
+
+    /** PHPUnit declares createStub() static, so both forms are ordinary ways to write it. */
+    #[Test]
+    #[TestWith(['self'])]
+    #[TestWith(['static'])]
+    #[TestWith(['parent'])]
+    public function aStaticCreateStubOnAProjectFinalClassIsFlagged(string $on): void
+    {
+        $call = new StaticCall(new Name($on), new Identifier(self::CREATE_STUB), [$this->classArg()]);
+
+        $errors = $this->getRule()->processNode($call, $this->scopeResolvingTo(self::PROJECT_FINAL));
+
+        self::assertCount(1, $errors);
+        self::assertSame(
+            'Do not createStub() final class ' . self::PROJECT_FINAL . '. Create or find an interface for this class, then createStub() the interface instead. '
+            . 'See: Dependency Inversion Principle (SOLID).',
+            $errors[0]->getMessage(),
+        );
+    }
+
+    #[Test]
+    public function aStaticCreateStubOnANamedTestCaseIsFlagged(): void
+    {
+        $call = new StaticCall(new Name('\\' . TestCase::class), new Identifier(self::CREATE_STUB), [$this->classArg()]);
+
+        self::assertCount(1, $this->getRule()->processNode($call, $this->scopeResolvingNames()));
+    }
+
+    /** Every shape that names no class to double, or no method to judge. */
+    #[Test]
+    public function aCallThatNamesNoDoubledClassIsIgnored(): void
+    {
+        $this_  = new Variable(self::VARIABLE_THIS);
+        $mock   = new Identifier(self::CREATE_MOCK);
+        $calls  = [
+            'not a method call'           => new FuncCall(new Name(self::CREATE_MOCK), [$this->classArg()]),
+            'a static call on a value'    => new StaticCall(new Variable('factory'), new Identifier(self::CREATE_STUB), [$this->classArg()]),
+            'a class that is not there'   => new StaticCall(new Name('Acme\No\Such'), new Identifier(self::CREATE_STUB), [$this->classArg()]),
+            'a method named at runtime'   => new MethodCall($this_, new Variable('method'), [$this->classArg()]),
+            'no argument'                 => new MethodCall($this_, $mock),
+            'first-class callable'        => new MethodCall($this_, $mock, [new VariadicPlaceholder()]),
+            'class of a value'            => new MethodCall($this_, $mock, [new Arg(new ClassConstFetch(new Variable('o'), new Identifier(self::CLASS_FETCH)))]),
+            'a constant named at runtime' => new MethodCall($this_, $mock, [new Arg(new ClassConstFetch(new Name(self::PROJECT_FINAL), new Variable('c')))]),
+        ];
+
+        foreach ($calls as $shape => $call) {
+            self::assertSame([], $this->getRule()->processNode($call, $this->scopeResolvingNames()), $shape);
+        }
+    }
+
+    /** A factory of the project's own that happens to share the name builds no PHPUnit double. */
+    #[Test]
+    public function aStaticCreateStubOnAClassThatIsNoTestCaseIsIgnored(): void
+    {
+        $call = new StaticCall(new Name(\PhpParser\Comment::class), new Identifier(self::CREATE_STUB), [$this->classArg()]);
+
+        self::assertSame([], $this->getRule()->processNode($call, $this->scopeResolvingNames()));
     }
 
     #[Test]
@@ -71,7 +139,7 @@ final class ForbidMockingFinalClassRuleTest extends RuleTestCase
     public function createStubOnAProjectFinalClassIsFlagged(): void
     {
         $errors = $this->getRule()->processNode(
-            $this->mockCall('createStub', self::PROJECT_FINAL),
+            $this->mockCall(self::CREATE_STUB, self::PROJECT_FINAL),
             $this->scopeResolvingTo(self::PROJECT_FINAL),
         );
 
@@ -198,9 +266,24 @@ final class ForbidMockingFinalClassRuleTest extends RuleTestCase
 
     private function mockCall(string $method, string $className): MethodCall
     {
-        $fetch = new ClassConstFetch(new Name('\\' . $className), new Identifier('class'));
+        $fetch = new ClassConstFetch(new Name('\\' . $className), new Identifier(self::CLASS_FETCH));
 
         return new MethodCall(new Variable(self::VARIABLE_THIS), new Identifier($method), [new Arg($fetch)]);
+    }
+
+    /** `<the project's final class>::class`, as an argument. */
+    private function classArg(): Arg
+    {
+        return new Arg(new ClassConstFetch(new Name('\\' . self::PROJECT_FINAL), new Identifier(self::CLASS_FETCH)));
+    }
+
+    /** A scope that resolves every name to itself. */
+    private function scopeResolvingNames(): CollectedDataEmitter&DependencyTracker&NodeCallbackInvoker&Scope
+    {
+        $scope = self::scopeStub();
+        $scope->method('resolveName')->willReturnCallback(static fn (Name $name): string => $name->toString());
+
+        return $scope;
     }
 
     private function scopeResolvingTo(string $className): CollectedDataEmitter&DependencyTracker&NodeCallbackInvoker&Scope
