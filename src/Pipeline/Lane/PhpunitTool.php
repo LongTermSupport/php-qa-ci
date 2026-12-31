@@ -201,10 +201,13 @@ final readonly class PhpunitTool implements ToolInterface
             $context->writeln('');
             $context->writeln('PHPUnit Crashed');
             $context->writeln('');
-            $context->writeln('Running again with Debug mode...');
-            $context->writeln('');
-            $context->writeln('');
-            $context->php->withoutXdebug($phpunitBinary, [$paths->testsDir, '--debug'], $paths->projectRoot, ['qaQuickTests' => $env['phpUnitQuickTests']], timeout: ProcessSpecDto::TEST_SUITE_TIMEOUT_SECONDS);
+            if (!$result->timedOut) {
+                $context->writeln('Running again with Debug mode...');
+                $context->writeln('');
+                $context->writeln('');
+                $context->php->withoutXdebug($phpunitBinary, [$paths->testsDir, '--debug'], $paths->projectRoot, ['qaQuickTests' => $env['phpUnitQuickTests']], timeout: ProcessSpecDto::TEST_SUITE_TIMEOUT_SECONDS);
+            }
+
             $context->writeIdentifier(self::IDENTIFIER);
 
             return ToolResultDto::crashed(\sprintf('PHPUnit crashed (%s)', $result->describeExit()));

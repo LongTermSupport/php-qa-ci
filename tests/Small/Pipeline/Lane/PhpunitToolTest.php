@@ -8,6 +8,7 @@ use LTS\PHPQA\Pipeline\Config\CoverageDriverEnum;
 use LTS\PHPQA\Pipeline\Config\QaConfigBuilder;
 use LTS\PHPQA\Pipeline\Lane\Phpunit\PhpunitArguments;
 use LTS\PHPQA\Pipeline\Lane\PhpunitTool;
+use LTS\PHPQA\Pipeline\Process\Dto\ProcessResultDto;
 use LTS\PHPQA\Pipeline\Tool\ToolContext;
 use LTS\PHPQA\Pipeline\Tool\ToolOutcomeEnum;
 use LTS\PHPQA\Tests\Support\ContextFactory;
@@ -36,7 +37,7 @@ use PHPUnit\Framework\TestCase;
 #[UsesClass(\LTS\PHPQA\Pipeline\Config\EnvironmentReader::class)]
 #[UsesClass(QaConfigBuilder::class)]
 #[UsesClass(CoverageDriverEnum::class)]
-#[UsesClass(\LTS\PHPQA\Pipeline\Process\Dto\ProcessResultDto::class)]
+#[UsesClass(ProcessResultDto::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Process\Dto\ProcessSpecDto::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Process\LogArchiver::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Process\PhpInvoker::class)]
@@ -460,6 +461,19 @@ final class PhpunitToolTest extends TestCase
             $debug->command,
         );
         self::assertSame(['qaQuickTests' => '0', ...self::XDEBUG_OFF], $debug->env);
+    }
+
+    /** A suite stopped at its time limit is not run again in debug mode, which would wait as long once more. */
+    #[Test]
+    public function aSuiteStoppedAtItsTimeLimitIsNotRunAgain(): void
+    {
+        $this->factory->project->write(self::PHPUNIT_LOGS_PHPUNIT_JUNIT_XML, self::JUNIT_WITH_TESTS);
+        $this->factory->processes->willSucceed(self::VERSION_LINE)->willReturn(new ProcessResultDto(137, '', '', \SIGKILL, true));
+
+        $result = new PhpunitTool()->run($this->context($this->factory->builder()));
+
+        self::assertSame(ToolOutcomeEnum::Crashed, $result->outcome);
+        self::assertCount(2, $this->factory->processes->specs);
     }
 
     #[Test]

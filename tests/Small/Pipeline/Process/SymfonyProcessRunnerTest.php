@@ -23,6 +23,7 @@ use RuntimeException;
 use Symfony\Component\Console\Output\BufferedOutput;
 use Symfony\Component\Console\Output\NullOutput;
 use Symfony\Component\Process\Exception\ProcessSignaledException;
+use Symfony\Component\Process\Exception\ProcessTimedOutException;
 
 /**
  * @internal
@@ -255,6 +256,7 @@ final class SymfonyProcessRunnerTest extends TestCase
         $result = new SymfonyProcessRunner($output, new RunningProcesses(), $signalled)->run($spec);
 
         self::assertSame(137, $result->exitCode);
+        self::assertTrue($result->timedOut);
         self::assertEquals([new SignalledChildDto($spec->commandLine(), \SIGKILL, timeLimit: 0.2)], $signalled->take());
         self::assertStringContainsString('was still running after its time limit of 0.2 seconds', $output->fetch());
     }
@@ -268,6 +270,21 @@ final class SymfonyProcessRunnerTest extends TestCase
         $this->expectExceptionMessageIsOrContains('time limit');
 
         new SymfonyProcessRunner(new NullOutput(), new RunningProcesses())->run($spec);
+    }
+
+    /** A caller with its own answer for a slow command gets the exception, and no lane is marked crashed. */
+    #[Test]
+    public function aCallerThatHandlesTheTimeoutGetsTheExceptionAndNothingIsRecorded(): void
+    {
+        $signalled = new SignalledChildren();
+        $spec      = new ProcessSpecDto(self::HANG, \Safe\getcwd(), timeout: 0.2, streamOutput: false, callerHandlesTimeout: true);
+
+        try {
+            new SymfonyProcessRunner(new NullOutput(), new RunningProcesses(), $signalled)->run($spec);
+            self::fail('the caller must hear of the timeout');
+        } catch (ProcessTimedOutException) {
+            self::assertSame([], $signalled->take());
+        }
     }
 
     /** A command whose caller names no limit still has one. */

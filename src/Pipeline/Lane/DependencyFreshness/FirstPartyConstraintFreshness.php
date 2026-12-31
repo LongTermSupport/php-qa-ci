@@ -142,7 +142,7 @@ final readonly class FirstPartyConstraintFreshness
         );
 
         try {
-            $result = $context->processes->run(new ProcessSpecDto($spec->command, $spec->cwd, $spec->env, DependencyFreshnessTool::TIMEOUT_SECONDS, streamOutput: false));
+            $result = $context->processes->run(new ProcessSpecDto($spec->command, $spec->cwd, $spec->env, DependencyFreshnessTool::TIMEOUT_SECONDS, streamOutput: false, callerHandlesTimeout: true));
         } catch (ProcessTimedOutException $processTimedOutException) {
             return $this->skipped($context, \sprintf('composer did not answer within %d seconds', (int)$processTimedOutException->getExceededTimeout()), ...$names);
         }

@@ -94,9 +94,13 @@ final readonly class SymfonyProcessRunner implements ProcessRunnerInterface
         }
 
         if ($timedOut instanceof ProcessTimedOutException) {
+            if ($spec->callerHandlesTimeout) {
+                throw $timedOut;
+            }
+
             $child = new SignalledChildDto($spec->commandLine(), \SIGKILL, timeLimit: $spec->timeout);
 
-            return $this->stopped($child, $timedOut, $captured, $stdout);
+            return $this->stopped($child, $timedOut, $captured, $stdout, timedOut: true);
         }
 
         if ($signaled instanceof ProcessSignaledException) {
@@ -134,7 +138,7 @@ final readonly class SymfonyProcessRunner implements ProcessRunnerInterface
      * crashed; with no record to put it in, it is thrown, named, rather than
      * handed back as an exit code a caller may take for an answer.
      */
-    private function stopped(SignalledChildDto $child, Throwable $cause, string $captured, string $stdout): ProcessResultDto
+    private function stopped(SignalledChildDto $child, Throwable $cause, string $captured, string $stdout, bool $timedOut = false): ProcessResultDto
     {
         if (!$this->signalled instanceof SignalledChildren) {
             throw new RuntimeException($child->describe(), 0, $cause);
@@ -143,6 +147,6 @@ final readonly class SymfonyProcessRunner implements ProcessRunnerInterface
         $this->signalled->record($child);
         $this->output->writeln('!! ' . $child->describe());
 
-        return new ProcessResultDto($child->exitCode(), $captured, $stdout, $child->signal);
+        return new ProcessResultDto($child->exitCode(), $captured, $stdout, $child->signal, $timedOut);
     }
 }

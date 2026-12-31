@@ -225,7 +225,7 @@ final readonly class DependencyFreshnessTool implements ToolInterface
         $spec        = $context->php->specWithoutXdebug($this->composer(), ['update', ...array_values($packages), ...$options], $root, $environment, streamOutput: false);
 
         try {
-            $result = $context->processes->run(new ProcessSpecDto($spec->command, $spec->cwd, $spec->env, self::TIMEOUT_SECONDS, streamOutput: false));
+            $result = $context->processes->run(new ProcessSpecDto($spec->command, $spec->cwd, $spec->env, self::TIMEOUT_SECONDS, streamOutput: false, callerHandlesTimeout: true));
         } catch (ProcessTimedOutException $processTimedOutException) {
             return $this->skipped($context, \sprintf('composer did not answer within %d seconds', (int)$processTimedOutException->getExceededTimeout()), ...$packages);
         }

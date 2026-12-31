@@ -8,7 +8,9 @@ namespace LTS\PHPQA\Pipeline\Process\Dto;
  * Everything needed to run one external command.
  *
  * `$timeout` is in seconds; every command is bounded unless a caller passes
- * null, which means no limit. `$streamOutput` echoes the
+ * null, which means no limit. A caller that has its own answer for a command
+ * that ran out of time sets `$callerHandlesTimeout`, and gets Symfony's
+ * ProcessTimedOutException instead of a crashed lane. `$streamOutput` echoes the
  * output as it arrives, in addition to capturing it. `$lowPriority` runs the
  * process tree at the lowest CPU priority, which mutation testing uses so it
  * yields to everything else on the host.
@@ -34,6 +36,7 @@ final readonly class ProcessSpecDto
         public ?float $timeout = self::DEFAULT_TIMEOUT_SECONDS,
         public bool $streamOutput = true,
         public bool $lowPriority = false,
+        public bool $callerHandlesTimeout = false,
     ) {
     }
 
