@@ -25,6 +25,8 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+## 85.36.0 — 2027-01-01
+
 ### Added
 
 - The Composer cooldown check accepts `SECURITY dependency of <package> <advisory id>: ...` as the
