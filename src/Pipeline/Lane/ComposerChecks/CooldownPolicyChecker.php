@@ -10,7 +10,8 @@ namespace LTS\PHPQA\Pipeline\Lane\ComposerChecks;
  * cooldown not switched off, and the project's own vendor exempt with a reason
  * (its own releases must not wait out a cooldown meant for strangers').
  *
- * Decidable from the manifest and the installed Composer's version alone. A
+ * Decidable from the manifest, what its composer.lock ties together and the
+ * installed Composer's version. A
  * shape this check does not recognise is a finding by name, never a guess.
  *
  * @internal

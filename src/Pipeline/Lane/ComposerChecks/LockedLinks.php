@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace LTS\PHPQA\Pipeline\Lane\ComposerChecks;
 
+use Safe\Exceptions\FilesystemException;
 use Safe\Exceptions\JsonException;
 
 /**
@@ -15,6 +16,15 @@ use Safe\Exceptions\JsonException;
  */
 final readonly class LockedLinks
 {
+    /** The lock's list of production packages. */
+    private const string PACKAGES = 'packages';
+
+    /** A package's link map of what it needs. */
+    private const string REQUIRE = 'require';
+
+    /** A package's link map of what it refuses. */
+    private const string CONFLICT = 'conflict';
+
     /**
      * @param array<array-key, array{require: list<string>, conflict: list<string>}> $packages
      */
@@ -32,24 +42,25 @@ final readonly class LockedLinks
 
         try {
             $lock = \Safe\json_decode(\Safe\file_get_contents($path), true);
-        } catch (JsonException $jsonException) {
-            return new self([], 'composer.lock is not valid JSON: ' . $jsonException->getMessage());
+        } catch (FilesystemException|JsonException $exception) {
+            return new self([], 'composer.lock could not be read: ' . $exception->getMessage());
         }
 
-        if (!\is_array($lock) || !\is_array($lock['packages'] ?? null)) {
+        $locked = \is_array($lock) ? $lock[self::PACKAGES] ?? null : null;
+        if (!\is_array($lock) || !\is_array($locked)) {
             return new self([], 'composer.lock holds no list of packages');
         }
 
         $dev      = $lock['packages-dev'] ?? null;
         $packages = [];
-        foreach ([...array_values($lock['packages']), ...array_values(\is_array($dev) ? $dev : [])] as $package) {
+        foreach ([...array_values($locked), ...array_values(\is_array($dev) ? $dev : [])] as $package) {
             if (!\is_array($package) || !\is_string($package['name'] ?? null)) {
                 continue;
             }
 
             $packages[strtolower($package['name'])] = [
-                'require'  => self::names($package['require'] ?? null),
-                'conflict' => self::names($package['conflict'] ?? null),
+                self::REQUIRE  => self::names($package[self::REQUIRE] ?? null),
+                self::CONFLICT => self::names($package[self::CONFLICT] ?? null),
             ];
         }
 
@@ -71,8 +82,8 @@ final readonly class LockedLinks
                 continue;
             }
 
-            $visited[$name]                                  = true;
-            ['require' => $require, 'conflict' => $conflict] = $this->packages[$name];
+            $visited[$name]                                          = true;
+            [self::REQUIRE => $require, self::CONFLICT => $conflict] = $this->packages[$name];
             if (\in_array($wanted, $require, true) || \in_array($wanted, $conflict, true)) {
                 return true;
             }

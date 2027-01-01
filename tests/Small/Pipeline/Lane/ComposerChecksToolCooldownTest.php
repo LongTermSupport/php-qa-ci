@@ -68,6 +68,10 @@ final class ComposerChecksToolCooldownTest extends TestCase
 
     private const string OVERRIDE = 'SECURITY CVE-2026-1234: fixed in 1.2.3; PR https://example.com/acme/app/pull/7; remove after 2026-11-20';
 
+    private const string OVERRIDDEN = 'thirdparty/lib';
+
+    private const string LINKING_LOCK = '{"packages": [{"name": "thirdparty/lib", "require": {"thirdparty/needed": "^1"}}]}';
+
     private const string UNREADABLE = 'composer.json could not be read';
 
     private const string REPORT_ONLY = 'Report-only';
@@ -704,6 +708,42 @@ final class ComposerChecksToolCooldownTest extends TestCase
 
         self::assertStringNotContainsString(self::FIXTURE_MANIFEST, $printed);
         self::assertStringNotContainsString(self::NESTED_HEADING, $printed);
+    }
+
+    /** The root's dependency reason is judged by the lock beside the root manifest. */
+    #[Test]
+    public function aDependencyReasonIsBorneOutByTheRootLock(): void
+    {
+        $this->writeComposerJson($this->goodPolicy($this->dependencyOverrides()));
+        $this->factory->project->write('composer.lock', self::LINKING_LOCK);
+        $this->queue(self::MODERN);
+
+        $result = $this->runLane($this->factory->builder()->withComposerCooldownEnforced(true)->build());
+
+        self::assertSame(ToolOutcomeEnum::Passed, $result->outcome);
+    }
+
+    /** A nested file's dependency reason is judged by its own lock, not the root's. */
+    #[Test]
+    public function aNestedDependencyReasonIsBorneOutByTheLockBesideIt(): void
+    {
+        $this->writeComposerJson($this->goodPolicy());
+        $this->writeNested([...$this->goodPolicy($this->dependencyOverrides()), 'name' => self::NESTED_NAME]);
+        $this->factory->project->write('tools/a/composer.lock', self::LINKING_LOCK);
+        $this->queue(self::MODERN);
+
+        $result = $this->runWithFiles([self::ROOT_MANIFEST, self::TOOL_MANIFEST], $this->factory->builder()->withComposerCooldownEnforced(true)->build());
+
+        self::assertSame(ToolOutcomeEnum::Passed, $result->outcome);
+    }
+
+    /** @return array<string, string> an override and a package that moves because of it */
+    private function dependencyOverrides(): array
+    {
+        return [
+            self::OVERRIDDEN    => self::OVERRIDE,
+            'thirdparty/needed' => str_replace('SECURITY ', 'SECURITY dependency of ' . self::OVERRIDDEN . ' ', self::OVERRIDE),
+        ];
     }
 
     /**

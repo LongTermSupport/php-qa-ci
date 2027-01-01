@@ -113,7 +113,8 @@ point at another dependency entry.
 The `composer.lock` beside that `composer.json` must also bear the claim out: `<package>`, or a
 package it requires however far down, names the entry's package in `require` or `conflict`. A
 fix that only declares a conflict with old versions counts. Development requirements of those
-packages do not, and an entry is reported where the lock is missing or unreadable.
+packages do not, and an entry is reported where the lock is missing or unreadable. `replace` and
+`provide` are not followed: a relationship that exists only through them is reported.
 
 The advisory id is a `CVE-`, `GHSA-` or `PKSA-` identifier, the version a version string, the PR
 an `http(s)` URL and the date a real calendar date. The lane lists every override on every run
