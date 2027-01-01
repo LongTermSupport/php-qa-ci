@@ -105,7 +105,8 @@ final readonly class ComposerChecksTool implements ToolInterface
         $context->writeln(self::RULE);
         $context->writeln('');
         if ($context->config->useComposerAudit) {
-            $audit = $context->php->withoutXdebug($composer, ['audit', '--locked', '--abandoned=report', '--no-interaction'], $root);
+            // COMPOSER_POLICY=0 in the environment makes the audit check nothing and exit 0.
+            $audit = $context->php->withoutXdebug($composer, ['audit', '--locked', '--abandoned=report', '--no-interaction'], $root, ['COMPOSER_POLICY' => '1']);
             if (!$audit->succeeded()) {
                 $this->auditFailedGuidance($context);
 

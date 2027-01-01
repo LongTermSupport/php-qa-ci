@@ -263,6 +263,16 @@ final class ComposerChecksToolTest extends TestCase
     }
 
     #[Test]
+    public function theAuditRunsWithPoliciesOnWhateverTheEnvironmentSays(): void
+    {
+        $this->factory->processes->willSucceed()->willSucceed(self::MODERN)->willFail();
+
+        $this->tool()->run($this->factory->context());
+
+        self::assertSame('1', $this->factory->processes->lastSpec()->env['COMPOSER_POLICY'] ?? null);
+    }
+
+    #[Test]
     public function aComposerSettingThatSwitchesAuditingOffFailsTheLane(): void
     {
         $this->writeException('expires:2999-01-01; waits for a major upgrade', '"advisories": false, ');

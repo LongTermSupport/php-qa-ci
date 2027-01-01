@@ -25,8 +25,16 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+### Changed — breaking
+
+- **`composerChecks` fails on a `composer.json` setting that lets `composer audit` pass when the
+  advisory source cannot be reached** (`ignore-unreachable` covering the audit). Delete it, or use
+  `->withComposerAudit(false)` in `qaConfig/qa.php`.
+
 ### Fixed
 
+- `composerChecks` runs the audit with `COMPOSER_POLICY=1`; `COMPOSER_POLICY=0` in the
+  environment made it check nothing and pass.
 - `rules`, and the agent summary it writes, list the tools a project registers in
   `qaConfig/pipeline.php`, with their identifiers and pages.
 - `markdownLinks` checks every remote link afresh on each run in one process; a second run

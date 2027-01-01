@@ -34,6 +34,12 @@ final readonly class AuditIgnoreExpiryChecker
     /** The key that holds the reason where an entry is an object. */
     private const string REASON = 'reason';
 
+    /** The older `config` key for the audit, and the name `policy` gives it. */
+    private const string AUDIT = 'audit';
+
+    /** The setting that lets an audit pass when its source does not answer. */
+    private const string UNREACHABLE = 'ignore-unreachable';
+
     /** A date, a semicolon and something after it. */
     private const string EXPIRY = '/^expires:(\d{4})-(\d{2})-(\d{2});\s*\S/';
 
@@ -66,26 +72,39 @@ final readonly class AuditIgnoreExpiryChecker
     }
 
     /**
-     * The settings that make `composer audit` pass over every advisory. None
-     * carries a reason, so none can be held to a date.
+     * The settings that make `composer audit` pass over every advisory, or pass
+     * when it could not ask for them. None carries a reason, so none can be held
+     * to a date.
      *
      * @param array<int|string, mixed> $composerJson
      *
-     * @return list<string> each as `config.<path> is <value>`
+     * @return list<string> each naming its `config` path
      */
     public function switchedOff(array $composerJson): array
     {
-        $config     = $composerJson['config']                       ?? null;
-        $policy     = \is_array($config) ? $config['policy']        ?? null : null;
-        $advisories = \is_array($policy) ? $policy['advisories']    ?? null : null;
-        $audit      = \is_array($advisories) ? $advisories['audit'] ?? null : null;
+        $config     = $composerJson['config']                           ?? null;
+        $policy     = \is_array($config) ? $config['policy']            ?? null : null;
+        $advisories = \is_array($policy) ? $policy['advisories']        ?? null : null;
+        $audit      = \is_array($advisories) ? $advisories[self::AUDIT] ?? null : null;
 
-        return match (true) {
+        $off = match (true) {
             false    === $policy                        => ['config.policy is false'],
             false    === $advisories                    => ['config.policy.advisories is false'],
             'ignore' === $audit, 'report' === $audit    => ['config.policy.advisories.audit is "' . $audit . '"'],
             default                                     => [],
         };
+
+        // Composer reads the older `audit` key only where `policy` leaves this one unset.
+        $unreachable = \is_array($policy) ? $policy[self::UNREACHABLE] ?? null : null;
+        if (null !== $unreachable) {
+            if (\is_array($unreachable) ? \in_array(self::AUDIT, $unreachable, true) : (bool)$unreachable) {
+                $off[] = 'config.policy.ignore-unreachable covers the audit';
+            }
+        } elseif ((bool)($this->entries($composerJson, self::AUDIT)[self::UNREACHABLE] ?? null)) {
+            $off[] = 'config.audit.ignore-unreachable is on';
+        }
+
+        return $off;
     }
 
     /**
