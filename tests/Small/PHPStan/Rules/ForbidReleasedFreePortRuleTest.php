@@ -107,6 +107,8 @@ final class ForbidReleasedFreePortRuleTest extends RuleTestCase
 
         yield 'it is handed back' => [self::OPEN . '$name = stream_socket_get_name($s, false); if ($name === \'\') { fclose($s); } return $s;'];
 
+        yield 'first-class callables, which call nothing' => ['$close = fclose(...); $open = stream_socket_server(...); return [$close, $open];'];
+
         yield 'it is given to a method' => [self::OPEN . '$this->serve($s); ' . self::NAME_AND_CLOSE];
 
         yield 'it is given to a constructor' => [self::OPEN . 'new \ArrayObject($s); ' . self::NAME_AND_CLOSE];

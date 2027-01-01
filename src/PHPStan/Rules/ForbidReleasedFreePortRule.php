@@ -84,7 +84,11 @@ final readonly class ForbidReleasedFreePortRule implements Rule
 
         $finder  = new NodeFinder();
         $stmts   = $node->getStmts() ?? [];
-        $calls   = $finder->findInstanceOf($stmts, FuncCall::class);
+        // A first-class callable, fclose(...), calls nothing and has no arguments to read.
+        $calls = array_filter(
+            $finder->findInstanceOf($stmts, FuncCall::class),
+            static fn (FuncCall $call): bool => !$call->isFirstClassCallable(),
+        );
         $assigns = $finder->findInstanceOf($stmts, Assign::class);
         $errors  = [];
         foreach ($calls as $call) {
@@ -106,7 +110,7 @@ final readonly class ForbidReleasedFreePortRule implements Rule
     /**
      * The variable holding a socket this call binds to port 0, or null.
      *
-     * @param array<Assign> $assigns
+     * @param array<array-key, Assign> $assigns
      */
     private function portZeroSocket(FuncCall $call, array $assigns, Scope $scope): ?string
     {
@@ -154,8 +158,8 @@ final readonly class ForbidReleasedFreePortRule implements Rule
      * Whether the port is read and the socket closed, with nothing else done with the socket:
      * every mention of it is where it is assigned, a passive call's argument or a failure check.
      *
-     * @param array<Node\Stmt> $stmts
-     * @param array<FuncCall>  $calls
+     * @param array<array-key, Node\Stmt> $stmts
+     * @param array<array-key, FuncCall>  $calls
      */
     private function isOnlyReadAndClosed(string $socket, array $stmts, array $calls): bool
     {

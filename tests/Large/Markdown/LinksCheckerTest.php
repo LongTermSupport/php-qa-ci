@@ -306,10 +306,8 @@ result: HTTP status: 302, redirected to /200; update the link to the address it 
      */
     public function testAnUnreachableHostWarnsAndDoesNotFail(): void
     {
-        $probe = \Safe\stream_socket_server('tcp://127.0.0.1:0', $errno, $errstr);
-        $name  = \Safe\stream_socket_get_name($probe, false);
-        $port  = (int)substr($name, (int)strrpos($name, ':') + 1);
-        \Safe\fclose($probe);
+        // Nothing listens on port 1, so the connection is refused.
+        $port = 1;
 
         $dir              = TempDir::create('linksCheckerUnreachable');
         $this->tempDirs[] = $dir;
@@ -475,18 +473,23 @@ Bad link for "gone" to "nothere.md"
     {
         $router = \Safe\realpath(__DIR__ . '/../../assets/linksChecker/statusRouter.php');
 
-        // Bind port 0 to let the OS pick a free port, then release it for the
-        // server (a tiny reuse race, acceptable in a test on localhost).
-        $probe = \Safe\stream_socket_server('tcp://127.0.0.1:0', $errno, $errstr);
-        $name  = \Safe\stream_socket_get_name($probe, false);
-        $port  = (int)substr($name, (int)strrpos($name, ':') + 1);
-        \Safe\fclose($probe);
-
         // Held in a property, so tearDown() stops the server whatever fails: an orphan keeps
         // phpunit's output pipe open and hangs the surrounding qa run.
-        $this->server = new Process([PHP_BINARY, '-d', 'display_errors=stderr', '-S', '127.0.0.1:' . $port, $router]);
-        $this->server->disableOutput();
+        $this->server = new Process([PHP_BINARY, '-d', 'display_errors=stderr', '-S', '127.0.0.1:0', $router]);
+        $this->server->setTimeout(30.0);
         $this->server->start();
+
+        // The server binds port 0 itself and says which port it got.
+        $port = '';
+        $this->server->waitUntil(static function (string $type, string $output) use (&$port): bool {
+            if (1 !== \Safe\preg_match('~\(http://127\.0\.0\.1:([1-9]\d*)\) started~', $output, $matches)) {
+                return false;
+            }
+
+            $port = $matches[1] ?? '';
+
+            return true;
+        });
 
         $baseUrl   = 'http://127.0.0.1:' . $port;
         $deadline  = microtime(true) + 10.0;
