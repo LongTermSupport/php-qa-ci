@@ -383,7 +383,8 @@ vendor/lts/php-qa-ci/scripts/setup-branch-protection.bash --harden
 ```
 
 An unprotected branch gets the whole policy. On a protected one a re-run only adds missing
-required checks (and what `--harden` asks for).
+required checks (and what `--harden` asks for). The repository merge settings are set only
+when the default branch is first protected.
 
 **Prerequisites**: Requires [GitHub CLI](https://cli.github.com/) (`gh`) installed and authenticated.
 

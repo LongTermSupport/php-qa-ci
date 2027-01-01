@@ -29,6 +29,8 @@ final readonly class BranchProtectionSetup
      */
     public const array CONTEXTS = ['QA Pipeline', 'QA Pipeline on arm64'];
 
+    private const array MERGE_SETTINGS = ['delete_branch_on_merge=true', 'allow_squash_merge=false', 'allow_merge_commit=true', 'allow_rebase_merge=false'];
+
     private const string USAGE = 'Usage: setup-branch-protection.bash [--harden] [--branch <name>] [--no-arm64]';
 
     private const string CHECKS = 'required_status_checks';
@@ -80,7 +82,7 @@ final readonly class BranchProtectionSetup
 
         $contexts = $arm64 ? self::CONTEXTS : [self::CONTEXTS[0]];
         $path     = 'repos/' . $name . '/branches/' . rawurlencode($branch) . '/protection';
-        $current  = $this->gh('api', $path);
+        $current  = $this->api($path);
         if ($current->succeeded()) {
             return $this->addTo($path, $this->decode($current->stdout), $harden, ...$contexts);
         }
@@ -90,7 +92,8 @@ final readonly class BranchProtectionSetup
             return $this->failed('Could not read the branch protection', $current);
         }
 
-        return $this->protect($name, $path, $harden, ...$contexts);
+        // The merge settings belong to the repository, so only protecting its default branch sets them.
+        return $this->protect($path, $branch === $default ? $name : null, $harden, ...$contexts);
     }
 
     /** @param array<array-key, mixed> $current */
@@ -143,7 +146,8 @@ final readonly class BranchProtectionSetup
         return 0;
     }
 
-    private function protect(string $name, string $path, bool $harden, string ...$contexts): int
+    /** @param string|null $repository the repository whose merge settings to set, if any */
+    private function protect(string $path, ?string $repository, bool $harden, string ...$contexts): int
     {
         $payload = \Safe\tempnam(sys_get_temp_dir(), 'protection');
 
@@ -158,7 +162,7 @@ final readonly class BranchProtectionSetup
                 'required_conversation_resolution' => true,
             ]));
 
-            $applied = $this->gh('api', '--method', 'PUT', $path, '--input', $payload);
+            $applied = $this->send('PUT', $path, '--input', $payload);
         } finally {
             \Safe\unlink($payload);
         }
@@ -173,24 +177,24 @@ final readonly class BranchProtectionSetup
             return 1;
         }
 
-        // Merge commits only: a squash or rebase merge rewrites the commits, so git never
-        // sees the branch as merged.
-        $settings = $this->gh(
-            'api',
-            '--method',
-            'PATCH',
-            'repos/' . $name,
-            '-F',
-            'delete_branch_on_merge=true',
-            '-F',
-            'allow_squash_merge=false',
-            '-F',
-            'allow_merge_commit=true',
-            '-F',
-            'allow_rebase_merge=false',
-        );
-        if (!$settings->succeeded()) {
-            return $this->failed('The branch is protected, but the repository merge settings were not changed', $settings);
+        return null === $repository ? 0 : $this->mergeCommitsOnly($repository);
+    }
+
+    /** A squash or rebase merge rewrites the commits, so git never sees the branch as merged. */
+    private function mergeCommitsOnly(string $repository): int
+    {
+        $fields = [];
+        foreach (self::MERGE_SETTINGS as $setting) {
+            array_push($fields, '-F', $setting);
+        }
+
+        $changed = $this->send('PATCH', 'repos/' . $repository, ...$fields);
+        if (!$changed->succeeded()) {
+            $this->failed('The branch is protected, but the repository merge settings were not changed', $changed);
+            // A run on a protected branch never writes them.
+            $this->output->writeln('Set them by hand in the repository settings: ' . implode(', ', self::MERGE_SETTINGS));
+
+            return 1;
         }
 
         $this->output->writeln('Set the repository to merge commits only, deleting merged branches.');
@@ -212,7 +216,17 @@ final readonly class BranchProtectionSetup
 
     private function post(string $path, string ...$fields): ProcessResultDto
     {
-        return $this->gh('api', '--method', 'POST', $path, ...array_values($fields));
+        return $this->send('POST', $path, ...array_values($fields));
+    }
+
+    private function send(string $method, string $path, string ...$arguments): ProcessResultDto
+    {
+        return $this->api('--method', $method, $path, ...array_values($arguments));
+    }
+
+    private function api(string ...$arguments): ProcessResultDto
+    {
+        return $this->gh('api', ...array_values($arguments));
     }
 
     private function gh(string ...$arguments): ProcessResultDto

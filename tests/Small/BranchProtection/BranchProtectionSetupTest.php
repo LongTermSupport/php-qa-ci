@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace LTS\PHPQA\Tests\Small\BranchProtection;
 
 use LTS\PHPQA\BranchProtection\BranchProtectionSetup;
+use LTS\PHPQA\ComposerPlugin\ChildExit;
 use LTS\PHPQA\Pipeline\Process\Dto\ProcessResultDto;
 use LTS\PHPQA\Pipeline\Process\Dto\ProcessSpecDto;
 use LTS\PHPQA\Tests\Support\FakeProcessRunner;
@@ -18,6 +19,7 @@ use Symfony\Component\Console\Output\BufferedOutput;
 
 /** @internal */
 #[CoversClass(BranchProtectionSetup::class)]
+#[UsesClass(ChildExit::class)]
 #[UsesClass(ProcessResultDto::class)]
 #[UsesClass(ProcessSpecDto::class)]
 #[Small]
@@ -155,6 +157,15 @@ final class BranchProtectionSetupTest extends TestCase
 
         self::assertSame(0, $this->runSetup('--harden'));
         self::assertContains(self::POST . '/required_signatures', $this->processes->commandLines());
+    }
+
+    #[Test]
+    public function protectingAnotherBranchLeavesTheRepositorySettingsAlone(): void
+    {
+        $this->unprotected()->willSucceed();
+
+        self::assertSame(0, $this->runSetup('--branch', 'next'));
+        self::assertStringStartsWith('gh api --method PUT repos/acme/app/branches/next/protection ', $this->processes->lastSpec()->commandLine());
     }
 
     #[Test]
