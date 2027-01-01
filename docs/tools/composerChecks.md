@@ -195,10 +195,10 @@ it: delete it. A date before today (UTC) fails; one within 14 days is printed as
 check runs before the audit, and also when the audit is switched off. It reads the root
 `composer.json` only.
 
-It does not cover a setting that switches advisory auditing off altogether (`config.policy` or
-`config.policy.advisories` set to `false`, or `advisories.audit` set to `ignore` or `report`),
-which carries no reason to date:
-[issue 715](https://github.com/LongTermSupport/php-qa-ci/issues/715).
+A setting that switches advisory auditing off altogether carries no reason to date, so it fails
+while the lane audits: `config.policy` or `config.policy.advisories` set to `false`, or
+`advisories.audit` set to `ignore` or `report`. Delete it. A project that means to run without an
+audit says so with `->withComposerAudit(false)` in `qaConfig/qa.php`.
 
 **A redundant suggestion**: delete the entry from `suggest`. A suggestion is advice to install
 something the consumer does not already get, so advice they cannot act on is noise, and noise
