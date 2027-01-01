@@ -25,6 +25,8 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+## 85.41.0 — 2027-01-01
+
 ### Changed — breaking
 
 - **The default branch is asked of `origin` first.** The Infection diff mode, the changelog lane
