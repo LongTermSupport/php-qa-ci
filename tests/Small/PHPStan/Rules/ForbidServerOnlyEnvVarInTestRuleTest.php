@@ -86,7 +86,9 @@ final class ForbidServerOnlyEnvVarInTestRuleTest extends RuleTestCase
 
         yield 'another name in the env array' => [self::SERVER_ONLY . ' $_ENV[\'APP_ENV\'] = $url;'];
 
-        yield 'another name given to putenv' => [self::SERVER_ONLY . " putenv('APP_ENV=test');"];
+        yield 'putenv, which leaves the env array as it was' => [self::SERVER_ONLY . " putenv('DATABASE_URL=sqlite');"];
+
+        yield 'another name unset from the env array' => [self::SERVER_ONLY . ' unset($_ENV[\'APP_ENV\']);'];
     }
 
     #[Test]
@@ -103,9 +105,7 @@ final class ForbidServerOnlyEnvVarInTestRuleTest extends RuleTestCase
 
         yield 'chained' => ['$_ENV[self::NAME] = $_SERVER[self::NAME] = $url;'];
 
-        yield 'putenv with a constant' => [self::SERVER_ONLY . " putenv('DATABASE_URL=sqlite');"];
-
-        yield 'putenv built from the value' => [self::SERVER_ONLY . ' putenv(\'DATABASE_URL=\' . $url);'];
+        yield 'unset from the env array' => ['unset($_ENV[self::NAME]); ' . self::SERVER_ONLY];
 
         yield 'a request header' => ['$_SERVER[\'HTTP_HOST\'] = $url;'];
 

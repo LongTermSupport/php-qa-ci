@@ -2,8 +2,9 @@
 
 **Identifier**: `phpqaci.serverOnlyEnvVar` (rule set: [symfony](../../rules-optional-symfony.neon))
 
-In test code, an assignment to `$_SERVER['<NAME>']` with no write of the same name to `$_ENV`
-(or `putenv()`) in the same function or method is reported.
+In test code, an assignment to `$_SERVER['<NAME>']` is reported when the same function or method
+neither writes `$_ENV['<NAME>']` nor unsets it. `putenv()` does not count: it leaves `$_ENV` as it
+was.
 
 ## Why
 
@@ -32,5 +33,6 @@ $_SERVER['DATABASE_URL'] = $_ENV['DATABASE_URL'] = $this->scratchDatabaseUrl;
 - Names a web server or the CLI sets about a request (`HTTP_*`, `REQUEST_*`, `REMOTE_*`,
   `SERVER_*`, `SCRIPT_*`, `CONTENT_*`, `PHP_*`, `HTTPS`, `QUERY_STRING`, `PATH_INFO`,
   `DOCUMENT_ROOT`), and keys not shaped like an environment variable, such as `argv`.
-- A key that is not a constant string.
+- A key that is not a literal or a constant.
+- Top-level statements of a file, such as a bootstrap script.
 - Code outside the tests.

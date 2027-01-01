@@ -8,13 +8,11 @@ use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\ArrayDimFetch;
 use PhpParser\Node\Expr\Assign;
-use PhpParser\Node\Expr\BinaryOp\Concat;
-use PhpParser\Node\Expr\FuncCall;
 use PhpParser\Node\Expr\Variable;
 use PhpParser\Node\FunctionLike;
-use PhpParser\Node\Name;
 use PhpParser\Node\Stmt\ClassMethod;
 use PhpParser\Node\Stmt\Function_;
+use PhpParser\Node\Stmt\Unset_;
 use PhpParser\NodeFinder;
 use PHPStan\Analyser\Scope;
 use PHPStan\Rules\Rule;
@@ -25,8 +23,8 @@ use PHPStan\Rules\RuleErrorBuilder;
  *
  * Symfony reads `$_ENV` before `$_SERVER`, so where the variable is also exported and
  * `variables_order` contains `E`, the exported value wins and nothing says so: a kernel pointed at
- * a scratch database connects to the real one. A write to `$_ENV` or a `putenv()` of the same name
- * in the same function or method satisfies the rule.
+ * a scratch database connects to the real one. A write to `$_ENV` of the same name, or an unset of
+ * it, in the same function or method satisfies the rule.
  *
  * Only names shaped like environment variables are read, and not the ones a web server sets about
  * a request, which tests of request handling write on purpose.
@@ -55,9 +53,6 @@ final readonly class ForbidServerOnlyEnvVarInTestRule implements Rule
     /** The superglobal Symfony reads first. */
     private const string ENV = '_ENV';
 
-    /** The function that sets the process environment. */
-    private const string PUTENV = 'putenv';
-
     public function __construct(
         private TestCodeDetector $testCodeDetector,
     ) {
@@ -85,10 +80,10 @@ final readonly class ForbidServerOnlyEnvVarInTestRule implements Rule
         }
 
         $errors     = [];
-        $overriding = $this->namesPutInTheEnvironment($node, $scope);
+        $settled    = $this->namesSettledInEnv($node, $scope);
         foreach (new NodeFinder()->findInstanceOf($node->getStmts() ?? [], Assign::class) as $assign) {
-            foreach ($this->writtenNames($assign, self::SERVER, $scope) as $name) {
-                if (\in_array($name, $overriding, true) || !$this->isSettingName($name)) {
+            foreach ($this->keysOf($assign->var, self::SERVER, $scope) as $name) {
+                if (\in_array($name, $settled, true) || !$this->isSettingName($name)) {
                     continue;
                 }
 
@@ -104,45 +99,31 @@ final readonly class ForbidServerOnlyEnvVarInTestRule implements Rule
     }
 
     /**
-     * The names the function writes to `$_ENV` or gives to `putenv()`.
+     * The names the function writes to `$_ENV` or unsets from it, either of which leaves no
+     * exported value to be read first. `putenv()` does neither.
      *
      * @return list<string>
      */
-    private function namesPutInTheEnvironment(ClassMethod|Function_ $node, Scope $scope): array
+    private function namesSettledInEnv(ClassMethod|Function_ $node, Scope $scope): array
     {
         $names  = [];
         $finder = new NodeFinder();
         foreach ($finder->findInstanceOf($node->getStmts() ?? [], Assign::class) as $assign) {
-            $names = [...$names, ...$this->writtenNames($assign, self::ENV, $scope)];
+            $names = [...$names, ...$this->keysOf($assign->var, self::ENV, $scope)];
         }
 
-        foreach ($finder->findInstanceOf($node->getStmts() ?? [], FuncCall::class) as $call) {
-            if (!$call->name instanceof Name || self::PUTENV !== $call->name->toLowerString() || $call->isFirstClassCallable()) {
-                continue;
-            }
-
-            $setting = isset($call->getArgs()[0]) ? $call->getArgs()[0]->value : null;
-            // `'NAME=' . $value`: the name is in the leftmost part.
-            while ($setting instanceof Concat) {
-                $setting = $setting->left;
-            }
-
-            if (!$setting instanceof Expr) {
-                continue;
-            }
-
-            foreach ($scope->getType($setting)->getConstantStrings() as $string) {
-                $names[] = explode('=', $string->getValue(), 2)[0];
+        foreach ($finder->findInstanceOf($node->getStmts() ?? [], Unset_::class) as $unset) {
+            foreach ($unset->vars as $target) {
+                $names = [...$names, ...$this->keysOf($target, self::ENV, $scope)];
             }
         }
 
         return $names;
     }
 
-    /** @return list<string> the constant keys of $superglobal the assignment writes */
-    private function writtenNames(Assign $assign, string $superglobal, Scope $scope): array
+    /** @return list<string> the constant keys of $superglobal the expression is an element of */
+    private function keysOf(Expr $target, string $superglobal, Scope $scope): array
     {
-        $target = $assign->var;
         if (!$target instanceof ArrayDimFetch || !$target->var instanceof Variable || $superglobal !== $target->var->name || !$target->dim instanceof Expr) {
             return [];
         }
