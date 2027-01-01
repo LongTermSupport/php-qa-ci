@@ -25,6 +25,12 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+### Added
+
+- A PHPStan rule, on by default, `phpqaci.releasedFreePort`: a port must not be read from a socket
+  bound to port 0 that is then closed, because another process can take it before it is bound
+  again. Projects with such a helper will see a new finding.
+
 ## 85.37.0 — 2027-01-01
 
 ### Added
@@ -32,9 +38,6 @@ the release and its tag. The full rules are in
 - A rule in `rules-optional-symfony.neon`, `phpqaci.serverOnlyEnvVar`: a test that sets
   `$_SERVER['NAME']` must set or unset `$_ENV['NAME']` too, because Symfony reads `$_ENV` first.
   Projects that include that file may see new findings.
-- A PHPStan rule, on by default, `phpqaci.releasedFreePort`: a port must not be read from a socket
-  bound to port 0 that is then closed, because another process can take it before it is bound
-  again. Projects with such a helper will see a new finding.
 
 ## 85.36.0 — 2027-01-01
 
