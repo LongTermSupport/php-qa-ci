@@ -38,9 +38,9 @@ final class RetryingFetchTest extends TestCase
     }
 
     #[Test]
-    public function aFailureThatStaysIsReportedAfterFourAttempts(): void
+    public function aFailureThatStaysIsReportedAfterThreeAttempts(): void
     {
-        $fetch = $this->fetch(self::TIMED_OUT, self::TIMED_OUT, self::TIMED_OUT, self::TIMED_OUT);
+        $fetch = $this->fetch(self::TIMED_OUT, self::TIMED_OUT, self::TIMED_OUT);
 
         try {
             $fetch(self::URL);
@@ -49,8 +49,8 @@ final class RetryingFetchTest extends TestCase
             self::assertSame(self::TIMED_OUT, $runtimeException->getMessage());
         }
 
-        self::assertSame(4, $this->attempts);
-        self::assertSame([2, 4, 8], $this->waits);
+        self::assertSame(3, $this->attempts);
+        self::assertSame([2, 4], $this->waits);
     }
 
     #[Test]

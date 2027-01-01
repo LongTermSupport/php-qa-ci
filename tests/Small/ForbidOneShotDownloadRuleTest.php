@@ -21,12 +21,13 @@ use PHPUnit\Framework\Attributes\Test;
 final class ForbidOneShotDownloadRuleTest extends RuleTestCase
 {
     #[Test]
-    public function aStreamContextOutsideTheRetryingFetchIsReported(): void
+    public function aRequestOutsideTheRetryingFetchIsReported(): void
     {
         $this->analyse(
             [__DIR__ . '/../assets/PHPStan/OneShotDownload/Fixture.php'],
             [
                 [ForbidOneShotDownloadRule::MESSAGE, 12],
+                [ForbidOneShotDownloadRule::MESSAGE, 17],
             ],
         );
     }

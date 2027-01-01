@@ -16,7 +16,8 @@ use Throwable;
  */
 final readonly class RetryingFetch
 {
-    private const int ATTEMPTS = 4;
+    /** Three 60-second timeouts and their waits end within Composer's 300-second process timeout. */
+    private const int ATTEMPTS = 3;
 
     /** A 4xx other than "request timeout" and "too many requests": asking again gets the same answer. */
     private const string REFUSED = '%HTTP/[0-9.]+ (?!408|429)4[0-9]{2}%';
