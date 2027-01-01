@@ -25,6 +25,8 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+## 85.38.0 — 2027-01-01
+
 ### Changed — breaking
 
 - **A PHPStan rule, on by default, `phpqaci.releasedFreePort`, fails a project that reads a port
