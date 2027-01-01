@@ -77,6 +77,14 @@ final class ForbidReleasedFreePortRuleTest extends RuleTestCase
 
         yield 'checked for failure first' => [self::OPEN . 'if (false === $s) { return null; } ' . self::NAME_AND_CLOSE];
 
+        yield 'an address built up to its port' => ['$s = stream_socket_server(\'tcp://\' . $address . \':0\'); ' . self::NAME_AND_CLOSE];
+
+        yield 'with the warning suppressed' => ['$s = @stream_socket_server(\'tcp://127.0.0.1:0\'); ' . self::NAME_AND_CLOSE];
+
+        yield 'listening but never accepting' => [self::BIND . 'socket_listen($s); socket_getsockname($s, $host, $port); socket_close($s); return $port;'];
+
+        yield 'guarded by a negation' => [self::OPEN . 'if (!$s) { return null; } ' . self::NAME_AND_CLOSE];
+
         yield 'a bound socket with the port left out' => [self::BIND . 'socket_getsockname($s, $host, $port); socket_close($s); return $port;'];
 
         yield 'a bound socket on port 0' => [
@@ -98,6 +106,16 @@ final class ForbidReleasedFreePortRuleTest extends RuleTestCase
         yield 'it accepts a connection' => [self::OPEN . '$name = stream_socket_get_name($s, false); $c = stream_socket_accept($s); fclose($s); return $name;'];
 
         yield 'it is handed back' => [self::OPEN . '$name = stream_socket_get_name($s, false); if ($name === \'\') { fclose($s); } return $s;'];
+
+        yield 'it is given to a method' => [self::OPEN . '$this->serve($s); ' . self::NAME_AND_CLOSE];
+
+        yield 'it is given to a constructor' => [self::OPEN . 'new \ArrayObject($s); ' . self::NAME_AND_CLOSE];
+
+        yield 'it may be returned' => [self::OPEN . '$name = stream_socket_get_name($s, false); if ($given > 0) { fclose($s); } return $given > 0 ? null : $s;'];
+
+        yield 'a unix socket, which has no port' => [
+            '$s = socket_create(AF_UNIX, SOCK_STREAM, 0); socket_bind($s, $address); socket_getsockname($s, $path); socket_close($s); return $path;',
+        ];
 
         yield 'it is put in an array' => [self::OPEN . '$all = [$s]; ' . self::NAME_AND_CLOSE];
 

@@ -7,7 +7,8 @@
 
 A function or method that binds a socket to port 0 (`stream_socket_server()` on an address ending
 `:0`, or `socket_bind()` with port 0 or no port), reads the chosen port and closes the socket,
-doing nothing else with it. The `Safe\` wrappers count as the functions they wrap.
+without using it: setting it up, listening, reading its name and checking that it opened are not
+uses. The `Safe\` wrappers count as the functions they wrap.
 
 ```php
 $socket = stream_socket_server('tcp://127.0.0.1:0');
@@ -50,12 +51,13 @@ port 1, rather than releasing a free one.
 
 ## What is still allowed
 
-A socket that is used as a server (accepted from, selected on), returned, stored or put in an array.
+A socket that is used as a server (accepted from, selected on), passed to another function, method
+or constructor, returned, stored or put in an array.
 
 ## Not seen
 
-An address or port held in a variable that PHPStan cannot resolve to a constant at the top of the
-function, and a socket opened in one function and closed in another.
+An address or port held in a local variable or built by `sprintf()` (a constant, a literal or a
+concatenation ending in `:0` is seen), and a socket opened in one function and closed in another.
 
 ## If you believe an instance is legitimate
 
