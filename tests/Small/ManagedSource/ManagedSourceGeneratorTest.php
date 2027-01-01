@@ -41,13 +41,13 @@ final class ManagedSourceGeneratorTest extends TestCase
     public function testResolveTargetTakesTheRuntimePsr4RootAndItsSrcDir(): void
     {
         $composer = [
-            'autoload'     => ['psr-4' => ['Ballicom\AccountsIq\\' => self::SRC_PREFIX]],
-            'autoload-dev' => ['psr-4' => ['Ballicom\AccountsIq\Dev\\' => 'src-dev/']],
+            'autoload'     => ['psr-4' => ['Acme\Billing\\' => self::SRC_PREFIX]],
+            'autoload-dev' => ['psr-4' => ['Acme\Billing\Dev\\' => 'src-dev/']],
         ];
 
         $target = ManagedSourceGenerator::resolveTarget($composer);
 
-        self::assertSame('Ballicom\AccountsIq', $target['rootNamespace'], 'trailing separator trimmed');
+        self::assertSame('Acme\Billing', $target['rootNamespace'], 'trailing separator trimmed');
         self::assertSame('src', $target['srcDir'], 'runtime autoload src dir, never autoload-dev');
     }
 
@@ -74,13 +74,13 @@ final class ManagedSourceGeneratorTest extends TestCase
 
     public function testManagedFilesRendersFactorySealedByInThePhpQaCiSubNamespace(): void
     {
-        $files = new ManagedSourceGenerator()->managedFiles('Ballicom\AccountsIq');
+        $files = new ManagedSourceGenerator()->managedFiles('Acme\Billing');
 
         self::assertArrayHasKey(self::PHP_QA_CI_FACTORY_SEALED_BY_PHP, $files);
         $body = $files['PhpQaCi/FactorySealedBy.php'];
 
         self::assertStringContainsString('declare(strict_types=1);', $body);
-        self::assertStringContainsString('namespace Ballicom\AccountsIq\PhpQaCi;', $body);
+        self::assertStringContainsString('namespace Acme\Billing\PhpQaCi;', $body);
         self::assertStringContainsString('#[Attribute(Attribute::TARGET_CLASS)]', $body);
         self::assertStringContainsString('final readonly class FactorySealedBy', $body);
         self::assertStringContainsString('@internal', $body, "classified @internal so a type:library consumer's API-surface rule passes over the managed tree");
@@ -90,7 +90,7 @@ final class ManagedSourceGeneratorTest extends TestCase
 
     public function testGenerateWritesTheManagedTreeAndCheckThenReportsNoDrift(): void
     {
-        $this->writeComposerJson(['autoload' => ['psr-4' => ['Ballicom\AccountsIq\\' => self::SRC_PREFIX]]]);
+        $this->writeComposerJson(['autoload' => ['psr-4' => ['Acme\Billing\\' => self::SRC_PREFIX]]]);
 
         $written = new ManagedSourceGenerator()->generate($this->projectRoot);
 
@@ -102,7 +102,7 @@ final class ManagedSourceGeneratorTest extends TestCase
 
     public function testCheckReportsDriftWhenAManagedFileIsHandEdited(): void
     {
-        $this->writeComposerJson(['autoload' => ['psr-4' => ['Ballicom\AccountsIq\\' => self::SRC_PREFIX]]]);
+        $this->writeComposerJson(['autoload' => ['psr-4' => ['Acme\Billing\\' => self::SRC_PREFIX]]]);
         $generator = new ManagedSourceGenerator();
         $generator->generate($this->projectRoot);
 
@@ -113,7 +113,7 @@ final class ManagedSourceGeneratorTest extends TestCase
 
     public function testCheckReportsDriftWhenAManagedFileIsMissing(): void
     {
-        $this->writeComposerJson(['autoload' => ['psr-4' => ['Ballicom\AccountsIq\\' => self::SRC_PREFIX]]]);
+        $this->writeComposerJson(['autoload' => ['psr-4' => ['Acme\Billing\\' => self::SRC_PREFIX]]]);
 
         self::assertSame([self::PHP_QA_CI_FACTORY_SEALED_BY_PHP], new ManagedSourceGenerator()->check($this->projectRoot), 'a never-generated tree is drift');
     }

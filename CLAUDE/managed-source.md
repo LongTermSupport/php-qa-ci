@@ -13,8 +13,8 @@ php-qa-ci **owns and generates** it into a dedicated, **locked** namespace.
 
 - **Target.** `ManagedSourceGenerator::resolveTarget()` reads the consumer's
   `composer.json` `autoload.psr-4` (never `autoload-dev`) and takes the first
-  prefix — e.g. `Ballicom\AccountsIq\ => src/`. The managed tree is then
-  `<RootNs>\PhpQaCi\` → `<srcDir>/PhpQaCi/` (e.g. `Ballicom\AccountsIq\PhpQaCi\`
+  prefix — e.g. `Acme\Billing\ => src/`. The managed tree is then
+  `<RootNs>\PhpQaCi\` → `<srcDir>/PhpQaCi/` (e.g. `Acme\Billing\PhpQaCi\`
   → `src/PhpQaCi/`).
 - **Generation.** `ManagedSourceDeployPlugin` (a Composer plugin) regenerates the
   tree on every `composer install`/`update`. It is a no-op when php-qa-ci is the

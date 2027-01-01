@@ -347,12 +347,12 @@ result: HTTP status: 302, redirected to /200; update the link to the address it 
 /README.md
 ----------
 
-Skipped link check for "private repo" to "https://github.com/BallicomDev/ballicom-accountsiq"
+Skipped link check for "private repo" to "https://github.com/example-org/private-library"
 reason: GitHub URLs cannot be verified anonymously'
                 . ' (private repos return 404); set GH_TOKEN or GITHUB_TOKEN to enable checking.
 
 Skipped link check for "raw file" to'
-                . ' "https://raw.githubusercontent.com/BallicomDev/ballicom-accountsiq/main/README.md"
+                . ' "https://raw.githubusercontent.com/example-org/private-library/main/README.md"
 reason: GitHub URLs cannot be verified anonymously'
                 . ' (private repos return 404); set GH_TOKEN or GITHUB_TOKEN to enable checking.
 ';

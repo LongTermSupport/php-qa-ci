@@ -96,7 +96,7 @@ final class RequireApiOrInternalTagRuleTest extends RuleTestCase
     {
         // A composer-plugin IS a form of library: with enforce=always it must still
         // classify its public surface, even though its composer `type` is not `library`.
-        // This is the motivating opt-in (ballicom/ballicom-sql: a self-deploying
+        // This is the motivating opt-in (a self-deploying
         // composer-plugin that still ships a public API).
         $this->projectType = 'composer-plugin';
         $this->enforceMode = 'always';

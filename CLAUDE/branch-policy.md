@@ -165,9 +165,8 @@ the plans.
 
 ## Cross-Reference
 
-The precedent that motivated formalising this rule:
-`BallicomDev/checkout` plan `00080-customer-form-prefill-uses-stale-fields`, where
-a `plan/*`-style branch was cut and opened as a PR before the convention was
+The precedent that motivated formalising this rule: a consuming project where a
+`plan/*`-style branch was cut and opened as a PR before the convention was
 written down. The PR title made it unclear what user-visible change was shipping.
 
 ## Enforcement
