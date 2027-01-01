@@ -25,6 +25,12 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+### Added
+
+- A rule in `rules-optional-symfony.neon`, `phpqaci.serverOnlyEnvVar`: a test that sets
+  `$_SERVER['NAME']` must set or unset `$_ENV['NAME']` too, because Symfony reads `$_ENV` first.
+  Projects that include that file may see new findings.
+
 ## 85.36.0 — 2027-01-01
 
 ### Added
