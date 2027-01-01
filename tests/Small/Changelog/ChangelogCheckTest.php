@@ -11,6 +11,7 @@ use LTS\PHPQA\Changelog\ChangelogParser;
 use LTS\PHPQA\Changelog\ChangelogRangeResolver;
 use LTS\PHPQA\Changelog\ChangelogTrailers;
 use LTS\PHPQA\Changelog\ComposerRequirementChanges;
+use LTS\PHPQA\Changelog\DefaultRuleChanges;
 use LTS\PHPQA\Changelog\Dto\ChangelogCheckResultDto;
 use LTS\PHPQA\Changelog\Dto\ChangelogDocumentDto;
 use LTS\PHPQA\Changelog\Dto\ChangelogHeadingBlockDto;
@@ -47,6 +48,7 @@ use PHPUnit\Framework\TestCase;
 #[UsesClass(ChangelogRangeResolver::class)]
 #[UsesClass(ChangelogTrailers::class)]
 #[UsesClass(ComposerRequirementChanges::class)]
+#[UsesClass(DefaultRuleChanges::class)]
 #[UsesClass(ChangelogDocumentDto::class)]
 #[UsesClass(ChangelogHeadingBlockDto::class)]
 #[UsesClass(ChangelogRangeDto::class)]
@@ -595,6 +597,24 @@ final class ChangelogCheckTest extends TestCase
         $this->composerThenBaseChangelog($base);
 
         self::assertSame([], $this->check()->problems);
+    }
+
+    /** A rule every consumer runs can fail one that passed, however its entry is worded. */
+    #[Test]
+    public function aNewDefaultRuleWithoutABreakingEntryFails(): void
+    {
+        $this->project->write(ChangelogCheck::CHANGELOG, self::WITH_ENTRY);
+        $this->project->write('rules-default.neon', "rules:\n    - App\\NewRule\n");
+        $this->featureBranch("CHANGELOG.md\0rules-default.neon\0");
+        $this->processes->willSucceed()->willSucceed(self::COMPOSER);
+        $this->processes->willSucceed()->willSucceed("rules:\n");
+        $this->processes->willSucceed()->willSucceed(self::BASE_CHANGELOG);
+        $this->noMessages();
+
+        self::assertSame([
+            'rules-default.neon lists a rule it did not list since the merge base with origin/php8.5 (base1) (App\NewRule), and '
+            . '"## Unreleased" has no "### Changed — breaking" entry: a rule every consumer runs can fail one that passed, so record it there.',
+        ], $this->check()->problems);
     }
 
     #[Test]

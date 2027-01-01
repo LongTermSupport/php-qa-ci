@@ -17,7 +17,7 @@ use LTS\PHPQA\Pipeline\Config\EnvironmentReader;
 use LTS\PHPQA\Pipeline\Lane\BranchNamePolicy\GitBranches;
 
 /**
- * The changelog lane's judgement, in five checks:
+ * The changelog lane's judgement, in six checks:
  *
  *  1. CHANGELOG.md's `## Unreleased` section is valid (ChangelogParser).
  *  2. Coverage: when a watched path changed in the range
@@ -28,6 +28,8 @@ use LTS\PHPQA\Pipeline\Lane\BranchNamePolicy\GitBranches;
  *  4. No commit in the range carries a `Changelog:` line git does not read
  *     as a trailer; on the default branch this is reported, not failed.
  *  5. No version section the range base has holds more entries than there.
+ *  6. A rule newly listed in the project's rules-default.neon is recorded
+ *     under `### Changed — breaking`.
  *
  * The record is `## Unreleased` plus any version section newer than all of the
  * range base's (ReleasedSections::since()), so the merged release pull request
@@ -46,6 +48,8 @@ final readonly class ChangelogCheck
 
     private const string COMPOSER_JSON = 'composer.json';
 
+    private const string DEFAULT_RULES = 'rules-default.neon';
+
     private const int LISTED_FILES = 20;
 
     private const int SHORT_SHA = 12;
@@ -58,6 +62,7 @@ final readonly class ChangelogCheck
         private ChangelogTrailers $trailers = new ChangelogTrailers(),
         private ComposerRequirementChanges $requirements = new ComposerRequirementChanges(),
         private ReleasedSections $released = new ReleasedSections(),
+        private DefaultRuleChanges $rules = new DefaultRuleChanges(),
     ) {
     }
 
@@ -113,6 +118,11 @@ final readonly class ChangelogCheck
             $unrecorded = $this->unrecordedRequirement($head, $changelog, $base, $git, $range, $composer);
             if (null !== $unrecorded) {
                 $problems[] = $unrecorded;
+            }
+
+            $unrecordedRule = $this->unrecordedRule($projectRoot, $head, $changelog, $base, $git, $range);
+            if (null !== $unrecordedRule) {
+                $problems[] = $unrecordedRule;
             }
 
             array_push($problems, ...$this->grownReleases($changelog, $base, $range));
@@ -180,6 +190,11 @@ final readonly class ChangelogCheck
         if (null !== $unrecorded) {
             $problems[] = $unrecorded;
         }
+
+        $unrecordedRule = $this->unrecordedRule($projectRoot, $head, $changelog, static fn (): ?string => $baseChangelog, $git, $release);
+        if (null !== $unrecordedRule) {
+            $problems[] = $unrecordedRule;
+        }
     }
 
     /**
@@ -214,6 +229,34 @@ final readonly class ChangelogCheck
         }
 
         return $problems;
+    }
+
+    /**
+     * The problem with a rule rules-default.neon newly lists in the range with
+     * no breaking entry, or null when there is none.
+     *
+     * @param Closure(): ?string $base the base's CHANGELOG.md, read once and only when needed
+     */
+    private function unrecordedRule(string $projectRoot, ChangelogDocumentDto $head, string $changelog, Closure $base, ChangelogGit $git, ChangelogRangeDto $range): ?string
+    {
+        $rules = $this->read($projectRoot . '/' . self::DEFAULT_RULES);
+        if (null === $rules) {
+            return null;
+        }
+
+        $added = $this->rules->added($git->fileAt($range->base, self::DEFAULT_RULES), $rules);
+        if ([] === $added || $this->recordsBreaking($head, $changelog, $base)) {
+            return null;
+        }
+
+        return \sprintf(
+            '%s lists a rule it did not list %s (%s), and "%s" has no "### %s" entry: a rule every consumer runs can fail one that passed, so record it there.',
+            self::DEFAULT_RULES,
+            $range->description,
+            implode(', ', $added),
+            ChangelogParser::UNRELEASED_HEADING,
+            ChangelogHeadingEnum::ChangedBreaking->value,
+        );
     }
 
     /**

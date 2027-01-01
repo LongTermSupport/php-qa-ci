@@ -108,6 +108,11 @@ The section ends at the next `##` heading. Released sections below it are not ch
    correction as an entry under `## Unreleased` rather than adding one to the old section. The count
    is all that is compared, so an entry that replaces another goes unseen.
 
+6. **A new default rule is recorded as breaking.** A project that ships PHPStan rules to others
+   through a `rules-default.neon` in its root needs a `### Changed — breaking` entry when that file
+   lists a rule (a class whose name ends in `Rule`) it did not list at the base: a consumer that
+   passed can now fail.
+
 The git commit-msg hook the skills deploy installs (`git-hooks/commit-msg-changelog-trailer`)
 stops a commit whose misplaced line starts `Changelog: none`, while the message can still be
 edited, in any project whose `CHANGELOG.md` has a `## Unreleased` section. Where no `php` can run
