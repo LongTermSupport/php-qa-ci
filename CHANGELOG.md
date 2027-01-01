@@ -25,6 +25,8 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+## 85.37.0 — 2027-01-01
+
 ### Added
 
 - A rule in `rules-optional-symfony.neon`, `phpqaci.serverOnlyEnvVar`: a test that sets
