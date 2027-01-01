@@ -394,7 +394,7 @@ final class RectorToolTest extends TestCase
     public function aPassThatExitsCleanlyWhileNamingAnEmptySetFails(): void
     {
         $this->queuePasses(0, 0);
-        $this->factory->processes->willSucceed(" [WARNING] The per-version PHP set \"php-85.php\" is deprecated and no longer\n           contains any rules.\n");
+        $this->factory->processes->willSucceed(" [WARNING] The per-version PHP set \"php-85.php\" is deprecated and no longer contains any rules. Remove it.\n");
 
         $result  = new RectorTool()->run($this->context(readOnly: true));
         $printed = $this->factory->output->fetch();
@@ -403,6 +403,18 @@ final class RectorToolTest extends TestCase
         self::assertSame("Rector ('PHP 8.5') names a set that holds no rules", $result->summary);
         self::assertStringContainsString('call withPhpSets() instead', $printed);
         self::assertStringContainsString(RectorTool::IDENTIFIER, $printed);
+    }
+
+    /** A writable run prints the diff of what it changed, which may quote the words. */
+    #[Test]
+    public function aDiffThatQuotesTheWordsIsNotTheWarning(): void
+    {
+        $this->queuePasses(0, 0);
+        $this->factory->processes->willSucceed("+ // sets that are deprecated and no longer contain any rules\n");
+
+        $result = new RectorTool()->run($this->context(readOnly: false));
+
+        self::assertTrue($result->isSuccess());
     }
 
     #[Test]

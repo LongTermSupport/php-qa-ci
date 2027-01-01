@@ -21,19 +21,18 @@ use LTS\PHPQA\Turbo\TurboFreshness;
  * with remediation guidance, while a writable run applies it. The first
  * failing pass ends the lane.
  *
+ * A pass whose config names a set Rector has emptied exits 0 having applied
+ * nothing; Rector's warning is the only sign, so the lane fails on it.
+ *
  * @internal
  */
 final readonly class RectorTool implements ToolInterface
 {
     public const string IDENTIFIER = RuleIdentifierInterface::PREFIX . '.rector';
 
-    /**
-     * Rector's warning that a config names a set it has emptied. The run still exits 0, so the
-     * words are the only sign; Rector wraps them to the terminal, hence the `\s+`.
-     */
-    public const string EMPTY_SET_WARNING = '%deprecated\s+and\s+no\s+longer\s+contains?\s+any\s+rules%';
+    public const string EMPTY_SET_WARNING = '%\[WARNING\] The (?:"LevelSetList::UP_TO_PHP_\*" sets are|per-version PHP set "[^"]*" is) deprecated and no longer contains? any rules%';
 
-    private const string RULE      ='------------------------------------------------------------------------------';
+    private const string RULE = '------------------------------------------------------------------------------';
 
     private const int EXIT_PENDING_CHANGES = 2;
 
