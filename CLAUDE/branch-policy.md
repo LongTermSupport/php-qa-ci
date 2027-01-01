@@ -70,7 +70,7 @@ rename of the branch to something the policy happens to accept.
 
 The repo's default branch is always exempt — the policy fires only on
 non-default branches. The default branch is detected dynamically, from the first of:
-`git symbolic-ref refs/remotes/origin/HEAD`; `git ls-remote --symref origin HEAD`; then, in a
+`git ls-remote --symref origin HEAD` (given 15 seconds); `git symbolic-ref refs/remotes/origin/HEAD`, which a fetch never updates; then, in a
 GitHub Actions run whose event is about the repository `origin` names, the payload's
 `repository.default_branch`, which needs no credentials (a private repository checked out
 with `persist-credentials: false` has none for its remote). There is **no** hardcoded list of candidate branch names

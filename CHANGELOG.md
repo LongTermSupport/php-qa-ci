@@ -25,6 +25,13 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+### Changed — breaking
+
+- **The default branch is asked of `origin` first.** The Infection diff mode, the changelog lane
+  and `branchNamePolicy` trusted the local `origin/HEAD`, which no fetch updates. Where it was
+  stale they now judge against the real default branch, which can fail a run that passed; each
+  says what answered.
+
 ### Fixed
 
 - **A `-p` PHPStan run keeps its cache apart, in `var/qa/cache/phpstan-path/`.** Sharing one with

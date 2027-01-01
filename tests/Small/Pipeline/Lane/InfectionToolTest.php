@@ -45,6 +45,7 @@ use PHPUnit\Framework\TestCase;
 #[UsesClass(CommentOnlyChange::class)]
 #[UsesClass(InfectionFullRunTriggers::class)]
 #[UsesClass(GitBranches::class)]
+#[UsesClass(\LTS\PHPQA\Pipeline\Lane\BranchNamePolicy\Dto\DefaultBranchDto::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Config\IgnoredPaths::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Lane\Infection\IgnoredPathsInfectionConfig::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Config\ConfigPathResolver::class)]
@@ -126,7 +127,7 @@ final class InfectionToolTest extends TestCase
 
     private const string FEATURE_BRANCH = "feature/x\n";
 
-    private const string ORIGIN_DEFAULT = "refs/remotes/origin/main\n";
+    private const string ORIGIN_DEFAULT = "ref: refs/heads/main\tHEAD\n";
 
     private const string MERGE_BASE = "abc1234\n";
 
@@ -865,7 +866,7 @@ final class InfectionToolTest extends TestCase
         $printed = $this->factory->output->fetch();
 
         self::assertSame(ToolOutcomeEnum::Passed, $result->outcome);
-        self::assertStringContainsString("Infection: auto diff mode — branch 'feature/x' against origin/main (merge base abc1234).", $printed);
+        self::assertStringContainsString("Infection: auto diff mode — branch 'feature/x' (default branch answered by origin) against origin/main (merge base abc1234).", $printed);
         self::assertStringContainsString('mutating 2 file(s): src/Committed.php,src/Added.php', $printed);
         self::assertStringStartsWith('git --no-pager diff abc1234...HEAD ', $this->factory->processes->commandLines()[5]);
         self::assertSame([$this->root . '/' . self::COMMITTED_SRC, $this->root . '/src/Added.php'], \array_slice($this->factory->processes->lastSpec()->command, -2));
@@ -881,7 +882,7 @@ final class InfectionToolTest extends TestCase
         $printed = $this->factory->output->fetch();
 
         self::assertSame(ToolOutcomeEnum::Passed, $result->outcome);
-        self::assertStringContainsString("Infection: full run — auto diff mode does not apply: on the default branch 'main'.", $printed);
+        self::assertStringContainsString("Infection: full run — auto diff mode does not apply: on the default branch 'main' (answered by origin).", $printed);
         self::assertContains('--min-msi=74', $this->factory->processes->lastSpec()->command, 'the full run keeps the whole-codebase floors');
         self::assertCount(3, $this->factory->processes->specs, 'two git probes, then the phar: no status or diff');
     }
