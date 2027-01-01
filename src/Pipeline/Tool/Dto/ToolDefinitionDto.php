@@ -30,7 +30,7 @@ use LTS\PHPQA\Pipeline\Tool\ToolGateEnum;
  */
 final readonly class ToolDefinitionDto
 {
-    /** @param list<string> $aliases the accepted -t tokens; the canonical name counts only if listed here */
+    /** @param list<string> $aliases the accepted -t tokens beside the canonical name, which the registry always accepts */
     public function __construct(
         public string $name,
         public array $aliases,

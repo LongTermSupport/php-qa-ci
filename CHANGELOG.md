@@ -25,6 +25,11 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+### Added
+
+- **`qa -t` accepts every lane's own name**, such as `markdownLinks`, `yamlLint` and `phpLint`,
+  beside the short tokens.
+
 ## 85.40.0 — 2027-01-01
 
 ### Changed — breaking

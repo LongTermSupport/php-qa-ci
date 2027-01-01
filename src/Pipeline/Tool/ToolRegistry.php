@@ -67,6 +67,11 @@ final readonly class ToolRegistry
             $byName[$tool->name] = $tool;
         }
 
+        // Names first, so an alias a tool declares wins over another tool's name.
+        foreach ($byName as $definition) {
+            $byToken[$definition->name] = $definition->name;
+        }
+
         foreach ($byName as $definition) {
             foreach ($definition->aliases as $alias) {
                 $byToken[$alias] = $definition->name;

@@ -166,7 +166,7 @@ final readonly class QaCommandTokenScanner
 
         if (!$this->registry->accepts($token)) {
             $meant = $this->sameTokenInAnotherCase($token);
-            $hint  = null === $meant ? $this->suggestion($token) : \sprintf('did you mean -t %s?', $meant);
+            $hint  = null === $meant ? null : \sprintf('did you mean -t %s?', $meant);
             if (null !== $meant && $hasPath && !$this->registry->supportsPaths($meant)) {
                 $hint .= \sprintf(' It takes no -p; %s', $this->pathTakingTools($meant) ?? 'run it without -p');
             }
@@ -227,25 +227,10 @@ final readonly class QaCommandTokenScanner
     private function sameTokenInAnotherCase(string $token): ?string
     {
         foreach ($this->registry->all() as $definition) {
-            foreach ($definition->aliases as $alias) {
+            foreach ($definition->tokens() as $alias) {
                 if (0 === strcasecmp($alias, $token)) {
                     return $alias;
                 }
-            }
-        }
-
-        return null;
-    }
-
-    /** The tokens of the lane whose canonical name the writer used instead of a token. */
-    private function suggestion(string $token): ?string
-    {
-        foreach ($this->registry->all() as $definition) {
-            if (0 === strcasecmp($definition->name, $token) && [] !== $definition->aliases) {
-                $first = $definition->aliases[0];
-                $rest  = array_map(static fn (string $alias): string => '-t ' . $alias, \array_slice($definition->aliases, 1));
-
-                return \sprintf('did you mean -t %s%s?', $first, [] === $rest ? '' : ' (or ' . implode(', ', $rest) . ')');
             }
         }
 
