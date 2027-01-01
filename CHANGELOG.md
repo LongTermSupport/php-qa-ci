@@ -25,6 +25,13 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+### Fixed
+
+- `scripts/setup-branch-protection.bash` no longer resets settings on a branch that is already
+  protected (review count, admin enforcement, signed commits, repository merge settings). It only
+  adds the missing required checks, plus what `--harden` asks for. A protected branch that requires
+  no status checks is left unchanged and reported. The script no longer needs `python3`.
+
 ## 85.35.1 — 2027-01-01
 
 ### Fixed

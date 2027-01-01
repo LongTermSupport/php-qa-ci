@@ -382,6 +382,9 @@ vendor/lts/php-qa-ci/scripts/setup-branch-protection.bash
 vendor/lts/php-qa-ci/scripts/setup-branch-protection.bash --harden
 ```
 
+An unprotected branch gets the whole policy. On a protected one a re-run only adds missing
+required checks (and what `--harden` asks for).
+
 **Prerequisites**: Requires [GitHub CLI](https://cli.github.com/) (`gh`) installed and authenticated.
 
 ## CI/CD Workflows
