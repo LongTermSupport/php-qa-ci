@@ -25,6 +25,11 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+### Fixed
+
+- `markdownLinks` checks every remote link afresh on each run in one process; a second run
+  passed over the links the first had checked.
+
 ## 85.32.0 — 2027-01-01
 
 ### Changed — breaking

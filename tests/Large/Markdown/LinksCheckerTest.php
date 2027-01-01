@@ -231,6 +231,33 @@ result: HTTP status: 302, redirected to /200; update the link to the address it 
     }
 
     /**
+     * What one run found is not carried into the next: the same broken link fails both.
+     *
+     * @throws Exception
+     */
+    public function testASecondRunInTheSameProcessReportsTheLinkAgain(): void
+    {
+        [$serverProcess, $baseUrl] = $this->startLocalStatusServer();
+
+        try {
+            $dir              = TempDir::create('linksCheckerTwice');
+            $this->tempDirs[] = $dir;
+            $dir->write(self::README_FILE, '[gone](' . $baseUrl . "/404)\n");
+
+            $runs = [];
+            foreach ([1, 2] as $run) {
+                \Safe\ob_start();
+                $exit       = LinksChecker::main($dir->path);
+                $runs[$run] = [$exit, str_contains(\Safe\ob_get_clean(), 'Bad link for "gone"')];
+            }
+
+            self::assertSame([1 => [1, true], 2 => [1, true]], $runs);
+        } finally {
+            $serverProcess->stop(0);
+        }
+    }
+
+    /**
      * The paths a project names are checked as README.md and docs/ are, a file or a directory.
      *
      * @throws Exception
