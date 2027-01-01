@@ -25,6 +25,11 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+### Fixed
+
+- The installers for actions-qa-ci, ShellCheck and Turbo retry a download that times out or is
+  answered with a server error, instead of failing on the first request.
+
 ## 85.33.0 — 2027-01-01
 
 ### Changed — breaking

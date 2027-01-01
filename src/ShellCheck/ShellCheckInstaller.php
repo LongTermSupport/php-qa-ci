@@ -6,6 +6,7 @@ namespace LTS\PHPQA\ShellCheck;
 
 use Closure;
 use LTS\PHPQA\Filesystem\TemporaryDirectory;
+use LTS\PHPQA\Http\RetryingFetch;
 use LTS\PHPQA\Installer\InstallerOutput;
 use LTS\PHPQA\Installer\InstallerOutputsInterface;
 use LTS\PHPQA\Pipeline\Config\ShellCheckBinary;
@@ -98,7 +99,7 @@ final readonly class ShellCheckInstaller implements InstallerOutputsInterface
         return new self(
             $output,
             $output->getErrorOutput(),
-            self::httpGet(...),
+            RetryingFetch::overHttp(self::TIMEOUT_SECONDS)->__invoke(...),
             null !== new ExecutableFinder()->find('phive'),
         )->run($libraryRoot, $mode);
     }
@@ -291,20 +292,6 @@ final readonly class ShellCheckInstaller implements InstallerOutputsInterface
 
             return null;
         }
-    }
-
-    /** The body at a URL, fetched over HTTP with the request headers given. */
-    private static function httpGet(string $url, string ...$headers): string
-    {
-        $context = stream_context_create([
-            'http' => [
-                'header'        => implode("\r\n", $headers),
-                'timeout'       => self::TIMEOUT_SECONDS,
-                'ignore_errors' => false,
-            ],
-        ]);
-
-        return \Safe\file_get_contents($url, false, $context);
     }
 
     private function write(string $line): void
