@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace LTS\PHPQA\Tests\Small;
 
+use Closure;
 use LTS\PHPQA\Pipeline\Process\Dto\ProcessResultDto;
+use LTS\PHPQA\Pipeline\Tool\PhaseEnum;
+use LTS\PHPQA\Pipeline\Tool\PipelineBuilder;
 use LTS\PHPQA\Pipeline\Tool\ToolOutcomeEnum;
 use LTS\PHPQA\Tests\Support\ContextFactory;
 use LTS\PHPQA\Tests\Support\PharReproducibilityTool;
@@ -33,6 +36,20 @@ final class PharReproducibilityToolTest extends TestCase
     protected function tearDown(): void
     {
         $this->factory->project->remove();
+    }
+
+    #[Test]
+    public function thisRepositoryRegistersTheToolInAPhaseThatRuns(): void
+    {
+        $register = require __DIR__ . '/../../qaConfig/pipeline.php';
+        self::assertInstanceOf(Closure::class, $register);
+
+        $pipeline = $register(PipelineBuilder::defaults());
+        self::assertInstanceOf(PipelineBuilder::class, $pipeline);
+        $built = $pipeline->build();
+
+        self::assertInstanceOf(PharReproducibilityTool::class, $built->tools[PharReproducibilityTool::NAME] ?? null);
+        self::assertSame(PhaseEnum::StaticAnalysis->value, $built->registry->definition(PharReproducibilityTool::NAME)->phase);
     }
 
     #[Test]
