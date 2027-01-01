@@ -93,6 +93,32 @@ final class ForbidServerOnlyEnvVarInTestRuleTest extends RuleTestCase
         yield 'putenv, which leaves the env array as it was' => [self::SERVER_ONLY . " putenv('DATABASE_URL=sqlite');"];
 
         yield 'another name unset from the env array' => [self::SERVER_ONLY . ' unset($_ENV[\'APP_ENV\']);'];
+
+        yield 'inside a closure, reported once' => ['(static function () use ($url): void { ' . self::SERVER_ONLY . ' })();'];
+
+        yield 'after a write that is passed over' => ['$_SERVER[\'HTTP_HOST\'] = $url; ' . self::SERVER_ONLY];
+    }
+
+    /** Every name left unsettled is its own finding. */
+    #[Test]
+    #[DataProvider('twoUnsettledNames')]
+    public function eachUnsettledNameIsReported(string $body): void
+    {
+        $this->analyse(
+            [$this->source(self::TEST_FILE, $body)],
+            [
+                [\sprintf(ForbidServerOnlyEnvVarInTestRule::MESSAGE, 'CACHE_URL'), 13],
+                [\sprintf(ForbidServerOnlyEnvVarInTestRule::MESSAGE, 'DATABASE_URL'), 13],
+            ],
+        );
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function twoUnsettledNames(): iterable
+    {
+        yield 'two writes' => ['$_SERVER[\'CACHE_URL\'] = $url; ' . self::SERVER_ONLY];
+
+        yield 'one write whose key is either name' => ['$_SERVER[$url === \'\' ? \'CACHE_URL\' : \'DATABASE_URL\'] = $url;'];
     }
 
     #[Test]
@@ -110,6 +136,17 @@ final class ForbidServerOnlyEnvVarInTestRuleTest extends RuleTestCase
         yield 'chained' => ['$_ENV[EnvNames::DATABASE] = $_SERVER[EnvNames::DATABASE] = $url;'];
 
         yield 'unset from the env array' => ['unset($_ENV[EnvNames::DATABASE]); ' . self::SERVER_ONLY];
+
+        yield 'several names settled by writes and unsets' => [
+            '$_ENV[\'CACHE_URL\'] = $url; $_ENV[\'MAIL_URL\'] = $url; unset($_ENV[\'QUEUE_URL\'], $_ENV[\'LOCK_URL\']); unset($_ENV[\'DATABASE_URL\']); '
+                . '$_SERVER[\'CACHE_URL\'] = $_SERVER[\'MAIL_URL\'] = $_SERVER[\'QUEUE_URL\'] = $_SERVER[\'LOCK_URL\'] = $url; ' . self::SERVER_ONLY,
+        ];
+
+        yield 'one write settling either of two names' => [
+            '$_ENV[$url === \'\' ? \'CACHE_URL\' : \'DATABASE_URL\'] = $url; $_SERVER[\'CACHE_URL\'] = $url; ' . self::SERVER_ONLY,
+        ];
+
+        yield 'an assignment to a plain variable' => ['$copy = $url;'];
 
         yield 'a request header' => ['$_SERVER[\'HTTP_HOST\'] = $url;'];
 
