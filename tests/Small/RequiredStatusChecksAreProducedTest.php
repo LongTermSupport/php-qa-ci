@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace LTS\PHPQA\Tests\Small;
 
+use LTS\PHPQA\BranchProtection\BranchProtectionSetup;
 use LTS\PHPQA\Tests\Support\WorkflowFiles;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Small;
@@ -19,8 +20,8 @@ use Symfony\Component\Yaml\Yaml;
  * every pull request to the branch is blocked until an admin overrides it. Nothing else fails:
  * the workflows stay green and the context simply never arrives.
  *
- * scripts/setup-branch-protection.bash is where this repository declares the contexts it
- * requires; each must be a job name a workflow under .github/workflows produces. A job whose
+ * BranchProtectionSetup::CONTEXTS, behind scripts/setup-branch-protection.bash, is where this
+ * repository declares the contexts it requires; each must be a job name a workflow under .github/workflows produces. A job whose
  * name GitHub can only resolve at run time (a `${{ }}` expression, a matrix, a reusable-workflow
  * call) is reported as dynamic rather than matched: a required context is a fixed string, and
  * whether one of those produces it cannot be decided from the files. The one exception is a job
@@ -35,14 +36,9 @@ final class RequiredStatusChecksAreProducedTest extends TestCase
 {
     private const string REPOSITORY = __DIR__ . '/../..';
 
-    private const string PROTECTION_SCRIPT = self::REPOSITORY . '/scripts/setup-branch-protection.bash';
-
     private const string WORKFLOWS = self::REPOSITORY . '/.github/workflows';
 
     private const string PIPELINE_TEMPLATE = self::REPOSITORY . '/templates/github-actions/php-qa-ci.yml';
-
-    // The one assignment in the script's embedded Python that lists the required contexts.
-    private const string CONTEXTS_ASSIGNMENT = '/^OUR_CONTEXTS = (\[.*\])$/m';
 
     private const string EXPRESSION = '${{';
 
@@ -103,7 +99,7 @@ final class RequiredStatusChecksAreProducedTest extends TestCase
             $dynamic  = [...$dynamic, ...$produced['dynamic']];
         }
 
-        $unproduced = array_values(array_diff($this->requiredContexts(), $static));
+        $unproduced = array_values(array_diff(BranchProtectionSetup::CONTEXTS, $static));
 
         self::assertSame(
             [],
@@ -129,19 +125,13 @@ final class RequiredStatusChecksAreProducedTest extends TestCase
 
         self::assertSame(
             [],
-            array_values(array_diff($this->requiredContexts(), $produced['static'])),
+            array_values(array_diff(BranchProtectionSetup::CONTEXTS, $produced['static'])),
             \sprintf(
                 "templates/github-actions/php-qa-ci.yml does not produce every status-check context scripts/setup-branch-protection.bash requires.\nJob names it produces: %s\nJob names resolved only at run time, not matched: %s",
                 implode(', ', $produced['static']),
                 [] === $produced['dynamic'] ? '(none)' : implode('; ', $produced['dynamic']),
             ),
         );
-    }
-
-    #[Test]
-    public function theProtectionScriptDeclaresTheContextsItRequires(): void
-    {
-        self::assertNotSame([], $this->requiredContexts(), 'With no required context the check above passes on nothing.');
     }
 
     #[Test]
@@ -165,28 +155,6 @@ final class RequiredStatusChecksAreProducedTest extends TestCase
             ],
             $this->producedContexts(self::FIXTURE_JOBS, self::FIXTURE_FILE)['dynamic'],
         );
-    }
-
-    /** @return list<string> */
-    private function requiredContexts(): array
-    {
-        $script = \Safe\file_get_contents(self::PROTECTION_SCRIPT);
-        self::assertSame(
-            1,
-            \Safe\preg_match_all(self::CONTEXTS_ASSIGNMENT, $script),
-            'scripts/setup-branch-protection.bash must assign OUR_CONTEXTS exactly once, on one line.',
-        );
-        $matches = [];
-        \Safe\preg_match(self::CONTEXTS_ASSIGNMENT, $script, $matches);
-        $list = $matches[1] ?? null;
-        self::assertIsString($list);
-
-        $contexts = \Safe\json_decode($list, true);
-        self::assertIsArray($contexts);
-        self::assertContainsOnlyString($contexts);
-        self::assertTrue(array_is_list($contexts));
-
-        return $contexts;
     }
 
     /** @return list<string> */

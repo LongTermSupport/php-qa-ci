@@ -105,6 +105,7 @@ return static fn (QaConfigBuilder $qa): QaConfigBuilder => $qa
         'bin/changelog-release',
         'bin/check-commit-message',
         'bin/config-template-ignorelist-check',
+        'bin/branch-protection',
         'bin/describe-exit',
         'bin/first-party-vendor-clones',
         'bin/hooks-daemon-full-qa-blocker',

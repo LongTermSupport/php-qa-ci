@@ -1,0 +1,17 @@
+#!/usr/bin/env php
+<?php declare(strict_types=1);
+
+/*
+ * Behind scripts/setup-branch-protection.bash; the decisions live in
+ * LTS\PHPQA\BranchProtection\BranchProtectionSetup, where they are unit-tested.
+ */
+
+require __DIR__.'/bootstrap.php';
+
+$output = new \Symfony\Component\Console\Output\ConsoleOutput();
+
+die(new \LTS\PHPQA\BranchProtection\BranchProtectionSetup(
+    new \LTS\PHPQA\Pipeline\Process\SymfonyProcessRunner($output),
+    $output,
+    \Safe\getcwd(),
+)->run(...\array_slice($argv ?? [], 1)));

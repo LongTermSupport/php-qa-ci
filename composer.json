@@ -126,6 +126,7 @@
     "bin/arkitect-rule",
     "bin/arkitect-rules-dump",
     "bin/autoload-included-files",
+    "bin/branch-protection",
     "bin/changelog-release",
     "bin/check-commit-message",
     "bin/composer-require-checker",
