@@ -115,6 +115,6 @@ phar the PHIVE update just installed.
 Then run the battery ([prepush-verification.md](prepush-verification.md)). The change goes through
 a pull request like any other.
 
-A pull request that changes `build/` or `vendor-phar/` is rebuilt from a clean checkout by
-[phar-reproducibility.yml](../.github/workflows/phar-reproducibility.yml), which fails when a
-committed PHAR differs. Never edit `build/<tool>/vendor` by hand: a local build packages the edit.
+CI rebuilds every self-built PHAR from a clean checkout and fails when a committed one differs
+([phar-reproducibility.md](phar-reproducibility.md)). Never edit `build/<tool>/vendor` by hand: a
+local build packages the edit.
