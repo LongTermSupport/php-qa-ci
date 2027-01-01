@@ -32,6 +32,12 @@ the release and its tag. The full rules are in
   stale they now judge against the real default branch, which can fail a run that passed; each
   says what answered.
 
+### Fixed
+
+- **A `-p` PHPStan run keeps its cache apart, in `var/qa/cache/phpstan-path/`.** Sharing one with
+  the full run could leave it reporting findings that do not exist. The first `-p` run after the
+  update starts cold. Delete `var/qa/cache/phpstan/` once, as it may already hold such entries.
+
 ## 85.40.0 — 2027-01-01
 
 ### Changed — breaking
