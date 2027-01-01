@@ -27,7 +27,13 @@ final readonly class RectorTool implements ToolInterface
 {
     public const string IDENTIFIER = RuleIdentifierInterface::PREFIX . '.rector';
 
-    private const string RULE      = '------------------------------------------------------------------------------';
+    /**
+     * Rector's warning that a config names a set it has emptied. The run still exits 0, so the
+     * words are the only sign; Rector wraps them to the terminal, hence the `\s+`.
+     */
+    public const string EMPTY_SET_WARNING = '%deprecated\s+and\s+no\s+longer\s+contains?\s+any\s+rules%';
+
+    private const string RULE      ='------------------------------------------------------------------------------';
 
     private const int EXIT_PENDING_CHANGES = 2;
 
@@ -196,7 +202,15 @@ final readonly class RectorTool implements ToolInterface
 
         $result = $context->php->withoutXdebug($phar, [...$args, ...array_values($paths)], $projectRoot, $env);
         if ($result->succeeded()) {
-            return ToolResultDto::passed();
+            if (1 !== \Safe\preg_match(self::EMPTY_SET_WARNING, $result->output)) {
+                return ToolResultDto::passed();
+            }
+
+            $context->writeln('ERROR: ' . $configFile . ' names a Rector set that holds no rules (warning above), so');
+            $context->writeln('the upgrade it stands for is not applied. Delete it and call withPhpSets() instead.');
+            $context->writeIdentifier(self::IDENTIFIER);
+
+            return ToolResultDto::failed(\sprintf("Rector ('%s') names a set that holds no rules", $label));
         }
 
         $stale = new StaleConfigDiagnosis($projectRoot, $cacheDir)->lines($label, $result->output, $configFile, $result->exitCode);

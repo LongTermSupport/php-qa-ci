@@ -25,6 +25,12 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+### Changed — breaking
+
+- **The `rector` lane fails when a config names a Rector set that holds no rules**
+  (`LevelSetList::UP_TO_PHP_*` or a per-version PHP set). Such a run passed having upgraded
+  nothing. Delete the set and call `withPhpSets()` instead.
+
 ## 85.34.0 — 2027-01-01
 
 ### Changed — breaking
