@@ -114,78 +114,40 @@ final class RectorToolTest extends TestCase
         self::assertTrue($result->isSuccess());
         self::assertCount(3, $this->rectorSpecs());
         self::assertSame($this->expectedArgs($context, self::SAFE_CONFIG, true, ...$context->config->pathsToCheck), $this->toolArgs(0));
-        self::assertSame($this->expectedArgs($context, self::PHPUNIT_CONFIG, true, $context->config->paths->testsDir), $this->toolArgs(1));
+        self::assertSame($this->expectedArgs($context, self::PHPUNIT_CONFIG, true, ...$context->config->pathsToCheck), $this->toolArgs(1));
         self::assertSame($this->expectedArgs($context, self::PHP85_CONFIG, true, ...$context->config->pathsToCheck), $this->toolArgs(2));
 
         $printed = $this->factory->output->fetch();
         self::assertStringContainsString("Running Rector ('Safe') in read-only check mode", $printed);
-        self::assertStringContainsString(self::PHPUNIT_PASS_LINE . $context->config->paths->testsDir, $printed);
+        self::assertStringContainsString(self::PHPUNIT_PASS_LINE . implode(' ', $context->config->pathsToCheck), $printed);
         self::assertStringContainsString("Running Rector ('PHP 8.5') in read-only check mode", $printed);
         self::assertStringNotContainsString(self::ADVISORY, $printed);
     }
 
+    /** A project may keep tests beside tests/, so every checked path gets the PHPUnit pass. */
     #[Test]
-    public function aPathOutsideTheTestsDirectorySkipsThePhpunitPass(): void
+    public function anExtraCheckedPathGetsThePhpunitPassToo(): void
     {
-        $this->queuePasses(0, 0);
-        $context = $this->factory->context($this->factory->builder(readOnly: true, specifiedPath: 'src/One.php')->build());
+        $this->queuePasses(0, 0, 0);
+        $config  = $this->factory->builder(readOnly: true)->withCheckedPaths('extra')->build();
+        $context = $this->factory->context($config);
+
+        new RectorTool()->run($context);
+
+        self::assertContains($config->paths->projectRoot . '/extra', $config->pathsToCheck);
+        self::assertSame($this->expectedArgs($context, self::PHPUNIT_CONFIG, true, ...$config->pathsToCheck), $this->toolArgs(1));
+    }
+
+    #[Test]
+    public function aPathGivenOutsideTheTestsDirectoryGetsThePhpunitPass(): void
+    {
+        $this->queuePasses(0, 0, 0);
+        $context = $this->factory->context($this->factory->builder(readOnly: true, specifiedPath: 'extra/OneTest.php')->build());
 
         $result = new RectorTool()->run($context);
 
         self::assertTrue($result->isSuccess());
-        self::assertCount(2, $this->rectorSpecs(), 'only the Safe and PHP 8.5 passes run');
-        self::assertSame($this->expectedArgs($context, self::SAFE_CONFIG, true, ...$context->config->pathsToCheck), $this->toolArgs(0));
-        self::assertSame($this->expectedArgs($context, self::PHP85_CONFIG, true, ...$context->config->pathsToCheck), $this->toolArgs(1));
-        self::assertStringNotContainsString(self::PHPUNIT_CONFIG, implode("\n", $this->factory->processes->commandLines()));
-        self::assertStringContainsString('Skipping PHPUnit Rector: no checked path is inside ' . $context->config->paths->testsDir, $this->factory->output->fetch());
-    }
-
-    #[Test]
-    public function aPathInsideTheTestsDirectoryIsThePhpunitPassesOnlyPath(): void
-    {
-        $this->queuePasses(0, 0, 0);
-        $context = $this->factory->context($this->factory->builder(readOnly: true, specifiedPath: 'tests/Unit/OneTest.php')->build());
-
-        new RectorTool()->run($context);
-
-        $testFile = $context->config->paths->testsDir . '/Unit/OneTest.php';
-        self::assertSame($this->expectedArgs($context, self::PHPUNIT_CONFIG, true, $testFile), $this->toolArgs(1));
-        self::assertStringContainsString(self::PHPUNIT_PASS_LINE . $testFile, $this->factory->output->fetch());
-    }
-
-    /** `./` and `..` segments name the same file, so they must not move it outside the tests directory. */
-    #[Test]
-    public function aPathWithDotSegmentsInsideTheTestsDirectoryIsStillThePhpunitPassesPath(): void
-    {
-        $this->queuePasses(0, 0, 0);
-        $context = $this->factory->context($this->factory->builder(readOnly: true, specifiedPath: './src/../tests/Unit/OneTest.php')->build());
-
-        new RectorTool()->run($context);
-
-        $testFile = $context->config->paths->testsDir . '/Unit/OneTest.php';
-        self::assertSame($this->expectedArgs($context, self::PHPUNIT_CONFIG, true, $testFile), $this->toolArgs(1));
-    }
-
-    #[Test]
-    public function aPathContainingTheTestsDirectoryGivesThePhpunitPassTheWholeTestsDirectory(): void
-    {
-        $this->queuePasses(0, 0, 0);
-        $context = $this->factory->context($this->factory->builder(readOnly: true, specifiedPath: '.')->build());
-
-        new RectorTool()->run($context);
-
-        self::assertSame($this->expectedArgs($context, self::PHPUNIT_CONFIG, true, $context->config->paths->testsDir), $this->toolArgs(1));
-    }
-
-    #[Test]
-    public function aSiblingWhoseNameStartsLikeTheTestsDirectoryIsNotInsideIt(): void
-    {
-        $this->queuePasses(0, 0);
-        $context = $this->factory->context($this->factory->builder(readOnly: true, specifiedPath: 'tests-legacy/OneTest.php')->build());
-
-        new RectorTool()->run($context);
-
-        self::assertCount(2, $this->rectorSpecs(), 'tests-legacy/ is not tests/, so the PHPUnit pass is skipped');
+        self::assertSame($this->expectedArgs($context, self::PHPUNIT_CONFIG, true, ...$context->config->pathsToCheck), $this->toolArgs(1));
     }
 
     #[Test]
@@ -206,7 +168,7 @@ final class RectorToolTest extends TestCase
         $rule = str_repeat('-', 78) . "\n";
         self::assertSame(
             "Running Rector ('Safe')\n"
-            . self::PHPUNIT_PASS_LINE . $context->config->paths->testsDir . "\n"
+            . self::PHPUNIT_PASS_LINE . implode(' ', $context->config->pathsToCheck) . "\n"
             . "Running Rector ('PHPUnit')\n"
             . "Running Rector ('PHP 8.5')\n"
             . "\n"
@@ -509,31 +471,6 @@ final class RectorToolTest extends TestCase
         self::assertCount(3, $this->rectorSpecs());
         self::assertSame($this->expectedArgsForConfig($context, $qaConfigConfig, true, ...$context->config->pathsToCheck), $this->toolArgs(2));
         self::assertStringContainsString('Skipping standard PHP 8.5 Rector as we assume its handled in project rector', $this->factory->output->fetch());
-    }
-
-    /** `tests` begins with `test`, but `test/` is not its parent, so the PHPUnit pass has nothing to run on. */
-    #[Test]
-    public function aCheckedPathThatIsOnlyAStringPrefixOfTheTestsDirectoryDoesNotContainIt(): void
-    {
-        $this->queuePasses(0, 0);
-        $context = $this->factory->context($this->factory->builder(readOnly: true, specifiedPath: 'test')->build());
-
-        new RectorTool()->run($context);
-
-        self::assertCount(2, $this->rectorSpecs(), 'only the Safe and PHP 8.5 passes run');
-        self::assertStringContainsString('Skipping PHPUnit Rector: no checked path is inside ' . $context->config->paths->testsDir, $this->factory->output->fetch());
-    }
-
-    #[Test]
-    public function twoCheckedPathsThatBothNameTheTestsDirectoryGiveThePhpunitPassItOnce(): void
-    {
-        $this->queuePasses(0, 0, 0);
-        $config  = $this->factory->builder(readOnly: true, specifiedPath: '.')->withCheckedPaths('tests')->build();
-        $context = $this->factory->context($config);
-
-        new RectorTool()->run($context);
-
-        self::assertSame($this->expectedArgs($context, self::PHPUNIT_CONFIG, true, $config->paths->testsDir), $this->toolArgs(1));
     }
 
     #[Test]

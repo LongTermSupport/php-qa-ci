@@ -25,6 +25,12 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+### Changed — breaking
+
+- **Rector's PHPUnit set runs over every checked path**, not the tests directory alone. A test kept
+  elsewhere, such as in a directory added with `withCheckedPaths()`, is now rewritten, and a
+  read-only run fails until it has been.
+
 ## 85.41.0 — 2027-01-01
 
 ### Changed — breaking
