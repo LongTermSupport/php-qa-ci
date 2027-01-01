@@ -21,6 +21,8 @@ final readonly class GitBranches
 {
     private const string HEAD = 'HEAD';
 
+    private const string ORIGIN = 'origin';
+
     private const string LOCAL_PREFIX = 'refs/remotes/origin/';
 
     private const float REMOTE_TIMEOUT_SECONDS = 15.0;
@@ -59,7 +61,7 @@ final readonly class GitBranches
     /** Where origin points, or null when there is no origin. */
     public function originUrl(): ?string
     {
-        $result = $this->git('remote', 'get-url', 'origin');
+        $result = $this->git('remote', 'get-url', self::ORIGIN);
 
         return $result->succeeded() ? trim($result->output) : null;
     }
@@ -79,7 +81,7 @@ final readonly class GitBranches
     {
         $remote = $this->askOrigin();
         if (null !== $remote) {
-            return new DefaultBranchDto($remote, 'origin');
+            return new DefaultBranchDto($remote, self::ORIGIN);
         }
 
         $local = $this->git('symbolic-ref', self::LOCAL_PREFIX . self::HEAD);
@@ -99,7 +101,7 @@ final readonly class GitBranches
     {
         try {
             $remote = $this->processes->run(new ProcessSpecDto(
-                ['git', 'ls-remote', '--symref', 'origin', self::HEAD],
+                ['git', 'ls-remote', '--symref', self::ORIGIN, self::HEAD],
                 $this->projectRoot,
                 ['GIT_TERMINAL_PROMPT' => '0'],
                 self::REMOTE_TIMEOUT_SECONDS,
