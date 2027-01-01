@@ -52,6 +52,8 @@ final class ToolRegistryTest extends TestCase
 
     private const string PHP_ARKITECT = 'phpArkitect';
 
+    private const string PSR4_VALIDATE = 'psr4Validate';
+
     #[Test]
     public function anAliasResolvesToItsCanonicalDefinition(): void
     {
@@ -65,7 +67,7 @@ final class ToolRegistryTest extends TestCase
     #[Test]
     public function aCanonicalNameIsATokenWhetherOrNotAnAliasRepeatsIt(): void
     {
-        self::assertSame('psr4Validate', ToolRegistry::shipped()->resolve('psr4Validate')->name);
+        self::assertSame(self::PSR4_VALIDATE, ToolRegistry::shipped()->resolve(self::PSR4_VALIDATE)->name);
     }
 
     #[Test]
@@ -241,7 +243,7 @@ final class ToolRegistryTest extends TestCase
                 'phpCsFixer'                 => 'f|fixer|csfixer codingStandards paths None - - - -',
                 'twigCsFixer'                => 'twigcs codingStandards - None - - - -',
                 'markdownFormat'             => 'mdf|markdownFormat codingStandards - None - - - -',
-                'psr4Validate'               => 'psr|psr4 linting - None - - - -',
+                self::PSR4_VALIDATE          => 'psr|psr4 linting - None - - - -',
                 'composerChecks'             => 'com|composer linting - None - - - -',
                 'packageType'                => 'pt|packagetype|packageType linting - None - - - -',
                 'configTemplateIgnoreList'   => 'cti|configTemplateIgnoreList linting - None - - - -',
@@ -322,7 +324,7 @@ final class ToolRegistryTest extends TestCase
         $registry = ToolRegistry::shipped();
 
         self::assertTrue($registry->supportsPaths('phpCsFixer'));
-        self::assertFalse($registry->supportsPaths('psr4Validate'));
+        self::assertFalse($registry->supportsPaths(self::PSR4_VALIDATE));
     }
 
     /** A pseudo-tool placed in a phase is not one of that phase's tools: it runs another tool. */
