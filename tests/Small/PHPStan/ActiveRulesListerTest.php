@@ -96,6 +96,9 @@ use Symfony\Component\Console\Output\NullOutput;
 #[\PHPUnit\Framework\Attributes\UsesClass(\LTS\PHPQA\Pipeline\Process\ProcessTree::class)]
 #[\PHPUnit\Framework\Attributes\UsesClass(\LTS\PHPQA\Pipeline\Process\RunningProcesses::class)]
 #[\PHPUnit\Framework\Attributes\UsesClass(\LTS\PHPQA\Pipeline\Process\SymfonyProcessRunner::class)]
+#[\PHPUnit\Framework\Attributes\UsesClass(\LTS\PHPQA\Pipeline\Config\PipelineConfigLoader::class)]
+#[\PHPUnit\Framework\Attributes\UsesClass(\LTS\PHPQA\Pipeline\Tool\PipelineBuilder::class)]
+#[\PHPUnit\Framework\Attributes\UsesClass(\LTS\PHPQA\Pipeline\Tool\Dto\PipelineDefinitionDto::class)]
 #[\PHPUnit\Framework\Attributes\Small]
 final class ActiveRulesListerTest extends TestCase
 {
@@ -599,6 +602,23 @@ final class ActiveRulesListerTest extends TestCase
         self::assertSame('phpqaci.projectCheck', $found[0]->identifier);
         self::assertSame('linting', $found[0]->phase);
         self::assertSame($page, $found[0]->docPath);
+    }
+
+    public function testAPipelineFileThatCannotBeAppliedIsReportedByName(): void
+    {
+        $project = \LTS\PHPQA\Tests\Support\TempDir::create('phpqa-lister-broken-pipeline');
+
+        try {
+            $project->write(self::PROJECT_NEON, "rules: []\n");
+            $project->write('qaConfig/pipeline.php', "<?php\n\nreturn static fn (object \$pipeline): object => new \\Acme\\NoSuchTool();\n");
+
+            $this->expectException(RuntimeException::class);
+            $this->expectExceptionMessage('qaConfig/pipeline.php could not be applied: Class "Acme\NoSuchTool" not found');
+
+            new ActiveRulesLister(self::QA_CI_ROOT, new NullOutput())->list($project->path);
+        } finally {
+            $project->remove();
+        }
     }
 
     /**

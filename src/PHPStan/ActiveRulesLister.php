@@ -298,7 +298,12 @@ final readonly class ActiveRulesLister
      */
     private function pipelineLanes(string $projectRoot, RuleDocResolver $docs): array
     {
-        $pipeline = new PipelineConfigLoader(new NullOutput())->apply(PipelineBuilder::defaults(), $projectRoot . '/qaConfig')->build();
+        try {
+            $pipeline = new PipelineConfigLoader(new NullOutput())->apply(PipelineBuilder::defaults(), $projectRoot . '/qaConfig')->build();
+        } catch (Throwable $throwable) {
+            // bin/rules reports a RuntimeException by its message; a missing class is an Error.
+            throw new RuntimeException('qaConfig/' . PipelineConfigLoader::FILE . ' could not be applied: ' . $throwable->getMessage(), 0, $throwable);
+        }
 
         $lanes = [];
         foreach ($pipeline->registry->all() as $definition) {
