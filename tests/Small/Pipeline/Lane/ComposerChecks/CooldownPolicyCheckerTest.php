@@ -57,6 +57,10 @@ final class CooldownPolicyCheckerTest extends TestCase
 
     private const string OVERRIDE_PACKAGE = 'thirdparty/lib';
 
+    private const string DEPENDENCY_PACKAGE = 'thirdparty/needed';
+
+    private const string ADVISORY = 'CVE-2026-1234';
+
     private const string OVERRIDE_LISTING = ': CVE-2026-1234, fixed in 1.2.3, remove after 2026-11-20';
 
     private const string OVERRIDE_REASON = 'SECURITY CVE-2026-1234: fixed in 1.2.3; PR https://example.com/acme/app/pull/7; remove after 2026-11-20';
@@ -602,6 +606,69 @@ final class CooldownPolicyCheckerTest extends TestCase
 
         self::assertStringContainsString('Composer 2.10.0 is older than 2.11', $report->problems[0]);
         self::assertStringNotContainsString('Composer 2.10.0 is older than 2.11', $report->problems[1]);
+    }
+
+    #[Test]
+    public function aPackageMovedByAnOverriddenOneSaysSoAndIsListed(): void
+    {
+        $report = $this->withIgnore([
+            self::OWN_VENDOR_PATTERN => self::REASON,
+            self::DEPENDENCY_PACKAGE => self::dependencyReason(self::OVERRIDE_PACKAGE, self::ADVISORY),
+            self::OVERRIDE_PACKAGE   => self::OVERRIDE_REASON,
+        ]);
+
+        self::assertSame([], $report->problems);
+        self::assertSame([
+            self::DEPENDENCY_PACKAGE . ': dependency of ' . self::OVERRIDE_PACKAGE . ' CVE-2026-1234, fixed in 1.2.3, remove after 2026-11-20',
+            self::OVERRIDE_PACKAGE . self::OVERRIDE_LISTING,
+        ], $report->overrides);
+    }
+
+    /**
+     * @param array<string, string> $others
+     */
+    #[Test]
+    #[DataProvider('unjustifiedDependencies')]
+    public function aDependencyReasonWithoutTheOverrideThatJustifiesItIsReported(array $others, string $parent, string $advisory): void
+    {
+        $report = $this->withIgnore([
+            self::OWN_VENDOR_PATTERN => self::REASON,
+            self::DEPENDENCY_PACKAGE => self::dependencyReason($parent, $advisory),
+            ...$others,
+        ]);
+
+        self::assertSame([
+            'the ignore entry "' . self::DEPENDENCY_PACKAGE . '" says it moves for ' . $parent . ' ' . $advisory
+                . ', but no entry here overrides ' . $parent . ' for that advisory itself. TO FIX: add that override, or remove this entry.',
+        ], $report->problems);
+    }
+
+    /**
+     * @return iterable<string, array{array<string, string>, string, string}>
+     */
+    public static function unjustifiedDependencies(): iterable
+    {
+        yield 'no such entry' => [[], self::OVERRIDE_PACKAGE, self::ADVISORY];
+
+        yield 'another advisory' => [[self::OVERRIDE_PACKAGE => self::OVERRIDE_REASON], self::OVERRIDE_PACKAGE, 'CVE-2026-9999'];
+
+        yield 'itself' => [[], self::DEPENDENCY_PACKAGE, self::ADVISORY];
+
+        yield 'the parent is an internal vendor glob' => [[self::OWN_VENDOR_PATTERN => self::OVERRIDE_REASON], self::OWN_VENDOR_PATTERN, self::ADVISORY];
+
+        yield 'the parent is only a dependency' => [
+            [
+                'thirdparty/middle'      => self::dependencyReason(self::OVERRIDE_PACKAGE, self::ADVISORY),
+                self::OVERRIDE_PACKAGE   => self::OVERRIDE_REASON,
+            ],
+            'thirdparty/middle',
+            self::ADVISORY,
+        ];
+    }
+
+    private static function dependencyReason(string $parent, string $advisory): string
+    {
+        return 'SECURITY dependency of ' . $parent . ' ' . $advisory . ': fixed in 1.2.3; PR https://example.com/acme/app/pull/7; remove after 2026-11-20';
     }
 
     /**

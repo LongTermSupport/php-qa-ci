@@ -25,6 +25,12 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+### Added
+
+- The Composer cooldown check accepts `SECURITY dependency of <package> <advisory id>: ...` as the
+  reason for a package that has no advisory of its own and moves only because an overridden
+  package requires it. The same file must override `<package>` for that advisory.
+
 ## 85.35.3 — 2027-01-01
 
 ### Fixed
