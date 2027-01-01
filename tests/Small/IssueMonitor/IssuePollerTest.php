@@ -29,7 +29,7 @@ final class IssuePollerTest extends TestCase
 
     private const string REPO = 'LongTermSupport/php-qa-ci';
 
-    private const string AUTHOR = 'ballidev';
+    private const string AUTHOR = 'example-author';
 
     private const string ELIGIBLE_1 = '{"eligible":[1]}';
 

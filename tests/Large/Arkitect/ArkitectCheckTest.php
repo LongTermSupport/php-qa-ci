@@ -98,7 +98,7 @@ final class ArkitectCheckTest extends TestCase
     }
 
     /**
-     * The migrated Throwable->*Exception convention (formerly a consumer's,
+     * The migrated Throwable->*Exception convention (formerly a consumer's
      * deleted ExceptionSuffixRule, now solely the optional tier's IsA rule) must
      * reject a \Throwable whose name does not end Exception — and must NOT flag a
      * correctly-suffixed one. This is the only behavioural coverage of that rule.
