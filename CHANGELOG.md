@@ -25,6 +25,8 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+## 85.33.0 — 2027-01-01
+
 ### Changed — breaking
 
 - **`composerChecks` fails on a `composer.json` setting that lets `composer audit` pass when the
