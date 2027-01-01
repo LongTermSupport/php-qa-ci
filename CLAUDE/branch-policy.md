@@ -69,8 +69,11 @@ rename of the branch to something the policy happens to accept.
 ## Default-Branch Exemption
 
 The repo's default branch is always exempt — the policy fires only on
-non-default branches. The default branch is detected dynamically (via
-`git symbolic-ref refs/remotes/origin/HEAD`, falling back to `git ls-remote --symref origin HEAD`). There is **no** hardcoded list of candidate branch names
+non-default branches. The default branch is detected dynamically, from the first of:
+`git symbolic-ref refs/remotes/origin/HEAD`; in a GitHub Actions run, the event payload's
+`repository.default_branch`, which needs no credentials (a private repository checked out
+with `persist-credentials: false` has none for its remote); then
+`git ls-remote --symref origin HEAD`. There is **no** hardcoded list of candidate branch names
 (a code comment reads "NO hardcoded list — that's overfitting"). If detection
 fails entirely (e.g. no `origin`, or a broken `origin/HEAD`), the tool prints a
 warning and does **not** guess: to exempt a branch in that situation, add it

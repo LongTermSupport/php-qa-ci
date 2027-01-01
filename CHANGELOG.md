@@ -25,6 +25,11 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+### Fixed
+
+- `branchNamePolicy` no longer fails on the default branch in CI for a private repository: the
+  default branch is read from the GitHub event, which needs no credentials.
+
 ## 85.35.0 — 2027-01-01
 
 ### Changed — breaking

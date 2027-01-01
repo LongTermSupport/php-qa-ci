@@ -8,6 +8,7 @@ use LTS\PHPQA\PHPStan\Rules\RuleIdentifierInterface;
 use LTS\PHPQA\Pipeline\Lane\BranchNamePolicy\BranchNamePolicyConfig;
 use LTS\PHPQA\Pipeline\Lane\BranchNamePolicy\BranchNamePolicyDecision;
 use LTS\PHPQA\Pipeline\Lane\BranchNamePolicy\GitBranches;
+use LTS\PHPQA\Pipeline\Lane\BranchNamePolicy\GitHubEvent;
 use LTS\PHPQA\Pipeline\Lane\Git\GitRepository;
 use LTS\PHPQA\Pipeline\Tool\Dto\ToolResultDto;
 use LTS\PHPQA\Pipeline\Tool\ToolContext;
@@ -30,6 +31,7 @@ final readonly class BranchNamePolicyTool implements ToolInterface
     public function __construct(
         private BranchNamePolicyDecision $decision = new BranchNamePolicyDecision(),
         private BranchNamePolicyConfig $config = new BranchNamePolicyConfig(),
+        private GitHubEvent $event = new GitHubEvent(),
     ) {
     }
 
@@ -75,12 +77,12 @@ final readonly class BranchNamePolicyTool implements ToolInterface
         $context->writeln('[branchNamePolicy] Current branch: ' . $branch);
 
         $exempt        = [];
-        $defaultBranch = $git->defaultBranch();
+        $defaultBranch = $git->defaultBranch($this->event->defaultBranch());
         if (null !== $defaultBranch) {
             $context->writeln('[branchNamePolicy] Default branch detected: ' . $defaultBranch);
             $exempt[] = $defaultBranch;
         } else {
-            $context->writeln('[branchNamePolicy] WARNING: could not detect default branch via git symbolic-ref or git ls-remote. If this branch should be exempt, add it to qaConfig/branchNamePolicy.yaml under extra_exempt_branches.');
+            $context->writeln('[branchNamePolicy] WARNING: could not detect default branch via git symbolic-ref, the GitHub event or git ls-remote. If this branch should be exempt, add it to qaConfig/branchNamePolicy.yaml under extra_exempt_branches.');
         }
 
         $overrides = $this->config->load($context->config->paths->projectConfigDir);

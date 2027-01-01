@@ -51,13 +51,20 @@ final readonly class GitBranches
         return $branch;
     }
 
-    /** The repository's default branch, or null when neither probe can say. */
-    public function defaultBranch(): ?string
+    /**
+     * The repository's default branch: origin/HEAD, else the one the CI run
+     * declares, else what the remote answers. Null when none can say.
+     */
+    public function defaultBranch(?string $declared = null): ?string
     {
         $local = $this->git('symbolic-ref', 'refs/remotes/origin/HEAD');
         $ref   = trim($local->output);
         if ($local->succeeded() && str_starts_with($ref, 'refs/remotes/origin/')) {
             return substr($ref, \strlen('refs/remotes/origin/'));
+        }
+
+        if (null !== $declared) {
+            return $declared;
         }
 
         $remote = $this->git('ls-remote', '--symref', 'origin', self::HEAD);

@@ -91,6 +91,7 @@ use RuntimeException;
 #[UsesClass(\LTS\PHPQA\ConfigTemplateIgnoreList\ConfigTemplateIgnoreListCheck::class)]
 #[UsesClass(\LTS\PHPQA\Markdown\LinksChecker::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Lane\BranchNamePolicyTool::class)]
+#[UsesClass(\LTS\PHPQA\Pipeline\Lane\BranchNamePolicy\GitHubEvent::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Lane\ComposerChecksTool::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Lane\ComposerChecks\ComposerGlobalConfig::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Lane\ComposerRequireCheckerTool::class)]
