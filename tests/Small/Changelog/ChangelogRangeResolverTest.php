@@ -34,6 +34,7 @@ use PHPUnit\Framework\TestCase;
 #[UsesClass(ReleaseVersionPolicy::class)]
 #[UsesClass(EnvironmentReader::class)]
 #[UsesClass(GitBranches::class)]
+#[UsesClass(\LTS\PHPQA\Pipeline\Lane\BranchNamePolicy\Dto\DefaultBranchDto::class)]
 #[UsesClass(ProcessResultDto::class)]
 #[UsesClass(ProcessSpecDto::class)]
 #[Small]

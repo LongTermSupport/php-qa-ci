@@ -28,6 +28,7 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(BranchPolicyConfigDto::class)]
 #[CoversClass(BranchVerdictDto::class)]
 #[CoversClass(GitBranches::class)]
+#[UsesClass(\LTS\PHPQA\Pipeline\Lane\BranchNamePolicy\Dto\DefaultBranchDto::class)]
 #[UsesClass(GitHubEvent::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Config\ConfigPathResolver::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Config\Dto\DeadCodeOptionsDto::class)]

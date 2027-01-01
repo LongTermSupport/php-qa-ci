@@ -63,6 +63,7 @@ use PHPUnit\Framework\TestCase;
 #[UsesClass(WatchedPaths::class)]
 #[UsesClass(EnvironmentReader::class)]
 #[UsesClass(GitBranches::class)]
+#[UsesClass(\LTS\PHPQA\Pipeline\Lane\BranchNamePolicy\Dto\DefaultBranchDto::class)]
 #[UsesClass(ProcessResultDto::class)]
 #[UsesClass(ProcessSpecDto::class)]
 #[Small]
@@ -368,7 +369,7 @@ final class ChangelogCheckTest extends TestCase
             '2 "Changelog:" lines since the last release are not commit trailers; history already on the default branch is not rewritten, so it is reported, not failed:',
             '    0123456789ab Changelog: none — tests only, misplaced',
             '    fedcba987654 Changelog: none — a second, misplaced',
-        ], \array_slice($result->report, 3));
+        ], \array_slice($result->report, 4));
     }
 
     #[Test]

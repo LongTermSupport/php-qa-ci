@@ -45,6 +45,7 @@ use PHPUnit\Framework\TestCase;
 #[UsesClass(CommentOnlyChange::class)]
 #[UsesClass(InfectionFullRunTriggers::class)]
 #[UsesClass(GitBranches::class)]
+#[UsesClass(\LTS\PHPQA\Pipeline\Lane\BranchNamePolicy\Dto\DefaultBranchDto::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Config\IgnoredPaths::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Lane\Infection\IgnoredPathsInfectionConfig::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Config\ConfigPathResolver::class)]
