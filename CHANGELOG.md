@@ -25,6 +25,12 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+### Fixed
+
+- The `qa-autofix.yml` template's missing-deploy-key message no longer tells every repository to
+  create a `CI_SSH_DEPLOY_BUNDLE` repository secret, which silently overrides an organisation
+  secret of the same name.
+
 ## 85.35.2 — 2027-01-01
 
 ### Fixed

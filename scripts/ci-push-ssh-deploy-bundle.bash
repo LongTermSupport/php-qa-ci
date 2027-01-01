@@ -10,6 +10,9 @@
 # bundle them into ONE repository secret (CI_SSH_DEPLOY_BUNDLE) that the workflow's
 # "Install SSH deploy keys" step unpacks.
 #
+# NOT for a repository that gets CI_SSH_DEPLOY_BUNDLE from its organisation: the
+# repository secret this writes would override that one and go stale unnoticed.
+#
 # Run it from a dev container that already holds the deploy keys. RE-RUNNABLE: it
 # re-discovers the aliases from composer.lock each time, so after adding a new
 # private first-party dep just run it again — no workflow edits needed (the
