@@ -7,6 +7,7 @@ namespace LTS\PHPQA\ActionsQa;
 use Closure;
 use LTS\PHPQA\Filesystem\DirectoryTree;
 use LTS\PHPQA\Filesystem\TemporaryDirectory;
+use LTS\PHPQA\Http\RetryingFetch;
 use LTS\PHPQA\Installer\InstallerOutput;
 use LTS\PHPQA\Installer\InstallerOutputsInterface;
 use LTS\PHPQA\Pipeline\Config\ActionsQaBinary;
@@ -128,7 +129,7 @@ final readonly class ActionsQaInstaller implements InstallerOutputsInterface
         return new self(
             $output,
             $output->getErrorOutput(),
-            self::httpGet(...),
+            RetryingFetch::overHttp(self::FETCH_TIMEOUT_SECONDS)->__invoke(...),
             // The runner traces each command it runs; on stderr, so the state check's stdout is
             // only what it says is on disk, which the Composer plugin relays.
             new SymfonyProcessRunner($output->getErrorOutput()),
@@ -360,20 +361,6 @@ final readonly class ActionsQaInstaller implements InstallerOutputsInterface
         \Safe\file_put_contents($bundle . '/' . ActionsQaBinary::RELEASE_FILE, ActionsQaBinary::VERSION . "\n");
 
         return $bundle;
-    }
-
-    /** The body at a URL, fetched over HTTP with the request headers given. */
-    private static function httpGet(string $url, string ...$headers): string
-    {
-        $context = stream_context_create([
-            'http' => [
-                'header'        => implode("\r\n", $headers),
-                'timeout'       => self::FETCH_TIMEOUT_SECONDS,
-                'ignore_errors' => false,
-            ],
-        ]);
-
-        return \Safe\file_get_contents($url, false, $context);
     }
 
     private function write(string $line): void

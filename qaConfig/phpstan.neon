@@ -9,6 +9,7 @@ includes:
 # Rules for this repository alone, indexed by CLAUDE/repo-rules.md.
 rules:
     - LTS\PHPQA\Tests\Support\ForbidFunctionStaticRule
+    - LTS\PHPQA\Tests\Support\ForbidOneShotDownloadRule
 
 parameters:
     # tests/assets is not listed: it is in qa.php's withIgnoredPaths(), which the

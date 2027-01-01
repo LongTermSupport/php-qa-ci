@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace LTS\PHPQA\Turbo;
 
 use Closure;
+use LTS\PHPQA\Http\RetryingFetch;
 use Symfony\Component\Console\Output\OutputInterface;
 use Throwable;
 
@@ -43,7 +44,7 @@ final readonly class GitHubTurboReleaseSource implements TurboReleaseSourceInter
     /** The source that asks GitHub itself. */
     public static function overHttp(OutputInterface $errors): self
     {
-        return new self($errors, self::httpGet(...));
+        return new self($errors, RetryingFetch::overHttp(self::TIMEOUT_SECONDS)->__invoke(...));
     }
 
     public function tree(string $version): ?string
@@ -73,19 +74,5 @@ final readonly class GitHubTurboReleaseSource implements TurboReleaseSourceInter
 
             return null;
         }
-    }
-
-    /** The body at a URL, fetched over HTTP with the request headers given. */
-    private static function httpGet(string $url, string ...$headers): string
-    {
-        $context = stream_context_create([
-            'http' => [
-                'header'        => implode("\r\n", $headers),
-                'timeout'       => self::TIMEOUT_SECONDS,
-                'ignore_errors' => false,
-            ],
-        ]);
-
-        return \Safe\file_get_contents($url, false, $context);
     }
 }
