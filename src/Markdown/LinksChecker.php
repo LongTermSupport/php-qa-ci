@@ -26,6 +26,7 @@ final readonly class LinksChecker
         $return               = 0;
         $projectRootDirectory ??= Helper::getProjectRootDirectory();
         $files                = self::getFiles($projectRootDirectory, ...array_values($extraPaths));
+        $checked              = [];
         foreach ($files as $file) {
             if (UnresolvablePath::is($file)) {
                 echo UnresolvablePath::skipped('Markdown links', $file, $projectRootDirectory) . PHP_EOL;
@@ -38,7 +39,7 @@ final readonly class LinksChecker
             $errors       = [];
             $links        = self::getLinks($file);
             foreach ($links as $link) {
-                self::checkLink($projectRootDirectory, $link, $file, $errors, $return);
+                self::checkLink($projectRootDirectory, $link, $file, $errors, $return, $checked);
             }
 
             if ([] !== $errors) {
@@ -186,13 +187,15 @@ final readonly class LinksChecker
     /**
      * @param array<int|string, string> $link
      * @param list<string>              $errors
+     * @param array<array-key, true>    $checked the remote links this run has already fetched
      */
     private static function checkLink(
         string $projectRootDirectory,
         array $link,
         string $file,
         array &$errors,
-        int &$return
+        int &$return,
+        array &$checked
     ): void {
         $path = trim($link[2]);
         if (str_starts_with($path, '#')) {
@@ -200,7 +203,7 @@ final readonly class LinksChecker
         }
 
         if (1 === \Safe\preg_match('%^(http|//)%', $path)) {
-            self::validateHttpLink($link, $errors, $return);
+            self::validateHttpLink($link, $errors, $return, $checked);
 
             return;
         }
@@ -225,11 +228,10 @@ final readonly class LinksChecker
     /**
      * @param array<int|string, string> $link
      * @param list<string>              $errors
+     * @param array<array-key, true>    $checked
      */
-    private static function validateHttpLink(array $link, array &$errors, int &$return): void
+    private static function validateHttpLink(array $link, array &$errors, int &$return, array &$checked): void
     {
-        /** @var array<string, true> $checked */
-        static $checked    = [];
         [, $anchor, $href] = $link;
         $hashPos           = (int)strpos($href, '#');
         if ($hashPos > 0) {
