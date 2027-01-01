@@ -25,6 +25,11 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+### Fixed
+
+- In the `php-qa-ci.yml` workflow template, a run that stops before installing (a branch behind its
+  base) no longer adds a second, misleading PHP parse error from the Infection shard scoring step.
+
 ## 85.38.0 — 2027-01-01
 
 ### Changed — breaking
@@ -35,11 +40,6 @@ the release and its tag. The full rules are in
 - **The optional Symfony rule `phpqaci.serverOnlyEnvVar`, shipped in 85.37.0 under Added, can also
   fail a project** that includes `rules-optional-symfony.neon`: set or unset `$_ENV['NAME']` wherever
   a test sets `$_SERVER['NAME']`.
-
-### Fixed
-
-- In the `php-qa-ci.yml` workflow template, a run that stops before installing (a branch behind its
-  base) no longer adds a second, misleading PHP parse error from the Infection shard scoring step.
 
 ## 85.37.0 — 2027-01-01
 
