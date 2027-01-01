@@ -561,6 +561,47 @@ final class ActiveRulesListerTest extends TestCase
     }
 
     /**
+     * A tool the project registers in qaConfig/pipeline.php is a defence of that project,
+     * so it is listed with its identifier and the page the project's own index names.
+     */
+    public function testAToolTheProjectRegistersIsListedWithItsIdentifierAndPage(): void
+    {
+        $project = \LTS\PHPQA\Tests\Support\TempDir::create('phpqa-lister-project-tool');
+
+        try {
+            $project->write(self::PROJECT_NEON, "rules: []\n");
+            $project->write('qaConfig/pipeline.php', <<<'PHP'
+                <?php
+
+                use LTS\PHPQA\Pipeline\Tool\Dto\ToolDefinitionDto;
+                use LTS\PHPQA\Pipeline\Tool\PhaseEnum;
+                use LTS\PHPQA\Pipeline\Tool\PipelineBuilder;
+                use LTS\PHPQA\Tests\Support\StubTool;
+
+                return static fn (PipelineBuilder $pipeline): PipelineBuilder => $pipeline->withTool(
+                    new ToolDefinitionDto('projectCheck', ['projectCheck'], 'a check of this project', PhaseEnum::Linting->value, false),
+                    new StubTool('projectCheck'),
+                );
+                PHP);
+            $project->write('qaConfig/rule-docs.json', '{"indexes": ["qaConfig/rules.md"]}');
+            $project->write('qaConfig/rules.md', "| Identifier | Class | Requirement |\n|---|---|---|\n| `phpqaci.projectCheck` | `ProjectCheck` | [Checked](projectCheck.md) |\n");
+            $project->write('qaConfig/projectCheck.md', "# phpqaci.projectCheck\n");
+
+            $lanes = new ActiveRulesLister(self::QA_CI_ROOT, new NullOutput())->list($project->path)->pipelineLanes;
+            $page  = \Safe\realpath($project->path . '/qaConfig/projectCheck.md');
+        } finally {
+            $project->remove();
+        }
+
+        $found = array_values(array_filter($lanes, static fn (\LTS\PHPQA\PHPStan\Dto\PipelineLaneDto $lane): bool => 'projectCheck' === $lane->name));
+
+        self::assertCount(1, $found);
+        self::assertSame('phpqaci.projectCheck', $found[0]->identifier);
+        self::assertSame('linting', $found[0]->phase);
+        self::assertSame($page, $found[0]->docPath);
+    }
+
+    /**
      * Lists a project whose only rule, Acme\Rules\ProbeRule, is the given file, found the way
      * the lister finds any rule: through a Composer class loader, here one for that project alone.
      *

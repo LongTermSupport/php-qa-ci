@@ -13,11 +13,11 @@ use LTS\PHPQA\PHPStan\Dto\PipelineLaneDto;
 use LTS\PHPQA\PHPStan\Dto\ProjectRecordEntryDto;
 use LTS\PHPQA\PHPStan\ProjectRecord\NeonIncludeChain;
 use LTS\PHPQA\PHPStan\Rules\RuleIdentifierInterface;
+use LTS\PHPQA\Pipeline\Config\PipelineConfigLoader;
 use LTS\PHPQA\Pipeline\Runner\TrackedTreeWatch;
 use LTS\PHPQA\Pipeline\Tool\Dto\ToolDefinitionDto;
-use LTS\PHPQA\Pipeline\Tool\ShippedTools;
+use LTS\PHPQA\Pipeline\Tool\PipelineBuilder;
 use LTS\PHPQA\Pipeline\Tool\ToolGateEnum;
-use LTS\PHPQA\Pipeline\Tool\ToolRegistry;
 use Nette\Neon\Neon;
 use PhpParser\Node;
 use PhpParser\NodeFinder;
@@ -25,6 +25,7 @@ use PhpParser\NodeTraverser;
 use PhpParser\NodeVisitor\NameResolver;
 use PhpParser\ParserFactory;
 use RuntimeException;
+use Symfony\Component\Console\Output\NullOutput;
 use Symfony\Component\Console\Output\OutputInterface;
 use Throwable;
 
@@ -62,8 +63,6 @@ final readonly class ActiveRulesLister
 
     private const array OWN_CLASS_KEYWORDS = ['self', 'static'];
 
-    private RuleDocResolver $ruleDocResolver;
-
     /** @param OutputInterface $warnings where a rule whose identifier cannot be read or resolved is noted */
     public function __construct(
         private string $qaCiRoot,
@@ -71,7 +70,6 @@ final readonly class ActiveRulesLister
         private NeonIncludeChain $includeChain = new NeonIncludeChain(),
         private InstalledPhpstanExtensions $installedExtensions = new InstalledPhpstanExtensions(),
     ) {
-        $this->ruleDocResolver = new RuleDocResolver($this->qaCiRoot);
     }
 
     public function list(string $projectRoot): ActiveDefencesListingDto
@@ -110,7 +108,7 @@ final readonly class ActiveRulesLister
         return new ActiveDefencesListingDto(
             $configPath,
             $rules,
-            $this->pipelineLanes(),
+            $this->pipelineLanes($projectRoot, $docs),
             $ignoreErrorEntries,
             new ActiveArkitectRules($this->qaCiRoot)->list($projectRoot),
         );
@@ -285,30 +283,30 @@ final readonly class ActiveRulesLister
     }
 
     /**
-     * Every pipeline lane, derived from the same ToolRegistry bin/qa resolves
-     * tools from (toolchain-spec clause 7.2: never a hand-maintained document
-     * that happens to describe the configuration; clause 7.1: every lane bin/qa
-     * runs is a listed defence, not a phase-filtered subset). Every registered
-     * tool is a lane, in registry order, other than phpstan itself (already
-     * covered by the rule listing above — see PIPELINE_LANE_NAME_TO_EXCLUDE).
+     * Every pipeline lane, derived from the pipeline bin/qa builds for this
+     * project: the shipped one with qaConfig/pipeline.php applied
+     * (toolchain-spec clause 7.2: never a hand-maintained document that happens
+     * to describe the configuration; clause 7.1: every lane bin/qa runs is a
+     * listed defence, not a phase-filtered subset). Every registered tool is a
+     * lane, in registry order, other than phpstan itself (already covered by the
+     * rule listing above — see PIPELINE_LANE_NAME_TO_EXCLUDE).
      *
-     * A lane's identifier is the one its shipped ToolInterface prints; a lane
-     * with no shipped implementation yet is listed without one rather than
-     * guessed.
+     * A lane's identifier is the one its ToolInterface prints; a lane with no
+     * implementation is listed without one rather than guessed.
      *
      * @return list<PipelineLaneDto>
      */
-    private function pipelineLanes(): array
+    private function pipelineLanes(string $projectRoot, RuleDocResolver $docs): array
     {
-        $shipped = ShippedTools::all();
+        $pipeline = new PipelineConfigLoader(new NullOutput())->apply(PipelineBuilder::defaults(), $projectRoot . '/qaConfig')->build();
 
         $lanes = [];
-        foreach (ToolRegistry::shipped()->all() as $definition) {
+        foreach ($pipeline->registry->all() as $definition) {
             if (self::PIPELINE_LANE_NAME_TO_EXCLUDE === $definition->name) {
                 continue;
             }
 
-            $tool       = $shipped[$definition->name] ?? null;
+            $tool       = $pipeline->tools[$definition->name] ?? null;
             $identifier = $tool?->identifier();
             $lanes[]    = new PipelineLaneDto(
                 $definition->name,
@@ -316,7 +314,7 @@ final readonly class ActiveRulesLister
                 $definition->description,
                 $definition->phase,
                 $this->optInVariable($definition),
-                $this->laneDocPath($identifier),
+                $this->laneDocPath($identifier, $docs),
             );
         }
 
@@ -326,7 +324,7 @@ final readonly class ActiveRulesLister
             'a read-only run leaves the git-tracked files as it found them; a check of the run, not a lane',
             null,
             null,
-            $this->laneDocPath(TrackedTreeWatch::IDENTIFIER),
+            $this->laneDocPath(TrackedTreeWatch::IDENTIFIER, $docs),
         );
 
         return $lanes;
@@ -340,13 +338,13 @@ final readonly class ActiveRulesLister
      * page is a gap the listing itself reports, in the row where a reader looking
      * for that page will actually be looking.
      */
-    private function laneDocPath(?string $identifier): ?string
+    private function laneDocPath(?string $identifier, RuleDocResolver $docs): ?string
     {
         if (null === $identifier) {
             return null;
         }
 
-        return $this->ruleDocResolver->docPathFor($identifier);
+        return $docs->docPathFor($identifier);
     }
 
     /**

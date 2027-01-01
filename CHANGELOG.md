@@ -25,6 +25,11 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+### Fixed
+
+- `rules`, and the agent summary it writes, list the tools a project registers in
+  `qaConfig/pipeline.php`, with their identifiers and pages.
+
 ## 85.32.0 — 2027-01-01
 
 ### Changed — breaking

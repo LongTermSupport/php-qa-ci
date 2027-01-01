@@ -161,6 +161,7 @@ dir) prints its page offline.
 - `phpqaci.phpunit` — phpunit (`docs/tools/phpunit.md`)
 - `phpqaci.infection` — infection (`docs/tools/infection.md`; opt-in: `useInfection`)
 - `phpqaci.phpcpd` — copy/paste detection, informational (`docs/tools/phpcpd.md`)
+- `phpqaciRepo.pharReproducible` — the self-built PHARs are what build/ builds (in CI, or when named) (`CLAUDE/phar-reproducibility.md`)
 - `phpqaci.trackedFilesUnchanged` — a read-only run leaves the git-tracked files as it found them; a check of the run, not a lane (`docs/tools/trackedFilesUnchanged.md`)
 
 <!-- phpqaci-active-defences:end -->
