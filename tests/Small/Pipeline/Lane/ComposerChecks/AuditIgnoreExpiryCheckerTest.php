@@ -87,6 +87,31 @@ final class AuditIgnoreExpiryCheckerTest extends TestCase
         self::assertSame([], $report->warnings);
     }
 
+    /**
+     * @param array<string, mixed> $manifest
+     * @param array<string, mixed> $global
+     */
+    #[Test]
+    #[DataProvider('repositorySettings')]
+    public function packagistSwitchedOffWithNoStandInLeavesNoAdvisorySource(array $manifest, array $global, bool $none): void
+    {
+        self::assertSame($none, new AuditIgnoreExpiryChecker()->hasNoAdvisorySource($manifest, $global));
+    }
+
+    /** @return iterable<string, array{array<string, mixed>, array<string, mixed>, bool}> */
+    public static function repositorySettings(): iterable
+    {
+        $mirror = ['type' => 'composer', 'url' => 'https://example.test'];
+        $path   = ['type' => 'path', 'url' => '../lib'];
+
+        yield 'nothing said' => [[], [], false];
+        yield 'off in an object' => [['repositories' => ['packagist.org' => false]], [], true];
+        yield 'off in a list' => [['repositories' => [['packagist.org' => false], $path]], [], true];
+        yield 'off under the short name' => [[], ['repositories' => ['packagist' => false]], true];
+        yield 'off, with a mirror in the project' => [['repositories' => [$mirror]], ['repositories' => ['packagist.org' => false]], false];
+        yield 'off, with a mirror globally' => [['repositories' => ['packagist.org' => false]], ['repositories' => ['mirror' => $mirror]], false];
+    }
+
     #[Test]
     public function aManifestWithoutConfigHasNothingToSay(): void
     {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace LTS\PHPQA\Tests\Small\Pipeline\Lane;
 
+use LTS\PHPQA\Pipeline\Lane\ComposerChecks\ComposerGlobalConfig;
 use LTS\PHPQA\Pipeline\Lane\ComposerChecksTool;
 use LTS\PHPQA\Pipeline\Process\Dto\ProcessSpecDto;
 use LTS\PHPQA\Pipeline\Tool\ToolOutcomeEnum;
@@ -43,6 +44,7 @@ use PHPUnit\Framework\TestCase;
 #[UsesClass(\LTS\PHPQA\Pipeline\Lane\ComposerChecks\CooldownPolicyChecker::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Lane\ComposerChecks\CooldownReport::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Lane\ComposerChecks\AuditIgnoreExpiryChecker::class)]
+#[UsesClass(ComposerGlobalConfig::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Lane\ComposerChecks\Dto\AuditIgnoreReportDto::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Lock\SystemClock::class)]
 #[UsesClass(\LTS\PHPQA\Helper::class)]
@@ -539,10 +541,71 @@ final class ComposerChecksToolTest extends TestCase
         self::assertSame('phpqaci.composerChecks', $tool->identifier());
     }
 
+    #[Test]
+    public function theAuditReadsTheManifestTheLaneReadsWhateverTheEnvironmentNames(): void
+    {
+        $this->factory->processes->willSucceed()->willSucceed(self::MODERN)->willFail();
+
+        $this->tool()->run($this->factory->context());
+
+        self::assertSame('composer.json', $this->factory->processes->lastSpec()->env['COMPOSER'] ?? null);
+    }
+
+    #[Test]
+    public function aGlobalSettingThatSwitchesAuditingOffFailsTheLane(): void
+    {
+        $this->factory->project->write('composer-home/config.json', '{"config": {"policy": {"advisories": {"audit": "ignore"}}}}');
+        $this->factory->processes->willSucceed()->willSucceed(self::MODERN);
+
+        $result = $this->tool()->run($this->factory->context());
+
+        $path = $this->factory->project->path . '/composer-home/config.json';
+        self::assertSame($path . ' switches advisory auditing off', $result->summary);
+        self::assertStringContainsString('config.policy.advisories.audit is "ignore"', $this->factory->output->fetch());
+    }
+
+    #[Test]
+    public function aGlobalAdvisoryExceptionWithoutAnExpiryFailsTheLane(): void
+    {
+        $this->factory->project->write('composer-home/config.json', '{"config": {"audit": {"ignore": ["vendor/package"]}}}');
+        $this->factory->processes->willSucceed()->willSucceed(self::MODERN);
+
+        $result = $this->tool()->run($this->factory->context());
+
+        self::assertSame('1 advisory exception(s) without a current expiry', $result->summary);
+    }
+
+    #[Test]
+    public function aGlobalConfigThatCannotBeReadFailsTheLane(): void
+    {
+        $this->factory->project->write('composer-home/config.json', '{');
+        $this->factory->processes->willSucceed()->willSucceed(self::MODERN);
+
+        $result = $this->tool()->run($this->factory->context());
+
+        self::assertSame("Composer's global config could not be read", $result->summary);
+    }
+
+    #[Test]
+    public function packagistSwitchedOffGloballyWithNothingInItsPlaceFailsTheLane(): void
+    {
+        $this->factory->project->write('composer-home/config.json', '{"repositories": {"packagist.org": false}}');
+        $this->factory->processes->willSucceed()->willSucceed(self::MODERN);
+
+        $result = $this->tool()->run($this->factory->context());
+
+        self::assertSame('composer audit has no source of advisories', $result->summary);
+        self::assertStringContainsString('withComposerAudit(false)', $this->factory->output->fetch());
+    }
+
     /** The lane over a project whose only composer.json is the root one, so the cooldown check asks git for nothing. */
     private function tool(?string $composer = self::COMPOSER): ComposerChecksTool
     {
-        return new ComposerChecksTool($composer, files: new FixedProjectFiles(['composer.json']));
+        return new ComposerChecksTool(
+            $composer,
+            files: new FixedProjectFiles(['composer.json']),
+            globalConfig: new ComposerGlobalConfig(['COMPOSER_HOME' => $this->factory->project->path . '/composer-home']),
+        );
     }
 
     /** Run the lane with no composer path given and PATH set to the one directory, restoring PATH after. */
