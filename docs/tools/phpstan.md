@@ -20,7 +20,8 @@ PHPStan runs as a **PHAR** from `vendor-phar/phpstan.phar`. The `phpstan/phpstan
   a `-p` run, set in the wrapper, so each checkout keeps its own and deleting `var/qa/` resets it.
   The two are apart because a `-p` run can leave entries that give a full run false findings
   ([#143](https://github.com/LongTermSupport/php-qa-ci/issues/143)); a `tmpDir` the project sets
-  itself is shared by both. PHPStan's default, `/tmp/phpstan`, is shared by
+  itself is shared by both. `-p` runs share theirs, so one can still mislead a later one; delete
+  the directory if a `-p` finding does not appear in the full run. PHPStan's default, `/tmp/phpstan`, is shared by
   every checkout on the host, and a stale entry there can decide the verdict in another tree
   ([#123](https://github.com/LongTermSupport/php-qa-ci/issues/123)). `clear-result-cache` clears
   only part of the cache. A `tmpDir` the project's own `phpstan.neon`, or a file it includes, sets
