@@ -671,6 +671,19 @@ final class CooldownPolicyCheckerTest extends TestCase
         return 'SECURITY dependency of ' . $parent . ' ' . $advisory . ': fixed in 1.2.3; PR https://example.com/acme/app/pull/7; remove after 2026-11-20';
     }
 
+    /** With nothing to show that the two packages are related, naming a real override must not excuse one. */
+    #[Test]
+    public function aDependencyReasonNothingShowsIsTrueIsReported(): void
+    {
+        $report = $this->withIgnore([
+            self::OWN_VENDOR_PATTERN => self::REASON,
+            'unrelated/package'      => self::dependencyReason(self::OVERRIDE_PACKAGE, self::ADVISORY),
+            self::OVERRIDE_PACKAGE   => self::OVERRIDE_REASON,
+        ]);
+
+        self::assertCount(1, $report->problems);
+    }
+
     /**
      * @return array<string, mixed>
      */
