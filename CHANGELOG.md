@@ -25,6 +25,8 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+## 85.35.2 — 2027-01-01
+
 ### Fixed
 
 - `scripts/setup-branch-protection.bash` no longer resets settings on a branch that is already
