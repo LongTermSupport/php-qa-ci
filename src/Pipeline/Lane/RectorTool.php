@@ -13,8 +13,9 @@ use LTS\PHPQA\Turbo\TurboFreshness;
 
 /**
  * Rector: automated refactoring in up to four passes, in order: the Safe
- * function conversion, the PHPUnit upgrade (its rules act on test classes,
- * wherever they are), then either every project rector.php (root or qaConfig/)
+ * function conversion, the PHPUnit upgrade (most rules act on test classes only;
+ * the annotation conversion acts on any docblock naming a PHPUnit annotation),
+ * then either every project rector.php (root or qaConfig/)
  * or, when the project has none, the shipped PHP 8.5 config, each over the
  * checked paths. Rector mutates
  * code; a read-only run passes --dry-run and a pending change fails the lane
