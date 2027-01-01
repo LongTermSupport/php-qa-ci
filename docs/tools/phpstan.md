@@ -456,6 +456,7 @@ rules:
 | `ForbidHeaderInjectionRule`               | `rules-optional-symfony.neon`   | User input passed directly to HTTP headers                                                           |
 | `RequireCronIntervalInDescriptionRule`    | `rules-optional-symfony.neon`   | Symfony cron commands missing interval in description                                                |
 | `RequireExplicitDIAttributeRule`          | `rules-optional-symfony.neon`   | Symfony services without explicit DI attributes                                                      |
+| `ForbidServerOnlyEnvVarInTestRule`        | `rules-optional-symfony.neon`   | A test setting `$_SERVER['NAME']` with no `$_ENV['NAME']`, which an exported variable overrides      |
 
 ### Experimental rules (not in any bundle)
 

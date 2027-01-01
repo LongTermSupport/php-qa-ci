@@ -24,6 +24,9 @@
 #
 # SYMFONY DI (explicit service declaration):
 #   RequireExplicitDIAttributeRule       — services must use #[Autowire] etc. explicitly
+#
+# SYMFONY TESTS (what the environment can override):
+#   ForbidServerOnlyEnvVarInTestRule     — a test setting $_SERVER['NAME'] sets $_ENV too
 # ─────────────────────────────────────────────────────────────────────────────
 
 includes:
@@ -33,3 +36,4 @@ rules:
     - LTS\PHPQA\PHPStan\Rules\ForbidHeaderInjectionRule
     - LTS\PHPQA\PHPStan\Rules\RequireCronIntervalInDescriptionRule
     - LTS\PHPQA\PHPStan\Rules\RequireExplicitDIAttributeRule
+    - LTS\PHPQA\PHPStan\Rules\ForbidServerOnlyEnvVarInTestRule
