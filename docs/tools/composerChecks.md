@@ -197,8 +197,14 @@ check runs before the audit, and also when the audit is switched off. It reads t
 
 A setting that switches advisory auditing off altogether carries no reason to date, so it fails
 while the lane audits: `config.policy` or `config.policy.advisories` set to `false`, or
-`advisories.audit` set to `ignore` or `report`. Delete it. A project that means to run without an
-audit says so with `->withComposerAudit(false)` in `qaConfig/qa.php`.
+`advisories.audit` set to `ignore` or `report`. So does a setting that lets the audit pass when
+the advisory source cannot be reached: `config.policy.ignore-unreachable` set to `true` or
+listing `audit`, or the older `config.audit.ignore-unreachable`. Delete it. A project that means
+to run without an audit, an offline build included, says so with `->withComposerAudit(false)` in
+`qaConfig/qa.php`.
+
+The audit runs with `COMPOSER_POLICY=1`, so a `COMPOSER_POLICY=0` in the environment cannot make
+it check nothing.
 
 **A redundant suggestion**: delete the entry from `suggest`. A suggestion is advice to install
 something the consumer does not already get, so advice they cannot act on is noise, and noise

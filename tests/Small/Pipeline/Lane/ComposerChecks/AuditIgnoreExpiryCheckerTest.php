@@ -41,6 +41,8 @@ final class AuditIgnoreExpiryCheckerTest extends TestCase
 
     private const string REASON = 'reason';
 
+    private const string UNREACHABLE = 'ignore-unreachable';
+
     private const string NAMED = 'config.audit.ignore: ' . self::ID;
 
     private const string NO_EXPIRY = self::NAMED . ': the reason must be "expires:YYYY-MM-DD; why"';
@@ -60,6 +62,9 @@ final class AuditIgnoreExpiryCheckerTest extends TestCase
         yield 'no advisory policy' => [[self::POLICY => [self::ADVISORIES => false]], 'config.policy.advisories is false'];
         yield 'advisories ignored' => [[self::POLICY => [self::ADVISORIES => [self::AUDIT => self::IGNORE]]], 'config.policy.advisories.audit is "ignore"'];
         yield 'advisories only reported' => [[self::POLICY => [self::ADVISORIES => [self::AUDIT => 'report']]], 'config.policy.advisories.audit is "report"'];
+        yield 'any unreachable source ignored' => [[self::POLICY => [self::UNREACHABLE => true]], 'config.policy.ignore-unreachable covers the audit'];
+        yield 'unreachable audit source ignored' => [[self::POLICY => [self::UNREACHABLE => ['install', self::AUDIT]]], 'config.policy.ignore-unreachable covers the audit'];
+        yield 'unreachable ignored the old way' => [[self::AUDIT => [self::UNREACHABLE => true]], 'config.audit.ignore-unreachable is on'];
     }
 
     #[Test]
@@ -68,6 +73,8 @@ final class AuditIgnoreExpiryCheckerTest extends TestCase
         $checker = new AuditIgnoreExpiryChecker();
 
         self::assertSame([], $checker->switchedOff([]));
+        self::assertSame([], $checker->switchedOff([self::CONFIG => [self::POLICY => [self::UNREACHABLE => ['install']]]]));
+        self::assertSame([], $checker->switchedOff([self::CONFIG => [self::POLICY => [self::UNREACHABLE => false], self::AUDIT => [self::UNREACHABLE => true]]]));
         self::assertSame([], $checker->switchedOff([self::CONFIG => [self::POLICY => [self::ADVISORIES => [self::AUDIT => 'fail']]]]));
     }
 
