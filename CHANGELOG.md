@@ -25,6 +25,8 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+## 85.35.3 — 2027-01-01
+
 ### Fixed
 
 - The `qa-autofix.yml` template's missing-deploy-key message no longer tells every repository to
