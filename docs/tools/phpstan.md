@@ -16,8 +16,11 @@ PHPStan runs as a **PHAR** from `vendor-phar/phpstan.phar`. The `phpstan/phpstan
   `parallel.maximumNumberOfProcesses` at half the CPU threads, the same figure Rector and
   Infection use. The lane prints the cap it applied.
 
-- PHPStan's cache (its `tmpDir`) is `var/qa/cache/phpstan/`, set in the wrapper, so each checkout
-  keeps its own and deleting `var/qa/` resets it. PHPStan's default, `/tmp/phpstan`, is shared by
+- PHPStan's cache (its `tmpDir`) is `var/qa/cache/phpstan/`, and `var/qa/cache/phpstan-path/` for
+  a `-p` run, set in the wrapper, so each checkout keeps its own and deleting `var/qa/` resets it.
+  The two are apart because a `-p` run can leave entries that give a full run false findings
+  ([#143](https://github.com/LongTermSupport/php-qa-ci/issues/143)); a `tmpDir` the project sets
+  itself is shared by both. PHPStan's default, `/tmp/phpstan`, is shared by
   every checkout on the host, and a stale entry there can decide the verdict in another tree
   ([#123](https://github.com/LongTermSupport/php-qa-ci/issues/123)). `clear-result-cache` clears
   only part of the cache. A `tmpDir` the project's own `phpstan.neon`, or a file it includes, sets

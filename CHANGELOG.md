@@ -25,6 +25,12 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+### Fixed
+
+- **A `-p` PHPStan run keeps its cache apart, in `var/qa/cache/phpstan-path/`.** Sharing one with
+  the full run could leave it reporting findings that do not exist. The first `-p` run after the
+  update starts cold.
+
 ## 85.40.0 — 2027-01-01
 
 ### Changed — breaking
