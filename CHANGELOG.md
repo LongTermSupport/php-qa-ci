@@ -25,6 +25,8 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+## 85.40.0 — 2027-01-01
+
 ### Changed — breaking
 
 - **The changelog lane fails when `rules-default.neon` lists a new rule with no `### Changed — breaking` entry.** It concerns a project that ships PHPStan rules through such a file: record the
