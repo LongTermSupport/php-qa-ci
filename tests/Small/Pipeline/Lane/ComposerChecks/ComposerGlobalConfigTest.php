@@ -26,7 +26,7 @@ final class ComposerGlobalConfigTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->home = sys_get_temp_dir() . '/' . uniqid('composer-home-', true);
+        $this->home = sys_get_temp_dir() . '/composer-home-' . bin2hex(random_bytes(8));
         \Safe\mkdir($this->home);
     }
 
