@@ -25,6 +25,8 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+## 85.34.0 — 2027-01-01
+
 ### Changed — breaking
 
 - **`composerChecks` also holds Composer's global `config.json` to the advisory rules**, and fails
