@@ -100,7 +100,7 @@ final readonly class AuditIgnoreExpiryChecker
             if (\is_array($unreachable) ? \in_array(self::AUDIT, $unreachable, true) : (bool)$unreachable) {
                 $off[] = 'config.policy.ignore-unreachable covers the audit';
             }
-        } elseif ((bool)($this->entries($composerJson, self::AUDIT)[self::UNREACHABLE] ?? false)) {
+        } elseif ((bool)($this->entries($composerJson, self::AUDIT)[self::UNREACHABLE] ?? null)) {
             $off[] = 'config.audit.ignore-unreachable is on';
         }
 
