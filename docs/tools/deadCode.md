@@ -66,6 +66,48 @@ points or said it has none with `withoutDeadCodeEntryPoints()`. A PHP script und
 `.php` suffix, so a directory scan never sees it, and every function it calls would be reported
 dead; a forgotten list is indistinguishable from an empty one, so the choice has to be explicit.
 
+## Symfony projects
+
+The container constructs services with no call in the code, so without the compiled container every
+such constructor is reported unused. Give the detector the container:
+
+1. Require `phpstan/phpstan-symfony` as a dev dependency. Unless `phpstan/extension-installer`
+   loads it, add its `extension.neon` to the `includes:` of `qaConfig/phpstan.neon`.
+
+2. Point it at a debug container in the same file. The path is relative to that file, and the file
+   name follows the kernel's class and environment:
+
+   ```neon
+   parameters:
+       symfony:
+           containerXmlPath: ../var/cache/test/App_KernelTestDebugContainer.xml
+   ```
+
+3. Warm that container before the lane runs, from `qaConfig/hookPre.php`:
+
+   ```php
+   <?php
+
+   declare(strict_types=1);
+
+   use LTS\PHPQA\Pipeline\Tool\ToolContext;
+
+   return static function (ToolContext $context): void {
+       $warmup = $context->php->withoutXdebug(
+           'bin/console',
+           ['cache:warmup', '--env=test'],
+           $context->config->paths->projectRoot,
+           env: ['APP_DEBUG' => '1'],
+       );
+       if (!$warmup->succeeded()) {
+           throw new RuntimeException('cache:warmup failed: ' . $warmup->describeExit());
+       }
+   };
+   ```
+
+The PHPStan lane reads the same parameter. Do not set `shipmonkDeadCode` in `qaConfig/phpstan.neon`: that
+parameter exists only while the detector is loaded, so the PHPStan lane fails on it.
+
 ## Every PHP script under bin/ is declared
 
 A list that was right when written drifts as scripts are added. A script left off it is analysed
@@ -150,13 +192,16 @@ report what the script had been hiding.
 ## How to fix a failure
 
 Each report names a member and why it is dead. The fix is to delete it, or to wire in the caller
-the report shows is missing. Two shapes are not dead code:
+the report shows is missing. Some shapes are not dead code:
 
 - **Entry point.** A method only a script or an external runtime calls. List the script with
   `withDeadCodeEntryPoints()`; a class an external runtime drives (a Composer plugin, a console
   command registered by name) is `@api`, and the detector treats every `@api` class as reached.
 - **Tests only** ("all usages excluded by tests excluder"). Production never calls it. Delete it
   with the tests that used it, or move it into the tests tree if it is a test helper.
+- **Reached only by name.** A fixture method a test calls through reflection (a `Class::method`
+  string) has no call for the detector to see. Tag the fixture class `@api`, which marks its
+  public members as reached.
 
 Never suppress with an ignore comment or a baseline.
 
