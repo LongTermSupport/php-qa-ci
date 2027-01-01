@@ -43,8 +43,8 @@ export CI=true && {bin}/qa -t {tool} -p {path}
 ### Tool tokens
 
 `{bin}/qa -h` lists every tool with the `-t` tokens it accepts, in pipeline order. Use a token
-from that list exactly as printed: tokens are case-sensitive, and a lane's canonical name is
-not always one of them. The tools in the coding-standards phase (listed first) modify files in
+from that list exactly as printed: tokens are case-sensitive; a lane's canonical name is
+accepted too. The tools in the coding-standards phase (listed first) modify files in
 a writable run.
 
 ## Timeout

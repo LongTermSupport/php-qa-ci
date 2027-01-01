@@ -10,9 +10,9 @@ and agent files names a tool `bin/qa` accepts, and gives `-p` only to a tool tha
 Agents and people copy these commands verbatim. A token the tool registry rejects stops the
 reader with `Invalid tool` at the moment they were told to verify their work, and nothing else
 reads the strings: the registry is the truth and the documents are written by hand. Tokens are
-case-sensitive (`allCS` is a token, `allCs` is not), and a lane's canonical name is a token only
-when it is also one of its aliases (`ml` and `markdown` run `markdownLinks`; the name itself
-does not).
+case-sensitive (`allCS` is a token, `allCs` is not). The canonical name of a lane in the registry is a
+token beside its aliases (`markdownLinks`, `ml` and `markdown` run the same lane), unless another
+tool declares that word as an alias of its own.
 
 ## What is checked
 

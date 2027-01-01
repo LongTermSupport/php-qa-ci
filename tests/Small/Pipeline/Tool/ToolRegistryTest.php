@@ -52,6 +52,8 @@ final class ToolRegistryTest extends TestCase
 
     private const string PHP_ARKITECT = 'phpArkitect';
 
+    private const string PSR4_VALIDATE = 'psr4Validate';
+
     #[Test]
     public function anAliasResolvesToItsCanonicalDefinition(): void
     {
@@ -63,11 +65,9 @@ final class ToolRegistryTest extends TestCase
     }
 
     #[Test]
-    public function aCanonicalNameThatIsNotAlsoAnAliasIsNotAValidToken(): void
+    public function aCanonicalNameIsATokenWhetherOrNotAnAliasRepeatsIt(): void
     {
-        $this->expectException(UnknownToolException::class);
-
-        ToolRegistry::shipped()->resolve('psr4Validate');
+        self::assertSame(self::PSR4_VALIDATE, ToolRegistry::shipped()->resolve(self::PSR4_VALIDATE)->name);
     }
 
     #[Test]
@@ -78,7 +78,7 @@ final class ToolRegistryTest extends TestCase
         self::assertTrue($registry->accepts(self::STAN));
         self::assertTrue($registry->accepts('allCS'));
         self::assertFalse($registry->accepts('allCs'), 'tokens are case-sensitive');
-        self::assertFalse($registry->accepts('markdownLinks'), 'a canonical name that is not also an alias is not a token');
+        self::assertTrue($registry->accepts('markdownLinks'), 'a canonical name is a token');
         self::assertFalse($registry->accepts(self::UNKNOWN_TOKEN));
     }
 
@@ -243,7 +243,7 @@ final class ToolRegistryTest extends TestCase
                 'phpCsFixer'                 => 'f|fixer|csfixer codingStandards paths None - - - -',
                 'twigCsFixer'                => 'twigcs codingStandards - None - - - -',
                 'markdownFormat'             => 'mdf|markdownFormat codingStandards - None - - - -',
-                'psr4Validate'               => 'psr|psr4 linting - None - - - -',
+                self::PSR4_VALIDATE          => 'psr|psr4 linting - None - - - -',
                 'composerChecks'             => 'com|composer linting - None - - - -',
                 'packageType'                => 'pt|packagetype|packageType linting - None - - - -',
                 'configTemplateIgnoreList'   => 'cti|configTemplateIgnoreList linting - None - - - -',
@@ -324,7 +324,7 @@ final class ToolRegistryTest extends TestCase
         $registry = ToolRegistry::shipped();
 
         self::assertTrue($registry->supportsPaths('phpCsFixer'));
-        self::assertFalse($registry->supportsPaths('psr4Validate'));
+        self::assertFalse($registry->supportsPaths(self::PSR4_VALIDATE));
     }
 
     /** A pseudo-tool placed in a phase is not one of that phase's tools: it runs another tool. */

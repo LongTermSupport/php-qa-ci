@@ -262,6 +262,20 @@ final class ToolRegistryCharacterisationTest extends TestCase
         self::assertSame($expected, $actual);
     }
 
+    /**
+     * The active-defences list and the path-support message name tools by their canonical name, so
+     * each of those is a `-t` token too (#228).
+     */
+    public function testEveryToolIsSelectedByItsOwnName(): void
+    {
+        $registry = PipelineBuilder::defaults()->build()->registry;
+
+        foreach ($registry->all() as $tool) {
+            self::assertTrue($registry->accepts($tool->name), $tool->name);
+            self::assertSame($tool->name, $registry->resolve($tool->name)->name);
+        }
+    }
+
     #[DataProvider('providePathSupport')]
     public function testPathSupportClassificationMatchesGolden(string $token, bool $expected): void
     {

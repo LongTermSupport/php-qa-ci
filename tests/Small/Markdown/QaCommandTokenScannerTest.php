@@ -83,12 +83,14 @@ final class QaCommandTokenScannerTest extends TestCase
     }
 
     #[Test]
-    public function aLaneNameThatIsNotATokenSuggestsTheLanesTokens(): void
+    public function aLaneNameIsATokenAndInAnotherCaseIsSuggested(): void
     {
-        $findings = $this->scanner->scanText("vendor/bin/qa -t markdownLinks\n");
+        self::assertSame([], $this->scanner->scanText("vendor/bin/qa -t markdownLinks\n"));
 
-        self::assertCount(1, $findings, 'a canonical name is not a -t token unless it is also an alias');
-        self::assertSame('did you mean -t ml (or -t markdown)?', $findings[0]->hint);
+        $findings = $this->scanner->scanText("vendor/bin/qa -t markdownlinks\n");
+
+        self::assertCount(1, $findings);
+        self::assertSame('did you mean -t markdownLinks?', $findings[0]->hint);
     }
 
     #[Test]
@@ -214,9 +216,9 @@ final class QaCommandTokenScannerTest extends TestCase
     #[Test]
     public function everyInvocationOnALineIsRead(): void
     {
-        $findings = $this->scanner->scanText("`vendor/bin/qa -t stan` then `vendor/bin/qa -t allCs` then `bin/qa -t yamlLint`\n");
+        $findings = $this->scanner->scanText("`vendor/bin/qa -t stan` then `vendor/bin/qa -t allCs` then `bin/qa -t yamllinter`\n");
 
-        self::assertSame([self::REJECTED, 'yamlLint'], array_map(static fn (QaCommandTokenFinding $finding): string => $finding->token, $findings));
+        self::assertSame([self::REJECTED, 'yamllinter'], array_map(static fn (QaCommandTokenFinding $finding): string => $finding->token, $findings));
     }
 
     #[Test]

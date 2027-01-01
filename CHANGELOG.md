@@ -32,6 +32,11 @@ the release and its tag. The full rules are in
   stale they now judge against the real default branch, which can fail a run that passed; each
   says what answered.
 
+### Added
+
+- **`qa -t` accepts the name of each lane it can select**, such as `markdownLinks`, `yamlLint` and
+  `phpLint`, beside the short tokens.
+
 ### Fixed
 
 - **A `-p` PHPStan run keeps its cache apart, in `var/qa/cache/phpstan-path/`.** Sharing one with
