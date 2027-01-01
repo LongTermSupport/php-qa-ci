@@ -106,7 +106,7 @@ final class ReleasedSectionsTest extends TestCase
     #[Test]
     public function entryCountsAreTheTopLevelBulletsOfEachVersionSection(): void
     {
-        $markdown = "- Preamble.\n\n## Unreleased\n\n- Not released.\n\n## 85.1.0 — 2026-10-09\n\n### Fixed\n\n- One,\n  - with a detail.\n- Two.\r\n\n## 85.0.0\n";
+        $markdown = "- Preamble.\n\n## Unreleased\n\n- Not released.\n\n## 85.1.0 — 2026-10-09\n\n### Fixed\n\n- One,\n  - with a detail.\n* Two.\r\n\n## 85.0.0\n";
 
         self::assertSame(['85.1.0' => 2, '85.0.0' => 0], new ReleasedSections()->entryCounts($markdown));
     }

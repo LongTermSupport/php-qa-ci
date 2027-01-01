@@ -202,7 +202,7 @@ final readonly class ChangelogCheck
             $gained = ($now[$version] ?? $count) - $count;
             if ($gained > 0) {
                 $problems[] = \sprintf(
-                    '%s "## %s" has %d more %s than %s: that section is already released. A merge can move an entry there without a conflict; put it back under "%s".',
+                    '%s "## %s" gained %d %s %s: that section is already released. A merge can move an entry there without a conflict; put it back under "%s".',
                     self::CHANGELOG,
                     $version,
                     $gained,

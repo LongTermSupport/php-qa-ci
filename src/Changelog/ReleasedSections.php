@@ -54,7 +54,7 @@ final readonly class ReleasedSections
                 if (null !== $version) {
                     $counts[$version] = 0;
                 }
-            } elseif (null !== $version && str_starts_with($line, '- ')) {
+            } elseif (null !== $version && (str_starts_with($line, '- ') || str_starts_with($line, '* '))) {
                 ++$counts[$version];
             }
         }

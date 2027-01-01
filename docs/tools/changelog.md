@@ -104,7 +104,9 @@ The section ends at the next `##` heading. Released sections below it are not ch
 5. **A released section gains no entry.** A `## X.Y.Z` section the base already has must not hold
    more entries than it did there. Merging a branch after a release can carry its entry out of
    `## Unreleased` into the released section without a conflict, and that entry would then never be
-   released; move it back. Rewording an entry is not reported.
+   released; move it back. Rewording an entry is not reported. To correct released notes, record the
+   correction as an entry under `## Unreleased` rather than adding one to the old section. The count
+   is all that is compared, so an entry that replaces another goes unseen.
 
 The git commit-msg hook the skills deploy installs (`git-hooks/commit-msg-changelog-trailer`)
 stops a commit whose misplaced line starts `Changelog: none`, while the message can still be

@@ -578,11 +578,10 @@ final class ChangelogCheckTest extends TestCase
         $base = "## Unreleased\n\n## 85.1.0 — 2026-10-09\n\n### Fixed\n\n- A fix.\n\n## 85.0.0 — 2026-10-02\n\n### Added\n\n- First.\n";
         $this->project->write(ChangelogCheck::CHANGELOG, str_replace("- A fix.\n", "- A fix.\n- Moved here.\n- And this.\n", $base));
         $this->featureBranch("CHANGELOG.md\0");
-        $this->processes->willSucceed()->willSucceed($base);
-        $this->composerUnchangedAndNoMessages();
+        $this->composerThenBaseChangelog($base);
 
         self::assertSame([
-            'CHANGELOG.md "## 85.1.0" has 2 more entries than since the merge base with origin/php8.5 (base1): that section is already '
+            'CHANGELOG.md "## 85.1.0" gained 2 entries since the merge base with origin/php8.5 (base1): that section is already '
             . 'released. A merge can move an entry there without a conflict; put it back under "## Unreleased".',
         ], $this->check()->problems);
     }
@@ -593,8 +592,7 @@ final class ChangelogCheckTest extends TestCase
         $base = "## Unreleased\n\n## 85.1.0 — 2026-10-09\n\n### Fixed\n\n- A fix.\n";
         $this->project->write(ChangelogCheck::CHANGELOG, str_replace('A fix.', 'A fix, spelt right.', $base));
         $this->featureBranch("CHANGELOG.md\0");
-        $this->processes->willSucceed()->willSucceed($base);
-        $this->composerUnchangedAndNoMessages();
+        $this->composerThenBaseChangelog($base);
 
         self::assertSame([], $this->check()->problems);
     }
@@ -662,6 +660,13 @@ final class ChangelogCheckTest extends TestCase
     private function composerUnchangedAndNoMessages(): void
     {
         $this->processes->willSucceed()->willSucceed(self::COMPOSER);
+        $this->noMessages();
+    }
+
+    /** With no watched change, composer.json is read at the base before CHANGELOG.md is. */
+    private function composerThenBaseChangelog(string $changelog): void
+    {
+        $this->processes->willSucceed()->willSucceed(self::COMPOSER)->willSucceed()->willSucceed($changelog);
         $this->noMessages();
     }
 
