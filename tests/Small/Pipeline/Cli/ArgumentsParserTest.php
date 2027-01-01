@@ -219,7 +219,7 @@ final class ArgumentsParserTest extends TestCase
     public function anUnknownToolShowsTheUsage(): void
     {
         $this->assertUsage('Invalid tool: nope', true, '-t', 'nope');
-        $this->assertUsage('Invalid tool: psr4Validate', true, '-t', 'psr4Validate');
+        $this->assertUsage('Invalid tool: Psr4Validate', true, '-t', 'Psr4Validate');
     }
 
     #[Test]

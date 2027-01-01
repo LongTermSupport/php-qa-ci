@@ -63,11 +63,9 @@ final class ToolRegistryTest extends TestCase
     }
 
     #[Test]
-    public function aCanonicalNameThatIsNotAlsoAnAliasIsNotAValidToken(): void
+    public function aCanonicalNameIsATokenWhetherOrNotAnAliasRepeatsIt(): void
     {
-        $this->expectException(UnknownToolException::class);
-
-        ToolRegistry::shipped()->resolve('psr4Validate');
+        self::assertSame('psr4Validate', ToolRegistry::shipped()->resolve('psr4Validate')->name);
     }
 
     #[Test]
@@ -78,7 +76,7 @@ final class ToolRegistryTest extends TestCase
         self::assertTrue($registry->accepts(self::STAN));
         self::assertTrue($registry->accepts('allCS'));
         self::assertFalse($registry->accepts('allCs'), 'tokens are case-sensitive');
-        self::assertFalse($registry->accepts('markdownLinks'), 'a canonical name that is not also an alias is not a token');
+        self::assertTrue($registry->accepts('markdownLinks'), 'a canonical name is a token');
         self::assertFalse($registry->accepts(self::UNKNOWN_TOKEN));
     }
 
