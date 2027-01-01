@@ -80,6 +80,7 @@ dir) prints its page offline.
 - `phpqaci.unanchoredNamespaceSubstringCheck` — Compare namespace segments, not a substring of the name (`docs/phpstan-rules/forbid-unanchored-namespace-substring-check.md`)
 - `phpqaci.inlinePhpstanIgnore` — No inline `@phpstan-ignore`; use `ignoreErrors` in the config (`docs/phpstan-rules/forbid-inline-phpstan-ignore.md`)
 - `phpqaci.processStopOnThrow` — A Process whose child runs alongside your code is stopped in a finally (`docs/phpstan-rules/require-process-stop-on-throw.md`)
+- `phpqaci.releasedFreePort` — The server chooses and reports its own port (`docs/phpstan-rules/forbid-released-free-port.md`)
 - `phpqaci.safeCallComparedToFalse` — A `Safe\` function throws; never test its result for `false` (`docs/phpstan-rules/forbid-safe-call-compared-to-false.md`)
 - `phpqaci.unparsableReadAsEmpty` — An unreadable document is not an empty one (`docs/phpstan-rules/forbid-unparsable-read-as-empty.md`)
 - `phpqaci.rawSql` — No SQL built from strings (`docs/phpstan-rules/forbid-raw-sql.md`)
