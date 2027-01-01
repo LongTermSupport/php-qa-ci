@@ -28,7 +28,11 @@ final class WorkflowStepsAfterAFailureNeedTheInstallTest extends TestCase
     /** This repository. */
     private const string ROOT = __DIR__ . '/../..';
 
-    /** @var list<string> the workflows it runs and ships */
+    /**
+     * The workflows this repository runs and ships.
+     *
+     * @var list<string>
+     */
     private const array WORKFLOWS = [
         '/templates/github-actions/php-qa-ci.yml',
         '/templates/github-actions/qa-autofix.yml',
