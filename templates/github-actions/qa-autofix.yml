@@ -92,8 +92,10 @@
 # PRIVATE FIRST-PARTY DEPENDENCIES (ballicom/*, lts/* via github_deploy_* aliases)
 # --------------------------------------------------------------------------------
 # If composer.lock pins any dep to a `github_deploy_*` SSH alias, CI's GITHUB_TOKEN
-# cannot clone it. Provision the existing READ-ONLY deploy keys ONCE, from a dev
-# container that holds them:
+# cannot clone it. An organisation secret CI_SSH_DEPLOY_BUNDLE may already provide
+# the keys. A repository that manages its own provisions the existing READ-ONLY
+# deploy keys once, from a dev container that holds them (the repository secret
+# this writes overrides an organisation secret of the same name):
 #   vendor/lts/php-qa-ci/scripts/ci-push-ssh-deploy-bundle.bash
 # It auto-discovers the aliases from composer.lock, bundles the matching keys, and
 # sets the CI_SSH_DEPLOY_BUNDLE repo secret. The install step above then unpacks it.
@@ -361,10 +363,11 @@ jobs:
               echo "Without these keys 'composer install' will fail cloning the missing repos"
               echo "with 'ssh: Could not resolve hostname github_deploy_<name>'."
               echo ""
-              echo "FIX (once): from a dev container that holds the read-only deploy keys, run"
+              echo "FIX: the CI_SSH_DEPLOY_BUNDLE secret available to this repository needs these keys."
+              echo "If it is managed centrally (an organisation secret), ask whoever manages it."
+              echo "If this repository manages its own, run, from a dev container that holds the keys:"
               echo "    vendor/lts/php-qa-ci/scripts/ci-push-ssh-deploy-bundle.bash"
-              echo "It re-discovers ALL aliases from composer.lock, bundles their keys, and (re)sets"
-              echo "the CI_SSH_DEPLOY_BUNDLE repository secret. If the secret was unset, it creates it."
+              echo "That writes a REPOSITORY secret, which overrides an organisation secret of the same name."
             } >&2
             exit 1
           fi
@@ -552,10 +555,11 @@ jobs:
               echo "Without these keys 'composer install' will fail cloning the missing repos"
               echo "with 'ssh: Could not resolve hostname github_deploy_<name>'."
               echo ""
-              echo "FIX (once): from a dev container that holds the read-only deploy keys, run"
+              echo "FIX: the CI_SSH_DEPLOY_BUNDLE secret available to this repository needs these keys."
+              echo "If it is managed centrally (an organisation secret), ask whoever manages it."
+              echo "If this repository manages its own, run, from a dev container that holds the keys:"
               echo "    vendor/lts/php-qa-ci/scripts/ci-push-ssh-deploy-bundle.bash"
-              echo "It re-discovers ALL aliases from composer.lock, bundles their keys, and (re)sets"
-              echo "the CI_SSH_DEPLOY_BUNDLE repository secret. If the secret was unset, it creates it."
+              echo "That writes a REPOSITORY secret, which overrides an organisation secret of the same name."
             } >&2
             exit 1
           fi

@@ -241,7 +241,9 @@ skipped run — cosmetic.)
 - **Private first-party deps**: the template ships a guarded "Install SSH deploy keys" step
   that is a no-op unless the `CI_SSH_DEPLOY_BUNDLE` secret is set. If `composer.lock` pins any
   dep to a `github_deploy_*` SSH alias (CI's `GITHUB_TOKEN` can't clone private sibling repos),
-  provision the existing **read-only** deploy keys once, from a dev container that holds them:
+  an organisation secret of that name may already provide the keys. A repository that manages its
+  own provisions the existing **read-only** deploy keys once, from a dev container that holds them
+  (the repository secret this writes **overrides** an organisation secret of the same name):
   `vendor/lts/php-qa-ci/scripts/ci-push-ssh-deploy-bundle.bash` (auto-discovers the aliases from
   `composer.lock`, bundles the keys, sets the secret). `lts/php-qa-ci` itself is public — no key.
 - Pre-wired: `PHP_QA_CI_DISABLE_CONFIG_PUSH: 'true'` (workflow env, stops the composer plugins
