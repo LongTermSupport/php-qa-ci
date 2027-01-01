@@ -43,6 +43,7 @@ use PHPUnit\Framework\TestCase;
 #[UsesClass(\LTS\PHPQA\Pipeline\Lane\ComposerChecks\RedundantSuggestDetector::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Lane\ComposerChecks\CooldownPolicyChecker::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Lane\ComposerChecks\CooldownReport::class)]
+#[UsesClass(\LTS\PHPQA\Pipeline\Lane\ComposerChecks\LockedLinks::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Lane\ComposerChecks\AuditIgnoreExpiryChecker::class)]
 #[UsesClass(ComposerGlobalConfig::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Lane\ComposerChecks\Dto\AuditIgnoreReportDto::class)]

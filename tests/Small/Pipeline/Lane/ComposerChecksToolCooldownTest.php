@@ -34,6 +34,7 @@ use PHPUnit\Framework\TestCase;
 #[UsesClass(\LTS\PHPQA\Pipeline\Config\IgnoredPaths::class)]
 #[UsesClass(CooldownPolicyChecker::class)]
 #[UsesClass(CooldownReport::class)]
+#[UsesClass(\LTS\PHPQA\Pipeline\Lane\ComposerChecks\LockedLinks::class)]
 #[UsesClass(RedundantSuggestDetector::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Config\ConfigPathResolver::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Config\Dto\DeadCodeOptionsDto::class)]
