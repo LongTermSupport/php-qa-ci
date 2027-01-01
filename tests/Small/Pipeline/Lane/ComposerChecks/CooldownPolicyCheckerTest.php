@@ -654,6 +654,8 @@ final class CooldownPolicyCheckerTest extends TestCase
 
         yield 'itself' => [[], self::DEPENDENCY_PACKAGE, self::ADVISORY];
 
+        yield 'the parent is an internal vendor glob' => [[self::OWN_VENDOR_PATTERN => self::OVERRIDE_REASON], self::OWN_VENDOR_PATTERN, self::ADVISORY];
+
         yield 'the parent is only a dependency' => [
             [
                 'thirdparty/middle'      => self::dependencyReason(self::OVERRIDE_PACKAGE, self::ADVISORY),

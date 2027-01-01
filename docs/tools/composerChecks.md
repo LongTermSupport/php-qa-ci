@@ -108,7 +108,8 @@ SECURITY dependency of <package> <advisory id>: fixed in <version>; PR <url>; re
 
 The same file must hold an override of `<package>` in the first form, citing that advisory, or the
 entry is reported: a dependency entry cannot exist without the override that justifies it, or
-point at another dependency entry.
+point at another dependency entry. The lane does not check that `<package>` really requires the
+package named by the entry; that is for the reviewer.
 
 The advisory id is a `CVE-`, `GHSA-` or `PKSA-` identifier, the version a version string, the PR
 an `http(s)` URL and the date a real calendar date. The lane lists every override on every run

@@ -223,7 +223,7 @@ final readonly class CooldownPolicyChecker
         foreach ($ignore as $package => $entry) {
             $reason = $this->overrideReason($this->chosenOverrideRule($entry));
             $parts  = $this->overrideParts(\is_string($reason) ? $reason : null);
-            if (\is_string($package) && null !== $parts && '' === $parts[0]) {
+            if (\is_string($package) && !str_contains($package, self::WILDCARD) && null !== $parts && '' === $parts[0]) {
                 $direct[] = $package . ' ' . $parts[1];
             }
         }
