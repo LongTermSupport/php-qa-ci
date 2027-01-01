@@ -58,16 +58,16 @@ final readonly class InfectionDiffBaseResolver
             return InfectionDiffBaseDto::fullRun(self::FULL_RUN . 'HEAD is detached and this is not a pull request build (GITHUB_BASE_REF is unset), so there is no branch to diff.');
         }
 
-        $default = $branches->defaultBranch();
-        if (null === $default) {
-            return InfectionDiffBaseDto::fullRun(self::FULL_RUN . 'the default branch cannot be told (refs/remotes/origin/HEAD is unset and `git ls-remote --symref origin HEAD` gave no answer; `git remote set-head origin --auto` fixes it).');
+        $default = $branches->defaultBranchAnswer();
+        if (!$default instanceof \LTS\PHPQA\Pipeline\Lane\BranchNamePolicy\Dto\DefaultBranchDto) {
+            return InfectionDiffBaseDto::fullRun(self::FULL_RUN . 'the default branch cannot be told (`git ls-remote --symref origin HEAD` gave no answer and refs/remotes/origin/HEAD is unset; `git remote set-head origin --auto` fixes it).');
         }
 
-        if ($default === $current) {
-            return InfectionDiffBaseDto::fullRun(\sprintf("%son the default branch '%s'.", self::FULL_RUN, $default));
+        if ($default->name === $current) {
+            return InfectionDiffBaseDto::fullRun(\sprintf("%son the default branch '%s' (answered by %s).", self::FULL_RUN, $default->name, $default->answeredBy));
         }
 
-        return $this->sinceBranchPoint($processes, $projectRoot, $default, \sprintf("branch '%s'", $current));
+        return $this->sinceBranchPoint($processes, $projectRoot, $default->name, \sprintf("branch '%s' (default branch answered by %s)", $current, $default->answeredBy));
     }
 
     private function sinceBranchPoint(ProcessRunnerInterface $processes, string $projectRoot, string $branch, string $subject): InfectionDiffBaseDto

@@ -55,8 +55,7 @@ final class BranchNamePolicyToolTest extends TestCase
 
     private const string FEATURE = 'feature/';
 
-    private const string ORIGIN_MAIN = 'refs/remotes/origin/main
-';
+    private const string ORIGIN_MAIN = "ref: refs/heads/main\tHEAD\nabc123\tHEAD\n";
 
     private const string GUIDANCE = <<<'TXT'
 
@@ -147,7 +146,7 @@ final class BranchNamePolicyToolTest extends TestCase
     }
 
     #[Test]
-    public function anAllowedBranchPassesWithTheDefaultBranchDetectedLocally(): void
+    public function anAllowedBranchPassesWithTheDefaultBranchOriginNames(): void
     {
         $this->factory->processes
             ->willSucceed("feature/thing\n")
@@ -162,16 +161,16 @@ final class BranchNamePolicyToolTest extends TestCase
             . "[branchNamePolicy] PASS — branch 'feature/thing' matches allowed prefix 'feature/'.\n",
             $this->factory->output->fetch(),
         );
-        self::assertSame(['git rev-parse --abbrev-ref HEAD', 'git symbolic-ref refs/remotes/origin/HEAD'], $this->factory->processes->commandLines());
+        self::assertSame(['git rev-parse --abbrev-ref HEAD', 'git ls-remote --symref origin HEAD'], $this->factory->processes->commandLines());
     }
 
     #[Test]
-    public function theDefaultBranchFallsBackToTheRemoteAndIsExempt(): void
+    public function theDefaultBranchFallsBackToTheLocalRefAndIsExempt(): void
     {
         $this->factory->processes
             ->willSucceed("main\n")
-            ->willFail(128, 'fatal: ref refs/remotes/origin/HEAD is not a symbolic ref')
-            ->willSucceed("ref: refs/heads/main\tHEAD\nabc123\tHEAD\n")
+            ->willFail(128, 'fatal: could not read Username')
+            ->willSucceed("refs/remotes/origin/main\n")
         ;
 
         $result = $this->tool()->run($this->factory->context());
@@ -300,6 +299,6 @@ final class BranchNamePolicyToolTest extends TestCase
      */
     private function header(string $branch): string
     {
-        return '[branchNamePolicy] Current branch: ' . $branch . "\n[branchNamePolicy] Default branch detected: main\n";
+        return '[branchNamePolicy] Current branch: ' . $branch . "\n[branchNamePolicy] Default branch detected: main (answered by origin)\n";
     }
 }

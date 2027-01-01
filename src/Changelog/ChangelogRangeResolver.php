@@ -42,20 +42,21 @@ final readonly class ChangelogRangeResolver
             return $this->sinceBranchPoint($git, $pullRequestTarget);
         }
 
-        $default = $branches->defaultBranch() ?? throw new ChangelogHistoryException(
-            'cannot tell the default branch: refs/remotes/origin/HEAD is unset and `git ls-remote --symref origin HEAD` gave no answer; run `git remote set-head origin --auto`',
+        $default = $branches->defaultBranchAnswer() ?? throw new ChangelogHistoryException(
+            'cannot tell the default branch: `git ls-remote --symref origin HEAD` gave no answer and refs/remotes/origin/HEAD is unset; run `git remote set-head origin --auto`',
         );
+        $note = \sprintf('Default branch: %s (answered by %s).', $default->name, $default->answeredBy);
 
         $current = $branches->currentBranch();
-        if ($default === $current || (null === $current && $default === $env->string('GITHUB_REF_NAME'))) {
-            return $this->sinceLastRelease($git, $policy->line($composerJson));
+        if ($default->name === $current || (null === $current && $default->name === $env->string('GITHUB_REF_NAME'))) {
+            return $this->noted($this->sinceLastRelease($git, $policy->line($composerJson)), $note);
         }
 
         if (null === $current) {
             throw new ChangelogHistoryException('HEAD is detached and this is not a pull request build (GITHUB_BASE_REF is unset), so there is no branch to measure the change from; check out a branch');
         }
 
-        return $this->sinceBranchPoint($git, $default);
+        return $this->noted($this->sinceBranchPoint($git, $default->name), $note);
     }
 
     /** The range the default branch judges: everything since the newest release tag, whichever branch is checked out. */
@@ -69,6 +70,11 @@ final readonly class ChangelogRangeResolver
         ));
 
         return new ChangelogRangeDto($tag, 'since the last release tag ' . $tag, sinceRelease: true);
+    }
+
+    private function noted(ChangelogRangeDto $range, string $note): ChangelogRangeDto
+    {
+        return new ChangelogRangeDto($range->base, $range->description, $range->sinceRelease, $note);
     }
 
     private function sinceBranchPoint(ChangelogGit $git, string $branch): ChangelogRangeDto

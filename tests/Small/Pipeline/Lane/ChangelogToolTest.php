@@ -81,7 +81,7 @@ final class ChangelogToolTest extends TestCase
 
     private const string MERGE_BASE = "base1\n";
 
-    private const string ORIGIN_MAIN = "refs/remotes/origin/main\n";
+    private const string ORIGIN_MAIN = "ref: refs/heads/main\tHEAD\n";
 
     private const string EMPTY_COMPOSER = "{}\n";
 

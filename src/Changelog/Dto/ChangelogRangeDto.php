@@ -19,6 +19,8 @@ final readonly class ChangelogRangeDto
         public string $base,
         public string $description,
         public bool $sinceRelease = false,
+        /** What to report about the default branch the range was chosen by, where one was asked for. */
+        public ?string $defaultBranchNote = null,
     ) {
     }
 }

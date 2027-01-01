@@ -95,6 +95,9 @@ final readonly class ChangelogCheck
             $composer = $this->read($projectRoot . '/' . self::COMPOSER_JSON);
             $range    = $this->ranges->resolve($git, $branches, $env, $composer ?? '{}', $policy);
             $report[] = 'Range: ' . $range->description . '.';
+            if (null !== $range->defaultBranchNote) {
+                $report[] = $range->defaultBranchNote;
+            }
 
             $baseRead      = false;
             $baseChangelog = null;

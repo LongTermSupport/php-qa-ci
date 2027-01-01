@@ -76,7 +76,7 @@ final class ChangelogCheckTest extends TestCase
 
     private const string FEATURE_BRANCH = "feature/x\n";
 
-    private const string ORIGIN_HEAD = "refs/remotes/origin/php8.5\n";
+    private const string ORIGIN_HEAD = "ref: refs/heads/php8.5\tHEAD\n";
 
     private const string DEFAULT_BRANCH = "php8.5\n";
 
@@ -168,9 +168,10 @@ final class ChangelogCheckTest extends TestCase
         self::assertSame([
             'CHANGELOG.md "## Unreleased" is valid: 2 entries, the next release bumps the patch.',
             'Range: since the merge base with origin/php8.5 (base1).',
+            'Default branch: php8.5 (answered by origin).',
             self::RECORDED_ONE,
-        ], \array_slice($result->report, 0, 3));
-        self::assertStringStartsWith('Release range not judged here: no X.Y.Z release tag', $result->report[3]);
+        ], \array_slice($result->report, 0, 4));
+        self::assertStringStartsWith('Release range not judged here: no X.Y.Z release tag', $result->report[4]);
     }
 
     #[Test]
@@ -184,7 +185,7 @@ final class ChangelogCheckTest extends TestCase
         $result = $this->check();
 
         self::assertTrue($result->passed());
-        self::assertSame('2 watched files changed; recorded by 2 new "## Unreleased" entries.', $result->report[2]);
+        self::assertSame('2 watched files changed; recorded by 2 new "## Unreleased" entries.', $result->report[3]);
     }
 
     #[Test]
@@ -195,7 +196,7 @@ final class ChangelogCheckTest extends TestCase
         $this->processes->willSucceed()->willSucceed("# Changelog\n\n- Old fix.\n");
         $this->composerUnchangedAndNoMessages();
 
-        self::assertSame(self::RECORDED_ONE, $this->check()->report[2]);
+        self::assertSame(self::RECORDED_ONE, $this->check()->report[3]);
     }
 
     #[Test]
@@ -283,7 +284,7 @@ final class ChangelogCheckTest extends TestCase
         $this->processes->willSucceed()->willSucceed(self::BASE_CHANGELOG);
         $this->composerUnchangedAndNoMessages();
 
-        self::assertSame('1 watched file changed; recorded by 2 new "## Unreleased" entries.', $this->check()->report[2]);
+        self::assertSame('1 watched file changed; recorded by 2 new "## Unreleased" entries.', $this->check()->report[3]);
     }
 
     #[Test]
@@ -294,7 +295,7 @@ final class ChangelogCheckTest extends TestCase
         $this->processes->willSucceed()->willSucceed("# Changelog\n\n- Old fix.\n");
         $this->composerUnchangedAndNoMessages();
 
-        self::assertSame('1 watched file changed; recorded by 2 new "## Unreleased" entries.', $this->check()->report[2]);
+        self::assertSame('1 watched file changed; recorded by 2 new "## Unreleased" entries.', $this->check()->report[3]);
     }
 
     #[Test]
@@ -321,7 +322,7 @@ final class ChangelogCheckTest extends TestCase
         $result = $this->check();
 
         self::assertTrue($result->passed());
-        self::assertSame('1 watched file changed; a "Changelog: none — <reason>" trailer states no entry is needed.', $result->report[2]);
+        self::assertSame('1 watched file changed; a "Changelog: none — <reason>" trailer states no entry is needed.', $result->report[3]);
     }
 
     #[Test]
@@ -380,7 +381,7 @@ final class ChangelogCheckTest extends TestCase
         $result = $this->check();
 
         self::assertTrue($result->passed());
-        self::assertSame('2 files changed, none of them watched (src/, composer.json): no entry needed.', $result->report[2]);
+        self::assertSame('2 files changed, none of them watched (src/, composer.json): no entry needed.', $result->report[3]);
     }
 
     #[Test]
@@ -459,7 +460,7 @@ final class ChangelogCheckTest extends TestCase
         $this->processes->willSucceed()->willSucceed(self::BASE_CHANGELOG);
         $this->composerUnchangedAndNoMessages();
 
-        self::assertSame(self::RECORDED_ONE, $this->check()->report[2]);
+        self::assertSame(self::RECORDED_ONE, $this->check()->report[3]);
     }
 
     #[Test]
@@ -488,7 +489,7 @@ final class ChangelogCheckTest extends TestCase
         $result = $this->check(policy: ReleaseVersionPolicy::lockedMajorFromPhpRequirement());
 
         self::assertSame([], $result->problems, implode("\n", $result->problems));
-        self::assertStringStartsWith('Release range not judged here: ', $result->report[3]);
+        self::assertStringStartsWith('Release range not judged here: ', $result->report[4]);
     }
 
     #[Test]
@@ -526,7 +527,7 @@ final class ChangelogCheckTest extends TestCase
         $result = $this->check();
 
         self::assertSame([], $result->problems);
-        self::assertSame(self::RECORDED_ONE, $result->report[2]);
+        self::assertSame(self::RECORDED_ONE, $result->report[3]);
     }
 
     #[Test]
