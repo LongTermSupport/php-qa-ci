@@ -10,7 +10,8 @@ namespace LTS\PHPQA\Pipeline\Lane\ComposerChecks;
  * cooldown not switched off, and the project's own vendor exempt with a reason
  * (its own releases must not wait out a cooldown meant for strangers').
  *
- * Decidable from the manifest and the installed Composer's version alone. A
+ * Decidable from the manifest, what its composer.lock ties together and the
+ * installed Composer's version. A
  * shape this check does not recognise is a finding by name, never a guess.
  *
  * @internal
@@ -43,11 +44,12 @@ final readonly class CooldownPolicyChecker
      * @param array<array-key, mixed> $composerJson
      * @param ?string                 $versionOutput      what `composer --version` printed; null when it could not be run
      * @param string                  $today              `Y-m-d`, the day a security override's remove-after date is judged against
+     * @param LockedLinks             $links              what the manifest's composer.lock ties together
      * @param string                  ...$internalVendors vendors besides the root package's own that must be exempted by a glob
      */
-    public function check(array $composerJson, ?string $versionOutput, string $today, string ...$internalVendors): CooldownReport
+    public function check(array $composerJson, ?string $versionOutput, string $today, LockedLinks $links, string ...$internalVendors): CooldownReport
     {
-        return $this->versionReport($versionOutput)->merge($this->checkPolicy($composerJson, $today, ...$internalVendors));
+        return $this->versionReport($versionOutput)->merge($this->checkPolicy($composerJson, $today, $links, ...$internalVendors));
     }
 
     /**
@@ -56,14 +58,15 @@ final readonly class CooldownPolicyChecker
      *
      * @param array<array-key, mixed> $composerJson
      * @param string                  $today              `Y-m-d`, the day a security override's remove-after date is judged against
+     * @param LockedLinks             $links              what the manifest's composer.lock ties together
      * @param string                  ...$internalVendors vendors besides the manifest's own that must be exempted by a glob
      */
-    public function checkPolicy(array $composerJson, string $today, string ...$internalVendors): CooldownReport
+    public function checkPolicy(array $composerJson, string $today, LockedLinks $links, string ...$internalVendors): CooldownReport
     {
         $own     = $this->ownVendor($composerJson);
         $vendors = array_values(array_unique(null === $own ? $internalVendors : [$own, ...$internalVendors]));
 
-        return $this->policyReport($composerJson, $today, ...$vendors);
+        return $this->policyReport($composerJson, $today, $links, ...$vendors);
     }
 
     private function versionReport(?string $versionOutput): CooldownReport
@@ -83,7 +86,7 @@ final readonly class CooldownPolicyChecker
     /**
      * @param array<array-key, mixed> $composerJson
      */
-    private function policyReport(array $composerJson, string $today, string ...$vendors): CooldownReport
+    private function policyReport(array $composerJson, string $today, LockedLinks $links, string ...$vendors): CooldownReport
     {
         $config = $composerJson['config'] ?? null;
         if (null === $config) {
@@ -124,20 +127,20 @@ final readonly class CooldownPolicyChecker
             return $this->unrecognised(self::COOLDOWN_PATH);
         }
 
-        return $this->cooldownReport($cooldown, $today, ...$vendors);
+        return $this->cooldownReport($cooldown, $today, $links, ...$vendors);
     }
 
     /**
      * @param array<array-key, mixed> $cooldown
      */
-    private function cooldownReport(array $cooldown, string $today, string ...$vendors): CooldownReport
+    private function cooldownReport(array $cooldown, string $today, LockedLinks $links, string ...$vendors): CooldownReport
     {
         $report = new CooldownReport();
         if (false === ($cooldown['block'] ?? null)) {
             $report = $this->switchedOff(self::COOLDOWN_PATH . '.block is false');
         }
 
-        return $report->merge($this->periodReport($cooldown['period'] ?? null))->merge($this->ignoreReport($cooldown['ignore'] ?? null, $today, ...$vendors));
+        return $report->merge($this->periodReport($cooldown['period'] ?? null))->merge($this->ignoreReport($cooldown['ignore'] ?? null, $today, $links, ...$vendors));
     }
 
     private function periodReport(mixed $period): CooldownReport
@@ -173,7 +176,7 @@ final readonly class CooldownPolicyChecker
     /**
      * @param string ...$vendors internal vendors, each exempted by a `<vendor>/*` glob; every other entry is a security override
      */
-    private function ignoreReport(mixed $ignore, string $today, string ...$vendors): CooldownReport
+    private function ignoreReport(mixed $ignore, string $today, LockedLinks $links, string ...$vendors): CooldownReport
     {
         $path = self::COOLDOWN_PATH . '.ignore';
         if (null !== $ignore && !\is_array($ignore)) {
@@ -200,7 +203,7 @@ final readonly class CooldownPolicyChecker
                 continue;
             }
 
-            $report = $report->merge($this->overrideReport($pattern, $entry, $today, ...$direct));
+            $report = $report->merge($this->overrideReport($pattern, $entry, $today, $links, ...$direct));
         }
 
         foreach (array_diff($globs, $seen) as $missing) {
@@ -236,7 +239,7 @@ final readonly class CooldownPolicyChecker
      * one exact package, with a reason in the one form a reviewer can audit.
      * It is listed whatever its verdict.
      */
-    private function overrideReport(string $package, mixed $entry, string $today, string ...$direct): CooldownReport
+    private function overrideReport(string $package, mixed $entry, string $today, LockedLinks $links, string ...$direct): CooldownReport
     {
         $quoted = \sprintf('the ignore entry "%s"', $package);
         $rule   = $this->chosenOverrideRule($entry);
@@ -266,6 +269,10 @@ final readonly class CooldownPolicyChecker
         if ('' !== $parent) {
             if (!\in_array($parent . ' ' . $advisory, $direct, true)) {
                 $problems[] = \sprintf('%s says it moves for %s %s, but no entry here overrides %s for that advisory itself. TO FIX: add that override, or remove this entry.', $quoted, $parent, $advisory, $parent);
+            } elseif (null !== $links->unavailable) {
+                $problems[] = \sprintf('%s says it moves for %s, but that cannot be checked: %s. TO FIX: keep a readable composer.lock beside composer.json, or remove this entry.', $quoted, $parent, $links->unavailable);
+            } elseif (!$links->connects($parent, $package)) {
+                $problems[] = \sprintf('%s says it moves for %s, but composer.lock does not show that: neither %s nor anything it requires names %s in require or conflict. TO FIX: lock the fixed release of %s, or remove this entry.', $quoted, $parent, $parent, $package, $parent);
             }
 
             $advisory = 'dependency of ' . $parent . ' ' . $advisory;

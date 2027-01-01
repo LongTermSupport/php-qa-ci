@@ -11,6 +11,7 @@ use LTS\PHPQA\Pipeline\Lane\ComposerChecks\AuditIgnoreExpiryChecker;
 use LTS\PHPQA\Pipeline\Lane\ComposerChecks\ComposerGlobalConfig;
 use LTS\PHPQA\Pipeline\Lane\ComposerChecks\CooldownPolicyChecker;
 use LTS\PHPQA\Pipeline\Lane\ComposerChecks\CooldownReport;
+use LTS\PHPQA\Pipeline\Lane\ComposerChecks\LockedLinks;
 use LTS\PHPQA\Pipeline\Lane\ComposerChecks\NestedManifestSelector;
 use LTS\PHPQA\Pipeline\Lane\ComposerChecks\RedundantSuggestDetector;
 use LTS\PHPQA\Pipeline\Lane\Git\GitRepository;
@@ -226,6 +227,7 @@ final readonly class ComposerChecksTool implements ToolInterface
             $manifest,
             $probe->succeeded() ? $probe->stdout : null,
             $today,
+            LockedLinks::fromLockFile($root . '/composer.lock'),
             ...$context->config->composerCooldownInternalVendors,
         );
 
@@ -392,7 +394,7 @@ final readonly class ComposerChecksTool implements ToolInterface
                 continue;
             }
 
-            $report = $this->cooldown->checkPolicy($manifest, $today, ...$context->config->composerCooldownInternalVendors);
+            $report = $this->cooldown->checkPolicy($manifest, $today, LockedLinks::fromLockFile($root . '/' . \dirname($relative) . '/composer.lock'), ...$context->config->composerCooldownInternalVendors);
             foreach ($report->problems as $problem) {
                 $problems[] = $relative . ': ' . $problem;
             }

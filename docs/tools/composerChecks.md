@@ -108,8 +108,13 @@ SECURITY dependency of <package> <advisory id>: fixed in <version>; PR <url>; re
 
 The same file must hold an override of `<package>` in the first form, citing that advisory, or the
 entry is reported: a dependency entry cannot exist without the override that justifies it, or
-point at another dependency entry. The lane does not check that `<package>` really requires the
-package named by the entry; that is for the reviewer.
+point at another dependency entry.
+
+The `composer.lock` beside that `composer.json` must also bear the claim out: `<package>`, or a
+package it requires however far down, names the entry's package in `require` or `conflict`. A
+fix that only declares a conflict with old versions counts. Development requirements of those
+packages do not, and an entry is reported where the lock is missing or unreadable. `replace` and
+`provide` are not followed: a relationship that exists only through them is reported.
 
 The advisory id is a `CVE-`, `GHSA-` or `PKSA-` identifier, the version a version string, the PR
 an `http(s)` URL and the date a real calendar date. The lane lists every override on every run
