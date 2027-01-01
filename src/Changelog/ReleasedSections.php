@@ -43,7 +43,7 @@ final readonly class ReleasedSections
         return $versions;
     }
 
-    /** @return array<string, int> version => the number of top-level entries in its section, in file order */
+    /** @return array<array-key, int> version =>the number of top-level entries in its section, in file order */
     public function entryCounts(string $markdown): array
     {
         $counts  = [];
