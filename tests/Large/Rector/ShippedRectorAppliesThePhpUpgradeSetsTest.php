@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace LTS\PHPQA\Tests\Large\Rector;
 
+use LTS\PHPQA\Pipeline\Lane\RectorTool;
 use LTS\PHPQA\Tests\Support\TempDir;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Large;
@@ -61,6 +62,31 @@ final class ShippedRectorAppliesThePhpUpgradeSetsTest extends TestCase
     protected function tearDown(): void
     {
         $this->project->remove();
+    }
+
+    /** The lane reads this warning, so it has to be the one the shipped Rector prints. */
+    #[Test]
+    public function theShippedRectorSaysWhenAConfigNamesAnEmptySet(): void
+    {
+        $this->project->write('rector.php', <<<'PHP'
+            <?php
+
+            declare(strict_types=1);
+
+            return Rector\Config\RectorConfig::configure()->withSets([Rector\Set\ValueObject\LevelSetList::UP_TO_PHP_85]);
+
+            PHP);
+        $process = new Process(
+            [\PHP_BINARY, '-d', 'display_errors=stderr', \Safe\realpath(self::REPO_ROOT . '/vendor-phar/rector.phar'), 'process', '--config', 'rector.php', '--clear-cache', '--no-progress-bar', 'src'],
+            $this->project->path,
+            ['TMPDIR' => $this->project->path],
+            null,
+            600,
+        );
+        $process->run();
+
+        self::assertSame(0, $process->getExitCode(), $process->getOutput() . $process->getErrorOutput());
+        self::assertMatchesRegularExpression(RectorTool::EMPTY_SET_WARNING, $process->getOutput() . $process->getErrorOutput());
     }
 
     #[Test]

@@ -95,6 +95,12 @@ repeated. A read-only run, and a single tool such as `-t rector`, run once.
 - **A downstream error after a writable run**: keep the Rector edit and fix the cause it surfaced
   (narrow a type, add a missing test). Never revert Rector output to make another gate pass.
 
+## A config that names an empty set
+
+Rector keeps some retired set names and points them at nothing: `LevelSetList::UP_TO_PHP_*` and
+the per-version PHP sets. The run exits 0 having upgraded nothing, so the lane fails on Rector's
+warning. Delete the set and call `withPhpSets()` instead.
+
 ## Rector never writes code PHPStan rejects
 
 PHPStan wins. A rewrite Rector makes that PHPStan then reports can never be made green, because
