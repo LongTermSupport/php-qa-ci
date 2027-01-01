@@ -26,7 +26,7 @@ final class CooldownPolicyCheckerTest extends TestCase
 {
     private const string MODERN = 'Composer version 2.11.1 2026-10-30 14:52:10';
 
-    private const string LOCK = '{"packages": [{"name": "thirdparty/lib", "require": {"thirdparty/needed": "^1"}}]}';
+    private const string LOCK = '{"packages": [{"name": "thirdparty/lib", "require": {"thirdparty/needed": "^1", "thirdparty/middle": "^1"}}]}';
 
     private const string STAR = '*';
 
