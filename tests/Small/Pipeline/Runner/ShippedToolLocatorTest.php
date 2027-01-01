@@ -33,6 +33,7 @@ use RuntimeException;
 #[UsesClass(\LTS\PHPQA\PackageType\ExplicitPackageTypeCheck::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Lane\BranchNamePolicyTool::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Lane\ComposerChecksTool::class)]
+#[UsesClass(\LTS\PHPQA\Pipeline\Lane\ComposerChecks\ComposerGlobalConfig::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Lane\ComposerRequireCheckerTool::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Lane\ConfigTemplateIgnoreListTool::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Lane\InfectionConfigSourceDirsTool::class)]

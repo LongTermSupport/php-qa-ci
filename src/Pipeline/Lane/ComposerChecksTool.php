@@ -26,8 +26,9 @@ use Symfony\Component\Process\ExecutableFinder;
  * fails), the cooldown policy check (config.policy.cooldown and the installed
  * Composer; report-only until withComposerCooldownEnforced(true); it covers every
  * nested composer.json the project's git file list holds, bar ignored and
- * unanalysed paths), every advisory exception in composer.json carries an expiry
- * that has not passed, `composer audit` against the lock file (a known advisory fails the
+ * unanalysed paths), every advisory exception in composer.json, and while the lane
+ * audits in Composer's global config.json, carries an expiry that has not passed and
+ * nothing leaves the audit with nothing to check, `composer audit` against the lock file (a known advisory fails the
  * lane; abandoned packages are reported; off with withComposerAudit(false)),
  * no `suggest` entry may name a package the project already requires, the
  * composer.json must be normalised by the shipped composer-normalize PHAR (a
@@ -260,6 +261,11 @@ final readonly class ComposerChecksTool implements ToolInterface
 
         $global = [];
         $path   = $this->globalConfig->path();
+        // Composer runs from the project root, so a relative COMPOSER_HOME is under it.
+        if (null !== $path && !str_starts_with($path, '/')) {
+            $path = $context->config->paths->projectRoot . '/' . $path;
+        }
+
         if (null !== $path && is_file($path)) {
             $global = $this->readManifest($path);
             if (\is_string($global)) {

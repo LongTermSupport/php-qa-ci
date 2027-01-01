@@ -205,7 +205,8 @@ to run without an audit, an offline build included, says so with `->withComposer
 `qaConfig/qa.php`. The global `config.json` is held to the same rules.
 
 The audit also has to have somewhere to ask: switching `packagist.org` off fails unless a
-repository of type `composer` stands in for it.
+repository of type `composer` stands in for it. The lane does not ask whether that repository
+serves advisories: one that serves none leaves the audit with nothing to find.
 
 The audit runs with `COMPOSER_POLICY=1` and `COMPOSER=composer.json`, so neither a
 `COMPOSER_POLICY=0` nor another manifest named in the environment changes what is checked.

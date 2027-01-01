@@ -92,6 +92,7 @@ use RuntimeException;
 #[UsesClass(\LTS\PHPQA\Markdown\LinksChecker::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Lane\BranchNamePolicyTool::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Lane\ComposerChecksTool::class)]
+#[UsesClass(\LTS\PHPQA\Pipeline\Lane\ComposerChecks\ComposerGlobalConfig::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Lane\ComposerRequireCheckerTool::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Lane\Infection\InfectionDiffFilter::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Lane\InfectionTool::class)]

@@ -565,6 +565,22 @@ final class ComposerChecksToolTest extends TestCase
     }
 
     #[Test]
+    public function aRelativeComposerHomeIsReadUnderTheProjectRoot(): void
+    {
+        $this->factory->project->write('relative-home/config.json', '{"config": {"policy": false}}');
+        $this->factory->processes->willSucceed()->willSucceed(self::MODERN);
+        $tool = new ComposerChecksTool(
+            self::COMPOSER,
+            files: new FixedProjectFiles(['composer.json']),
+            globalConfig: new ComposerGlobalConfig(['COMPOSER_HOME' => 'relative-home']),
+        );
+
+        $result = $tool->run($this->factory->context());
+
+        self::assertSame($this->factory->project->path . '/relative-home/config.json switches advisory auditing off', $result->summary);
+    }
+
+    #[Test]
     public function aGlobalAdvisoryExceptionWithoutAnExpiryFailsTheLane(): void
     {
         $this->factory->project->write('composer-home/config.json', '{"config": {"audit": {"ignore": ["vendor/package"]}}}');
