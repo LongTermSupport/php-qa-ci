@@ -25,6 +25,8 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+## 85.35.0 — 2027-01-01
+
 ### Changed — breaking
 
 - **The `rector` lane fails when a config names a Rector set that holds no rules**
