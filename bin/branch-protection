@@ -14,4 +14,4 @@ die(new \LTS\PHPQA\BranchProtection\BranchProtectionSetup(
     new \LTS\PHPQA\Pipeline\Process\SymfonyProcessRunner($output),
     $output,
     \Safe\getcwd(),
-)->run(...\array_slice($argv, 1)));
+)->run(...\array_slice($argv ?? [], 1)));
