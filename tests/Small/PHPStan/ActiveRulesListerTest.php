@@ -110,6 +110,9 @@ final class ActiveRulesListerTest extends TestCase
 
     private const string PROJECT_NEON = 'qaConfig/phpstan.neon';
 
+    /** A project phpstan config that registers nothing of its own. */
+    private const string NO_RULES = "rules: []\n";
+
     public function testAProjectsOwnRulesAreListedFromItsOwnIndex(): void
     {
         $project = self::QA_CI_ROOT . '/tests/assets/ActiveRulesLister/ownIndexProject';
@@ -497,7 +500,7 @@ final class ActiveRulesListerTest extends TestCase
         $warnings = new BufferedOutput();
 
         try {
-            $project->write(self::PROJECT_NEON, "rules: []\n");
+            $project->write(self::PROJECT_NEON, self::NO_RULES);
             $project->write('vendor/phpstan/extension-installer/src/GeneratedConfig.php', "<?php\nnamespace PHPStan\\ExtensionInstaller;\nfinal class GeneratedConfig\n{\n    public const EXTENSIONS = array ();\n}\n");
             new ActiveRulesLister(self::QA_CI_ROOT, $warnings)->list($project->path);
         } finally {
@@ -572,7 +575,7 @@ final class ActiveRulesListerTest extends TestCase
         $project = \LTS\PHPQA\Tests\Support\TempDir::create('phpqa-lister-project-tool');
 
         try {
-            $project->write(self::PROJECT_NEON, "rules: []\n");
+            $project->write(self::PROJECT_NEON, self::NO_RULES);
             $project->write('qaConfig/pipeline.php', <<<'PHP'
                 <?php
 
@@ -609,11 +612,11 @@ final class ActiveRulesListerTest extends TestCase
         $project = \LTS\PHPQA\Tests\Support\TempDir::create('phpqa-lister-broken-pipeline');
 
         try {
-            $project->write(self::PROJECT_NEON, "rules: []\n");
+            $project->write(self::PROJECT_NEON, self::NO_RULES);
             $project->write('qaConfig/pipeline.php', "<?php\n\nreturn static fn (object \$pipeline): object => new \\Acme\\NoSuchTool();\n");
 
             $this->expectException(RuntimeException::class);
-            $this->expectExceptionMessage('qaConfig/pipeline.php could not be applied: Class "Acme\NoSuchTool" not found');
+            $this->expectExceptionMessageIsOrContains('qaConfig/pipeline.php could not be applied: Class "Acme\NoSuchTool" not found');
 
             new ActiveRulesLister(self::QA_CI_ROOT, new NullOutput())->list($project->path);
         } finally {
