@@ -6,6 +6,10 @@ includes:
     - ../rules-default.neon
     - ../rules-optional.neon
 
+# Rules for this repository alone, indexed by CLAUDE/repo-rules.md.
+rules:
+    - LTS\PHPQA\Tests\Support\ForbidFunctionStaticRule
+
 parameters:
     # tests/assets is not listed: it is in qa.php's withIgnoredPaths(), which the
     # phpstan lane writes into its wrapper neon as an excludePaths entry.
