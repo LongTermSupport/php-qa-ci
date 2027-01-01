@@ -30,6 +30,9 @@ the release and its tag. The full rules are in
 - The Composer cooldown check accepts `SECURITY dependency of <package> <advisory id>: ...` as the
   reason for a package that has no advisory of its own and moves only because an overridden
   package requires it. The same file must override `<package>` for that advisory.
+- A rule in `rules-optional-symfony.neon`, `phpqaci.serverOnlyEnvVar`: a test that sets
+  `$_SERVER['NAME']` must set `$_ENV['NAME']` too, because Symfony reads `$_ENV` first. Projects
+  that include that file may see new findings.
 
 ## 85.35.3 — 2027-01-01
 
