@@ -28,6 +28,23 @@ final class DefaultRuleChangesTest extends TestCase
     }
 
     #[Test]
+    #[DataProvider('otherForms')]
+    public function aRuleListedInAnyFormIsReported(string $entry): void
+    {
+        self::assertSame(['App\Rules\NewRule'], new DefaultRuleChanges()->added(self::BASE, self::BASE . $entry));
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function otherForms(): iterable
+    {
+        yield 'a tagged service' => ["    -\n        class: App\\Rules\\NewRule\n        tags:\n            - phpstan.rules.rule\n"];
+
+        yield 'a service on one line' => ["    - class: App\\Rules\\NewRule\n"];
+
+        yield 'with a trailing comment' => ["    - App\\Rules\\NewRule # why\n"];
+    }
+
+    #[Test]
     #[DataProvider('unchanged')]
     public function noRuleIsNewOtherwise(?string $base, ?string $head): void
     {
@@ -38,6 +55,8 @@ final class DefaultRuleChangesTest extends TestCase
     public static function unchanged(): iterable
     {
         yield 'the same file' => [self::BASE, self::BASE];
+
+        yield 'a rule moved to the service form' => [self::BASE, "services:\n    -\n        class: App\\Rules\\OldRule\n"];
 
         yield 'a rule removed' => [self::BASE, "rules:\n"];
 

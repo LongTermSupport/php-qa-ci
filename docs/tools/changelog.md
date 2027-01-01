@@ -110,8 +110,9 @@ The section ends at the next `##` heading. Released sections below it are not ch
 
 6. **A new default rule is recorded as breaking.** A project that ships PHPStan rules to others
    through a `rules-default.neon` in its root needs a `### Changed — breaking` entry when that file
-   lists a rule (a class whose name ends in `Rule`) it did not list at the base: a consumer that
-   passed can now fail.
+   names a rule it did not name at the base, as a list item or a service's `class:` (a class whose
+   name ends in `Rule`): a consumer that passed can now fail. Rules it pulls in through
+   `includes:` are not read.
 
 The git commit-msg hook the skills deploy installs (`git-hooks/commit-msg-changelog-trailer`)
 stops a commit whose misplaced line starts `Changelog: none`, while the message can still be

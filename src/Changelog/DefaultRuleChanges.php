@@ -13,8 +13,11 @@ namespace LTS\PHPQA\Changelog;
  */
 final readonly class DefaultRuleChanges
 {
-    /** A list item naming a rule class; collectors and other services are not rules. */
-    private const string LISTED_RULE = '/^\s*-\s+([\w\\\]+Rule)\s*$/m';
+    /**
+     * A rule class named as a list item or as a service's `class:`, with or without a
+     * trailing comment; collectors and other services are not rules.
+     */
+    private const string LISTED_RULE = '/^\s*(?:-\s+(?:class:\s*)?|class:\s*)([\w\\\]+Rule)\s*(?:#.*)?$/m';
 
     /** @return list<string> the class of each rule listed now and not at the base */
     public function added(?string $baseNeon, ?string $headNeon): array
@@ -23,6 +26,7 @@ final readonly class DefaultRuleChanges
             return [];
         }
 
+        // By class, so a rule moved between the two forms is not a new one.
         return array_values(array_diff($this->listed($headNeon), $this->listed($baseNeon)));
     }
 
