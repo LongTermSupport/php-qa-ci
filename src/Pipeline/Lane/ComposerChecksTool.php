@@ -8,6 +8,7 @@ use Exception;
 use LTS\PHPQA\Helper;
 use LTS\PHPQA\PHPStan\Rules\RuleIdentifierInterface;
 use LTS\PHPQA\Pipeline\Lane\ComposerChecks\AuditIgnoreExpiryChecker;
+use LTS\PHPQA\Pipeline\Lane\ComposerChecks\ComposerGlobalConfig;
 use LTS\PHPQA\Pipeline\Lane\ComposerChecks\CooldownPolicyChecker;
 use LTS\PHPQA\Pipeline\Lane\ComposerChecks\CooldownReport;
 use LTS\PHPQA\Pipeline\Lane\ComposerChecks\NestedManifestSelector;
@@ -25,8 +26,9 @@ use Symfony\Component\Process\ExecutableFinder;
  * fails), the cooldown policy check (config.policy.cooldown and the installed
  * Composer; report-only until withComposerCooldownEnforced(true); it covers every
  * nested composer.json the project's git file list holds, bar ignored and
- * unanalysed paths), every advisory exception in composer.json carries an expiry
- * that has not passed, `composer audit` against the lock file (a known advisory fails the
+ * unanalysed paths), every advisory exception in composer.json, and while the lane
+ * audits in Composer's global config.json, carries an expiry that has not passed and
+ * nothing leaves the audit with nothing to check, `composer audit` against the lock file (a known advisory fails the
  * lane; abandoned packages are reported; off with withComposerAudit(false)),
  * no `suggest` entry may name a package the project already requires, the
  * composer.json must be normalised by the shipped composer-normalize PHAR (a
@@ -65,6 +67,7 @@ final readonly class ComposerChecksTool implements ToolInterface
         private ProjectFilesInterface $files = new GitProjectFiles(),
         private NestedManifestSelector $nestedManifests = new NestedManifestSelector(),
         private AuditIgnoreExpiryChecker $advisoryExceptions = new AuditIgnoreExpiryChecker(),
+        private ComposerGlobalConfig $globalConfig = new ComposerGlobalConfig(),
     ) {
     }
 
@@ -105,8 +108,9 @@ final readonly class ComposerChecksTool implements ToolInterface
         $context->writeln(self::RULE);
         $context->writeln('');
         if ($context->config->useComposerAudit) {
-            // COMPOSER_POLICY=0 in the environment makes the audit check nothing and exit 0.
-            $audit = $context->php->withoutXdebug($composer, ['audit', '--locked', '--abandoned=report', '--no-interaction'], $root, ['COMPOSER_POLICY' => '1']);
+            // COMPOSER_POLICY=0 in the environment makes the audit check nothing and exit 0;
+            // COMPOSER names another manifest than the one this lane reads.
+            $audit = $context->php->withoutXdebug($composer, ['audit', '--locked', '--abandoned=report', '--no-interaction'], $root, ['COMPOSER_POLICY' => '1', 'COMPOSER' => 'composer.json']);
             if (!$audit->succeeded()) {
                 $this->auditFailedGuidance($context);
 
@@ -235,9 +239,11 @@ final readonly class ComposerChecksTool implements ToolInterface
     }
 
     /**
-     * Every advisory exception in the root manifest carries an expiry that has
-     * not passed. Run whether or not the audit is, as it reads the manifest
-     * alone; an unreadable manifest is reported by the steps around it.
+     * Every advisory exception carries an expiry that has not passed, and
+     * nothing leaves the audit with nothing to check. The root manifest's
+     * exceptions are held to that whether or not the audit is run; Composer's
+     * global config, merged into it, only where it is. An unreadable manifest
+     * is reported by the steps around this one.
      *
      * @return ?string the summary that fails the lane
      */
@@ -248,10 +254,59 @@ final readonly class ComposerChecksTool implements ToolInterface
             return null;
         }
 
-        $off = $context->config->useComposerAudit ? $this->advisoryExceptions->switchedOff($manifest) : [];
+        $failed = $this->advisorySettings($context, 'composer.json', $manifest);
+        if (null !== $failed || !$context->config->useComposerAudit) {
+            return $failed;
+        }
+
+        $global = [];
+        $path   = $this->globalConfig->path();
+        // Composer runs from the project root, so a relative COMPOSER_HOME is under it.
+        if (null !== $path && !str_starts_with($path, '/')) {
+            $path = $context->config->paths->projectRoot . '/' . $path;
+        }
+
+        if (null !== $path && is_file($path)) {
+            $global = $this->readManifest($path);
+            if (\is_string($global)) {
+                $context->writeln('');
+                $context->writeln("ERROR: Composer's global config could not be read: " . $global);
+
+                return "Composer's global config could not be read";
+            }
+
+            $failed = $this->advisorySettings($context, $path, $global);
+            if (null !== $failed) {
+                return $failed;
+            }
+        }
+
+        if (!$this->advisoryExceptions->hasNoAdvisorySource($manifest, $global)) {
+            return null;
+        }
+
+        $context->writeln('');
+        $context->writeln('ERROR: packagist.org is switched off and no repository of type "composer" stands');
+        $context->writeln('in for it, so composer audit has nowhere to ask for advisories.');
+        $context->writeln('');
+        $context->writeln('TO FIX: add the repository that serves your packages and their advisories, or');
+        $context->writeln('switch the audit off for the project with ->withComposerAudit(false).');
+
+        return 'composer audit has no source of advisories';
+    }
+
+    /**
+     * @param string                   $name   the file, as the messages name it
+     * @param array<int|string, mixed> $config its content
+     *
+     * @return ?string the summary that fails the lane
+     */
+    private function advisorySettings(ToolContext $context, string $name, array $config): ?string
+    {
+        $off = $context->config->useComposerAudit ? $this->advisoryExceptions->switchedOff($config) : [];
         if ([] !== $off) {
             $context->writeln('');
-            $context->writeln('ERROR: composer.json switches advisory auditing off:');
+            $context->writeln('ERROR: ' . $name . ' switches advisory auditing off:');
             $context->writeln('');
             foreach ($off as $setting) {
                 $context->writeln(self::LIST_ITEM . $setting);
@@ -262,10 +317,10 @@ final readonly class ComposerChecksTool implements ToolInterface
             $context->writeln('instead, or switch the audit off for the project with ->withComposerAudit(false)');
             $context->writeln('in qaConfig/qa.php, where it says so on every run.');
 
-            return 'composer.json switches advisory auditing off';
+            return $name . ' switches advisory auditing off';
         }
 
-        $report = $this->advisoryExceptions->check($manifest, gmdate('Y-m-d', $this->clock->now()));
+        $report = $this->advisoryExceptions->check($config, gmdate('Y-m-d', $this->clock->now()));
         foreach ($report->warnings as $warning) {
             $context->writeln('');
             $context->writeln('WARNING: ' . $warning);
@@ -276,7 +331,7 @@ final readonly class ComposerChecksTool implements ToolInterface
         }
 
         $context->writeln('');
-        $context->writeln('ERROR: composer.json passes over security advisories without a current expiry:');
+        $context->writeln('ERROR: ' . $name . ' passes over security advisories without a current expiry:');
         $context->writeln('');
         foreach ($report->problems as $problem) {
             $context->writeln(self::LIST_ITEM . $problem);

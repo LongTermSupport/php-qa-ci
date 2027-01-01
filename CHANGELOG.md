@@ -25,8 +25,16 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+### Changed — breaking
+
+- **`composerChecks` also holds Composer's global `config.json` to the advisory rules**, and fails
+  when `packagist.org` is switched off with no repository of type `composer` in its place. Delete
+  the setting, or use `->withComposerAudit(false)` in `qaConfig/qa.php`.
+
 ### Fixed
 
+- `composerChecks` audits `composer.json` even where the `COMPOSER` environment variable names
+  another file.
 - The installers for actions-qa-ci, ShellCheck and Turbo retry a download that times out or is
   answered with a server error, instead of failing on the first request.
 

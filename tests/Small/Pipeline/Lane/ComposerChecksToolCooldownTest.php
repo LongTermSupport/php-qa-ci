@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace LTS\PHPQA\Tests\Small\Pipeline\Lane;
 
 use LTS\PHPQA\Pipeline\Config\Dto\QaConfigDto;
+use LTS\PHPQA\Pipeline\Lane\ComposerChecks\ComposerGlobalConfig;
 use LTS\PHPQA\Pipeline\Lane\ComposerChecks\CooldownPolicyChecker;
 use LTS\PHPQA\Pipeline\Lane\ComposerChecks\CooldownReport;
 use LTS\PHPQA\Pipeline\Lane\ComposerChecks\RedundantSuggestDetector;
@@ -26,6 +27,7 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(ComposerChecksTool::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Lane\ComposerChecks\NestedManifestSelector::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Lane\ComposerChecks\AuditIgnoreExpiryChecker::class)]
+#[UsesClass(ComposerGlobalConfig::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Lane\ComposerChecks\Dto\AuditIgnoreReportDto::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Lane\GitProjectFiles::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Lane\Git\GitRepository::class)]
@@ -719,7 +721,7 @@ final class ComposerChecksToolCooldownTest extends TestCase
 
     private function runWithProjectFiles(FixedProjectFiles $files, ?QaConfigDto $config = null, int $now = self::NOVEMBER_SECOND): ToolResultDto
     {
-        $tool = new ComposerChecksTool(self::COMPOSER, new RedundantSuggestDetector(), new CooldownPolicyChecker(), new MutableClock($now), $files);
+        $tool = new ComposerChecksTool(self::COMPOSER, new RedundantSuggestDetector(), new CooldownPolicyChecker(), new MutableClock($now), $files, globalConfig: new ComposerGlobalConfig([]));
 
         return $tool->run($this->factory->context($config ?? $this->factory->builder()->build()));
     }
@@ -761,7 +763,7 @@ final class ComposerChecksToolCooldownTest extends TestCase
 
     private function runLane(?QaConfigDto $config = null, int $now = self::NOVEMBER_SECOND): ToolResultDto
     {
-        $tool = new ComposerChecksTool(self::COMPOSER, new RedundantSuggestDetector(), new CooldownPolicyChecker(), new MutableClock($now), new FixedProjectFiles([self::ROOT_MANIFEST]));
+        $tool = new ComposerChecksTool(self::COMPOSER, new RedundantSuggestDetector(), new CooldownPolicyChecker(), new MutableClock($now), new FixedProjectFiles([self::ROOT_MANIFEST]), globalConfig: new ComposerGlobalConfig([]));
 
         return $tool->run($this->factory->context($config ?? $this->factory->builder()->build()));
     }

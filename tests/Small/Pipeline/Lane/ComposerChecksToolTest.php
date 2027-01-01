@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace LTS\PHPQA\Tests\Small\Pipeline\Lane;
 
+use LTS\PHPQA\Pipeline\Lane\ComposerChecks\ComposerGlobalConfig;
 use LTS\PHPQA\Pipeline\Lane\ComposerChecksTool;
 use LTS\PHPQA\Pipeline\Process\Dto\ProcessSpecDto;
 use LTS\PHPQA\Pipeline\Tool\ToolOutcomeEnum;
@@ -43,6 +44,7 @@ use PHPUnit\Framework\TestCase;
 #[UsesClass(\LTS\PHPQA\Pipeline\Lane\ComposerChecks\CooldownPolicyChecker::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Lane\ComposerChecks\CooldownReport::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Lane\ComposerChecks\AuditIgnoreExpiryChecker::class)]
+#[UsesClass(ComposerGlobalConfig::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Lane\ComposerChecks\Dto\AuditIgnoreReportDto::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Lock\SystemClock::class)]
 #[UsesClass(\LTS\PHPQA\Helper::class)]
@@ -84,6 +86,12 @@ final class ComposerChecksToolTest extends TestCase
     private const string DUMP_HEADING = "\n\nDumping Composer Autoloader\n---------------------\n\n";
 
     private const string IDENTIFIER_FOOTER = "\n🪪  phpqaci.composerChecks  (vendor/bin/rule-doc phpqaci.composerChecks)\n";
+
+    private const string GLOBAL_CONFIG = 'composer-home/config.json';
+
+    private const string OPT_OUT = 'withComposerAudit(false)';
+
+    private const string ONE_UNDATED = '1 advisory exception(s) without a current expiry';
 
     private ContextFactory $factory;
 
@@ -229,7 +237,7 @@ final class ComposerChecksToolTest extends TestCase
         self::assertCount(3, $this->factory->processes->specs, 'nothing after the audit runs');
         self::assertStringContainsString('composer update <vendor/package> --with-all-dependencies', $printed);
         self::assertStringContainsString('config.policy.advisories.ignore-id', $printed);
-        self::assertStringContainsString('withComposerAudit(false)', $printed);
+        self::assertStringContainsString(self::OPT_OUT, $printed);
         self::assertStringContainsString(ComposerChecksTool::IDENTIFIER, $printed);
     }
 
@@ -243,7 +251,7 @@ final class ComposerChecksToolTest extends TestCase
         $printed = $this->factory->output->fetch();
 
         self::assertSame(ToolOutcomeEnum::Failed, $result->outcome);
-        self::assertSame('1 advisory exception(s) without a current expiry', $result->summary);
+        self::assertSame(self::ONE_UNDATED, $result->summary);
         self::assertCount(2, $this->factory->processes->specs, 'nothing after the expiry check runs');
         self::assertStringContainsString('config.audit.ignore: CVE-2000-1: the exception expired on 2000-01-01', $printed);
         self::assertStringContainsString(ComposerChecksTool::IDENTIFIER, $printed);
@@ -259,7 +267,7 @@ final class ComposerChecksToolTest extends TestCase
         $result = $this->tool()->run($this->factory->context($config));
 
         self::assertSame(ToolOutcomeEnum::Failed, $result->outcome);
-        self::assertSame('1 advisory exception(s) without a current expiry', $result->summary);
+        self::assertSame(self::ONE_UNDATED, $result->summary);
     }
 
     #[Test]
@@ -284,7 +292,7 @@ final class ComposerChecksToolTest extends TestCase
         self::assertSame(ToolOutcomeEnum::Failed, $result->outcome);
         self::assertSame('composer.json switches advisory auditing off', $result->summary);
         self::assertStringContainsString('config.policy.advisories is false', $printed);
-        self::assertStringContainsString('withComposerAudit(false)', $printed);
+        self::assertStringContainsString(self::OPT_OUT, $printed);
     }
 
     #[Test]
@@ -539,10 +547,87 @@ final class ComposerChecksToolTest extends TestCase
         self::assertSame('phpqaci.composerChecks', $tool->identifier());
     }
 
+    #[Test]
+    public function theAuditReadsTheManifestTheLaneReadsWhateverTheEnvironmentNames(): void
+    {
+        $this->factory->processes->willSucceed()->willSucceed(self::MODERN)->willFail();
+
+        $this->tool()->run($this->factory->context());
+
+        self::assertSame(self::COMPOSER_FILE, $this->factory->processes->lastSpec()->env['COMPOSER'] ?? null);
+    }
+
+    #[Test]
+    public function aGlobalSettingThatSwitchesAuditingOffFailsTheLane(): void
+    {
+        $this->factory->project->write(self::GLOBAL_CONFIG, '{"config": {"policy": {"advisories": {"audit": "ignore"}}}}');
+        $this->factory->processes->willSucceed()->willSucceed(self::MODERN);
+
+        $result = $this->tool()->run($this->factory->context());
+
+        $path = $this->factory->project->path . '/' . self::GLOBAL_CONFIG;
+        self::assertSame($path . ' switches advisory auditing off', $result->summary);
+        self::assertStringContainsString('config.policy.advisories.audit is "ignore"', $this->factory->output->fetch());
+    }
+
+    #[Test]
+    public function aRelativeComposerHomeIsReadUnderTheProjectRoot(): void
+    {
+        $this->factory->project->write('relative-home/config.json', '{"config": {"policy": false}}');
+        $this->factory->processes->willSucceed()->willSucceed(self::MODERN);
+        $tool = new ComposerChecksTool(
+            self::COMPOSER,
+            files: new FixedProjectFiles([self::COMPOSER_FILE]),
+            globalConfig: new ComposerGlobalConfig(['COMPOSER_HOME' => 'relative-home']),
+        );
+
+        $result = $tool->run($this->factory->context());
+
+        self::assertSame($this->factory->project->path . '/relative-home/config.json switches advisory auditing off', $result->summary);
+    }
+
+    #[Test]
+    public function aGlobalAdvisoryExceptionWithoutAnExpiryFailsTheLane(): void
+    {
+        $this->factory->project->write(self::GLOBAL_CONFIG, '{"config": {"audit": {"ignore": ["vendor/package"]}}}');
+        $this->factory->processes->willSucceed()->willSucceed(self::MODERN);
+
+        $result = $this->tool()->run($this->factory->context());
+
+        self::assertSame(self::ONE_UNDATED, $result->summary);
+    }
+
+    #[Test]
+    public function aGlobalConfigThatCannotBeReadFailsTheLane(): void
+    {
+        $this->factory->project->write(self::GLOBAL_CONFIG, '{');
+        $this->factory->processes->willSucceed()->willSucceed(self::MODERN);
+
+        $result = $this->tool()->run($this->factory->context());
+
+        self::assertSame("Composer's global config could not be read", $result->summary);
+    }
+
+    #[Test]
+    public function packagistSwitchedOffGloballyWithNothingInItsPlaceFailsTheLane(): void
+    {
+        $this->factory->project->write(self::GLOBAL_CONFIG, '{"repositories": {"packagist.org": false}}');
+        $this->factory->processes->willSucceed()->willSucceed(self::MODERN);
+
+        $result = $this->tool()->run($this->factory->context());
+
+        self::assertSame('composer audit has no source of advisories', $result->summary);
+        self::assertStringContainsString(self::OPT_OUT, $this->factory->output->fetch());
+    }
+
     /** The lane over a project whose only composer.json is the root one, so the cooldown check asks git for nothing. */
     private function tool(?string $composer = self::COMPOSER): ComposerChecksTool
     {
-        return new ComposerChecksTool($composer, files: new FixedProjectFiles(['composer.json']));
+        return new ComposerChecksTool(
+            $composer,
+            files: new FixedProjectFiles([self::COMPOSER_FILE]),
+            globalConfig: new ComposerGlobalConfig(['COMPOSER_HOME' => $this->factory->project->path . '/composer-home']),
+        );
     }
 
     /** Run the lane with no composer path given and PATH set to the one directory, restoring PATH after. */

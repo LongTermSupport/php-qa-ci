@@ -193,7 +193,8 @@ carries the date. A list entry, or an empty value, has no reason, so it fails. A
 `config.audit` is held to the rule even where `config.policy.advisories` makes Composer disregard
 it: delete it. A date before today (UTC) fails; one within 14 days is printed as a warning. The
 check runs before the audit, and also when the audit is switched off. It reads the root
-`composer.json` only.
+`composer.json`, and, while the lane audits, Composer's global `config.json`, which Composer
+merges into it.
 
 A setting that switches advisory auditing off altogether carries no reason to date, so it fails
 while the lane audits: `config.policy` or `config.policy.advisories` set to `false`, or
@@ -201,10 +202,14 @@ while the lane audits: `config.policy` or `config.policy.advisories` set to `fal
 the advisory source cannot be reached: `config.policy.ignore-unreachable` set to `true` or
 listing `audit`, or the older `config.audit.ignore-unreachable`. Delete it. A project that means
 to run without an audit, an offline build included, says so with `->withComposerAudit(false)` in
-`qaConfig/qa.php`.
+`qaConfig/qa.php`. The global `config.json` is held to the same rules.
 
-The audit runs with `COMPOSER_POLICY=1`, so a `COMPOSER_POLICY=0` in the environment cannot make
-it check nothing.
+The audit also has to have somewhere to ask: switching `packagist.org` off fails unless a
+repository of type `composer` stands in for it. The lane does not ask whether that repository
+serves advisories: one that serves none leaves the audit with nothing to find.
+
+The audit runs with `COMPOSER_POLICY=1` and `COMPOSER=composer.json`, so neither a
+`COMPOSER_POLICY=0` nor another manifest named in the environment changes what is checked.
 
 **A redundant suggestion**: delete the entry from `suggest`. A suggestion is advice to install
 something the consumer does not already get, so advice they cannot act on is noise, and noise

@@ -108,6 +108,33 @@ final readonly class AuditIgnoreExpiryChecker
     }
 
     /**
+     * Whether Composer has nowhere to ask for advisories: packagist.org is
+     * switched off and no repository of type "composer" stands in for it, so an
+     * audit finds nothing whatever is locked.
+     *
+     * @param array<int|string, mixed> ...$configs every config Composer merges
+     */
+    public function hasNoAdvisorySource(array ...$configs): bool
+    {
+        $disabled = false;
+        foreach ($configs as $config) {
+            $repositories = $config['repositories'] ?? null;
+            foreach (\is_array($repositories) ? $repositories : [] as $name => $repository) {
+                if (\is_array($repository) && 'composer' === ($repository['type'] ?? null)) {
+                    return false;
+                }
+
+                $named    = \is_array($repository) ? $repository : [$name => $repository];
+                $disabled = $disabled
+                    || false === ($named['packagist.org'] ?? null)
+                    || false === ($named['packagist'] ?? null);
+            }
+        }
+
+        return $disabled;
+    }
+
+    /**
      * @param array<int|string, mixed> $composerJson
      *
      * @return array<int|string, mixed> what the manifest holds under `config` at the path, or nothing
