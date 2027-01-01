@@ -31,9 +31,9 @@ final readonly class CooldownPolicyChecker
 
     private const string UNRECOGNISED = ' has a shape this check does not recognise; the correct construction is: ';
 
-    private const string OVERRIDE_PATTERN = '~^SECURITY (CVE-\d{4}-\d{4,}|GHSA(?:-[a-z0-9]{4}){3}|PKSA(?:-[a-z0-9]{4}){3}): fixed in (v?\d[0-9A-Za-z.+_-]*); PR (https?://[^\s;]+); remove after (\d{4}-\d{2}-\d{2})$~D';
+    private const string OVERRIDE_PATTERN = '~^SECURITY (?:dependency of ([^\s;:]+) )?(CVE-\d{4}-\d{4,}|GHSA(?:-[a-z0-9]{4}){3}|PKSA(?:-[a-z0-9]{4}){3}): fixed in (v?\d[0-9A-Za-z.+_-]*); PR (https?://[^\s;]+); remove after (\d{4}-\d{2}-\d{2})$~D';
 
-    private const string OVERRIDE_FIX = 'an override is one exact package with the reason "SECURITY <advisory id>: fixed in <version>; PR <url>; remove after <YYYY-MM-DD>", for example "thirdparty/lib": "SECURITY CVE-2026-1234: fixed in 1.2.3; PR https://example.com/acme/app/pull/7; remove after 2026-11-20".';
+    private const string OVERRIDE_FIX = 'an override is one exact package with the reason "SECURITY <advisory id>: fixed in <version>; PR <url>; remove after <YYYY-MM-DD>", for example "thirdparty/lib": "SECURITY CVE-2026-1234: fixed in 1.2.3; PR https://example.com/acme/app/pull/7; remove after 2026-11-20". A package that only has to move because an overridden one requires it says "SECURITY dependency of <that package> <its advisory id>: ..." instead.';
 
     private const string REASON = 'reason';
 
@@ -181,6 +181,7 @@ final readonly class CooldownPolicyChecker
         }
 
         $globs  = array_map(static fn (string $vendor): string => $vendor . '/' . self::WILDCARD, $vendors);
+        $direct = $this->directOverrides($ignore ?? []);
         $report = new CooldownReport();
         $seen   = [];
         foreach ($ignore ?? [] as $key => $value) {
@@ -199,7 +200,7 @@ final readonly class CooldownPolicyChecker
                 continue;
             }
 
-            $report = $report->merge($this->overrideReport($pattern, $entry, $today));
+            $report = $report->merge($this->overrideReport($pattern, $entry, $today, ...$direct));
         }
 
         foreach (array_diff($globs, $seen) as $missing) {
@@ -210,11 +211,32 @@ final readonly class CooldownPolicyChecker
     }
 
     /**
+     * The overrides a dependency entry may point at: those citing an advisory of their own.
+     *
+     * @param array<array-key, mixed> $ignore
+     *
+     * @return list<string> "<package> <advisory id>"
+     */
+    private function directOverrides(array $ignore): array
+    {
+        $direct = [];
+        foreach ($ignore as $package => $entry) {
+            $reason = $this->overrideReason($this->chosenOverrideRule($entry));
+            $parts  = $this->overrideParts(\is_string($reason) ? $reason : null);
+            if (\is_string($package) && null !== $parts && '' === $parts[0]) {
+                $direct[] = $package . ' ' . $parts[1];
+            }
+        }
+
+        return $direct;
+    }
+
+    /**
      * An ignore entry outside the internal vendors is a security override:
      * one exact package, with a reason in the one form a reviewer can audit.
      * It is listed whatever its verdict.
      */
-    private function overrideReport(string $package, mixed $entry, string $today): CooldownReport
+    private function overrideReport(string $package, mixed $entry, string $today, string ...$direct): CooldownReport
     {
         $quoted = \sprintf('the ignore entry "%s"', $package);
         $rule   = $this->chosenOverrideRule($entry);
@@ -240,20 +262,28 @@ final readonly class CooldownPolicyChecker
             return new CooldownReport($problems, [\sprintf('%s: (reason not in the required form) %s', $package, $reason ?? 'no reason')]);
         }
 
-        [$advisory, $fixedIn, $removeAfter] = $parts;
-        $listing                            = \sprintf('%s: %s, fixed in %s, remove after %s', $package, $advisory, $fixedIn, $removeAfter);
+        [$parent, $advisory, $fixedIn, $removeAfter] = $parts;
+        if ('' !== $parent) {
+            if (!\in_array($parent . ' ' . $advisory, $direct, true)) {
+                $problems[] = \sprintf('%s says it moves for %s %s, but no entry here overrides %s for that advisory itself. TO FIX: add that override, or remove this entry.', $quoted, $parent, $advisory, $parent);
+            }
+
+            $advisory = 'dependency of ' . $parent . ' ' . $advisory;
+        }
+
+        $listing = \sprintf('%s: %s, fixed in %s, remove after %s', $package, $advisory, $fixedIn, $removeAfter);
 
         return new CooldownReport([...$problems, ...$this->dateProblems($quoted, $removeAfter, $today)], [$listing]);
     }
 
-    /** @return ?array{string, string, string} the advisory, the fixed version and the remove-after date */
+    /** @return ?array{string, string, string, string} the package it moves for ('' for none), the advisory, the fixed version and the remove-after date */
     private function overrideParts(?string $reason): ?array
     {
-        if (null === $reason || 0 === \Safe\preg_match(self::OVERRIDE_PATTERN, $reason, $matches) || !isset($matches[1], $matches[2], $matches[4])) {
+        if (null === $reason || 0 === \Safe\preg_match(self::OVERRIDE_PATTERN, $reason, $matches) || !isset($matches[1], $matches[2], $matches[3], $matches[5])) {
             return null;
         }
 
-        return [$matches[1], $matches[2], $matches[4]];
+        return [$matches[1], $matches[2], $matches[3], $matches[5]];
     }
 
     /** The rule an override is judged by: as for an internal vendor, a list of rules needs one that exempts. */

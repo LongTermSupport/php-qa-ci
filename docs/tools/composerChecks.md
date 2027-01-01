@@ -99,6 +99,17 @@ for example:
 }
 ```
 
+A fixed release can require a newer version of a package that has no advisory of its own, which
+then has to come through the cooldown too. Its reason names the override that moves it:
+
+```text
+SECURITY dependency of <package> <advisory id>: fixed in <version>; PR <url>; remove after <YYYY-MM-DD>
+```
+
+The same file must hold an override of `<package>` in the first form, citing that advisory, or the
+entry is reported: a dependency entry cannot exist without the override that justifies it, or
+point at another dependency entry.
+
 The advisory id is a `CVE-`, `GHSA-` or `PKSA-` identifier, the version a version string, the PR
 an `http(s)` URL and the date a real calendar date. The lane lists every override on every run
 (package, advisory, fixed version, remove-after date), so every recognised entry is shown, and
