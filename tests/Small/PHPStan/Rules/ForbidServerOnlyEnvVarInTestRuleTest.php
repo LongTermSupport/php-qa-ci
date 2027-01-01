@@ -38,16 +38,19 @@ final class ForbidServerOnlyEnvVarInTestRuleTest extends RuleTestCase
 
         namespace App;
 
+        use PhpQaCiFixture\ServerOnlyEnvVar\EnvNames;
+
         final class SomeKernel
         {
-            private const NAME = 'DATABASE_URL';
-
             public function boot(string $url, string $key): void
             {
                 BODY
             }
         }
         PHP;
+
+    /** The class whose constant a case uses as its key, loaded so PHPStan can read it. */
+    private const string NAMES_FIXTURE = __DIR__ . '/../../../assets/PHPStan/ServerOnlyEnvVar/EnvNames.php';
 
     /** The one statement most cases are a variation of. */
     private const string SERVER_ONLY = '$_SERVER[\'DATABASE_URL\'] = $url;';
@@ -58,6 +61,7 @@ final class ForbidServerOnlyEnvVarInTestRuleTest extends RuleTestCase
     protected function setUp(): void
     {
         parent::setUp();
+        require_once self::NAMES_FIXTURE;
         $this->project = TempDir::create('phpqaci-server-only-env');
     }
 
@@ -82,7 +86,7 @@ final class ForbidServerOnlyEnvVarInTestRuleTest extends RuleTestCase
     {
         yield 'a literal key' => [self::SERVER_ONLY];
 
-        yield 'a class constant key' => ['$_SERVER[self::NAME] = $url;'];
+        yield 'a class constant key' => ['$_SERVER[EnvNames::DATABASE] = $url;'];
 
         yield 'another name in the env array' => [self::SERVER_ONLY . ' $_ENV[\'APP_ENV\'] = $url;'];
 
@@ -103,9 +107,9 @@ final class ForbidServerOnlyEnvVarInTestRuleTest extends RuleTestCase
     {
         yield 'both arrays' => [self::SERVER_ONLY . ' $_ENV[\'DATABASE_URL\'] = $url;'];
 
-        yield 'chained' => ['$_ENV[self::NAME] = $_SERVER[self::NAME] = $url;'];
+        yield 'chained' => ['$_ENV[EnvNames::DATABASE] = $_SERVER[EnvNames::DATABASE] = $url;'];
 
-        yield 'unset from the env array' => ['unset($_ENV[self::NAME]); ' . self::SERVER_ONLY];
+        yield 'unset from the env array' => ['unset($_ENV[EnvNames::DATABASE]); ' . self::SERVER_ONLY];
 
         yield 'a request header' => ['$_SERVER[\'HTTP_HOST\'] = $url;'];
 
