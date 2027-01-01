@@ -17,7 +17,7 @@ final readonly class DefaultRuleChanges
      * A rule class named as a list item or as a service's `class:`, with or without a
      * trailing comment; collectors and other services are not rules.
      */
-    private const string LISTED_RULE = '/^\s*(?:-\s+(?:class:\s*)?|class:\s*)([\w\\\]+Rule)\s*(?:#.*)?$/m';
+    private const string LISTED_RULE = '/^\s*(?:-\s+(?:class:\s*)?|class:\s*)([\w\\\]+Rule)\s*(?:#.*)?$/';
 
     /** @return list<string> the class of each rule listed now and not at the base */
     public function added(?string $baseNeon, ?string $headNeon): array
@@ -33,8 +33,13 @@ final readonly class DefaultRuleChanges
     /** @return list<string> */
     private function listed(string $neon): array
     {
-        \Safe\preg_match_all(self::LISTED_RULE, $neon, $matches);
+        $rules = [];
+        foreach (explode("\n", $neon) as $line) {
+            if (1 === \Safe\preg_match(self::LISTED_RULE, rtrim($line), $matches) && isset($matches[1])) {
+                $rules[] = $matches[1];
+            }
+        }
 
-        return array_values($matches[1] ?? []);
+        return $rules;
     }
 }
