@@ -25,6 +25,8 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+## 85.32.0 — 2027-01-01
+
 ### Changed — breaking
 
 - **New rule `phpqaci.unparsableReadAsEmpty`: a `json_validate()` failure may not be answered
