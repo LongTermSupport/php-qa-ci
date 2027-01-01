@@ -25,6 +25,12 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+### Changed — breaking
+
+- **The changelog lane fails when a released `## X.Y.Z` section holds more entries than the base's**:
+  a merge after a release can move an `## Unreleased` entry there without a conflict. Move it back
+  under `## Unreleased`.
+
 ### Fixed
 
 - In the `php-qa-ci.yml` workflow template, a run that stops before installing (a branch behind its

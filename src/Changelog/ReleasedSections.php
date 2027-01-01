@@ -43,6 +43,25 @@ final readonly class ReleasedSections
         return $versions;
     }
 
+    /** @return array<array-key, int> version =>the number of top-level entries in its section, in file order */
+    public function entryCounts(string $markdown): array
+    {
+        $counts  = [];
+        $version = null;
+        foreach (explode("\n", $markdown) as $line) {
+            if (str_starts_with($line, '## ')) {
+                $version = 1 === \Safe\preg_match(self::VERSION_HEADING, rtrim($line), $matches) && isset($matches[1]) ? $matches[1] : null;
+                if (null !== $version) {
+                    $counts[$version] = 0;
+                }
+            } elseif (null !== $version && (str_starts_with($line, '- ') || str_starts_with($line, '* '))) {
+                ++$counts[$version];
+            }
+        }
+
+        return $counts;
+    }
+
     /**
      * Every version section $markdown has that is newer than all of
      * $baseMarkdown's, parsed; every section when the base has none. An invalid one is an

@@ -17,7 +17,7 @@ use LTS\PHPQA\Pipeline\Config\EnvironmentReader;
 use LTS\PHPQA\Pipeline\Lane\BranchNamePolicy\GitBranches;
 
 /**
- * The changelog lane's judgement, in four checks:
+ * The changelog lane's judgement, in five checks:
  *
  *  1. CHANGELOG.md's `## Unreleased` section is valid (ChangelogParser).
  *  2. Coverage: when a watched path changed in the range
@@ -27,6 +27,7 @@ use LTS\PHPQA\Pipeline\Lane\BranchNamePolicy\GitBranches;
  *     recorded under `### Changed — breaking`.
  *  4. No commit in the range carries a `Changelog:` line git does not read
  *     as a trailer; on the default branch this is reported, not failed.
+ *  5. No version section the range base has holds more entries than there.
  *
  * The record is `## Unreleased` plus any version section newer than all of the
  * range base's (ReleasedSections::since()), so the merged release pull request
@@ -114,6 +115,8 @@ final readonly class ChangelogCheck
                 $problems[] = $unrecorded;
             }
 
+            array_push($problems, ...$this->grownReleases($changelog, $base, $range));
+
             $misplaced = $this->misplacedTrailers($git, $range);
             if ('' !== $misplaced) {
                 if ($range->sinceRelease) {
@@ -177,6 +180,40 @@ final readonly class ChangelogCheck
         if (null !== $unrecorded) {
             $problems[] = $unrecorded;
         }
+    }
+
+    /**
+     * One problem for each version section of the base that holds more entries now.
+     *
+     * @param Closure(): ?string $base the base's CHANGELOG.md, read once and only when needed
+     *
+     * @return list<string>
+     */
+    private function grownReleases(string $changelog, Closure $base, ChangelogRangeDto $range): array
+    {
+        $now    = $this->released->entryCounts($changelog);
+        $before = [] === $now ? null : $base();
+        if (null === $before) {
+            return [];
+        }
+
+        $problems = [];
+        foreach ($this->released->entryCounts($before) as $version => $count) {
+            $gained = ($now[$version] ?? $count) - $count;
+            if ($gained > 0) {
+                $problems[] = \sprintf(
+                    '%s "## %s" gained %d %s %s: that section is already released. A merge can move an entry there without a conflict; put it back under "%s".',
+                    self::CHANGELOG,
+                    $version,
+                    $gained,
+                    1 === $gained ? 'entry' : 'entries',
+                    $range->description,
+                    ChangelogParser::UNRELEASED_HEADING,
+                );
+            }
+        }
+
+        return $problems;
     }
 
     /**
