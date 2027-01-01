@@ -68,12 +68,6 @@ final readonly class ForbidOneShotDownloadRule implements Rule
             return false;
         }
 
-        foreach ($scope->getType($arguments[0]->value)->getConstantStrings() as $path) {
-            if (1 === \Safe\preg_match('%^https?://%i', $path->getValue())) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any($scope->getType($arguments[0]->value)->getConstantStrings(), static fn (\PHPStan\Type\Constant\ConstantStringType $path): bool => 1 === \Safe\preg_match('%^https?://%i', $path->getValue()));
     }
 }
