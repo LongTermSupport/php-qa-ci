@@ -30,6 +30,7 @@ use PHPUnit\Framework\TestCase;
 #[UsesClass(InfectionOptionsDto::class)]
 #[UsesClass(EnvironmentReader::class)]
 #[UsesClass(GitBranches::class)]
+#[UsesClass(\LTS\PHPQA\Pipeline\Lane\BranchNamePolicy\Dto\DefaultBranchDto::class)]
 #[UsesClass(ProcessResultDto::class)]
 #[UsesClass(ProcessSpecDto::class)]
 #[Small]
@@ -39,9 +40,9 @@ final class InfectionDiffBaseResolverTest extends TestCase
 
     private const string CURRENT = 'git rev-parse --abbrev-ref HEAD';
 
-    private const string ORIGIN_HEAD = 'git symbolic-ref refs/remotes/origin/HEAD';
+    private const string ASK_ORIGIN = 'git ls-remote --symref origin HEAD';
 
-    private const string DEFAULT_BRANCH = "refs/remotes/origin/php8.5\n";
+    private const string DEFAULT_BRANCH = "ref: refs/heads/php8.5\tHEAD\n";
 
     private const string FEATURE_BRANCH = "feature/x\n";
 
@@ -95,12 +96,12 @@ final class InfectionDiffBaseResolverTest extends TestCase
         self::assertFalse($base->strict, 'auto mode never fails a run over local edits');
         self::assertFalse($base->isFullRun());
         self::assertSame(
-            "Infection: auto diff mode — branch 'feature/x' against origin/php8.5 (merge base abc1234def).",
+            "Infection: auto diff mode — branch 'feature/x' (default branch answered by origin) against origin/php8.5 (merge base abc1234def).",
             $base->description,
         );
         self::assertSame([
             self::CURRENT,
-            self::ORIGIN_HEAD,
+            self::ASK_ORIGIN,
             "git rev-parse --verify --quiet 'origin/php8.5^{commit}'",
             'git merge-base HEAD origin/php8.5',
         ], $this->processes->commandLines());
@@ -128,20 +129,20 @@ final class InfectionDiffBaseResolverTest extends TestCase
         $base = $this->resolve();
 
         self::assertTrue($base->isFullRun());
-        self::assertSame("Infection: full run — auto diff mode does not apply: on the default branch 'php8.5'.", $base->description);
+        self::assertSame("Infection: full run — auto diff mode does not apply: on the default branch 'php8.5' (answered by origin).", $base->description);
         self::assertCount(2, $this->processes->specs);
     }
 
     #[Test]
-    public function aDefaultBranchKnownOnlyToTheRemoteIsStillRecognised(): void
+    public function aDefaultBranchKnownOnlyToTheLocalRefIsStillRecognisedAndSaidSo(): void
     {
-        $this->processes->willSucceed("main\n")->willFail(128)->willSucceed("ref: refs/heads/main\tHEAD\nabc\tHEAD\n");
+        $this->processes->willSucceed("main\n")->willFail(128)->willSucceed("refs/remotes/origin/main\n");
 
         $base = $this->resolve();
 
         self::assertTrue($base->isFullRun());
-        self::assertStringContainsString("on the default branch 'main'", $base->description);
-        self::assertSame('git ls-remote --symref origin HEAD', $this->processes->lastSpec()->commandLine());
+        self::assertStringContainsString("on the default branch 'main' (answered by the local origin/HEAD", $base->description);
+        self::assertSame('git symbolic-ref refs/remotes/origin/HEAD', $this->processes->lastSpec()->commandLine());
     }
 
     #[Test]

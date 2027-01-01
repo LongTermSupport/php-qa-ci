@@ -19,7 +19,8 @@ only to what it changed. `infectionDiffBase` (or `withInfectionDiffBase()` /
 | a git ref, `withInfectionDiffBase('origin/main')`          | The files committed since that ref.                                                                                                   |
 
 Auto mode takes the default branch from the same detector as the branchNamePolicy lane
-(`origin/HEAD`, else `git ls-remote --symref origin HEAD`), and the merge base with
+(`git ls-remote --symref origin HEAD`, else the local `origin/HEAD`; the run says which
+answered), and the merge base with
 `origin/<default>`, or the local `<default>` when the clone has no remote copy. A pull request
 build (GitHub's `GITHUB_BASE_REF`) uses its target branch instead. When no base can be found
 (a detached HEAD outside a pull request, an unknown default branch, a branch the clone lacks,
