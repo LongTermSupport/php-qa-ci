@@ -6,6 +6,8 @@ namespace LTS\PHPQA\Tests\Small\Pipeline\Lane\ComposerChecks;
 
 use LTS\PHPQA\Pipeline\Lane\ComposerChecks\CooldownPolicyChecker;
 use LTS\PHPQA\Pipeline\Lane\ComposerChecks\CooldownReport;
+use LTS\PHPQA\Pipeline\Lane\ComposerChecks\LockedLinks;
+use LTS\PHPQA\Tests\Support\TempDir;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Small;
@@ -18,10 +20,13 @@ use PHPUnit\Framework\TestCase;
  */
 #[CoversClass(CooldownPolicyChecker::class)]
 #[UsesClass(CooldownReport::class)]
+#[UsesClass(LockedLinks::class)]
 #[Small]
 final class CooldownPolicyCheckerTest extends TestCase
 {
     private const string MODERN = 'Composer version 2.11.1 2026-10-30 14:52:10';
+
+    private const string LOCK = '{"packages": [{"name": "thirdparty/lib", "require": {"thirdparty/needed": "^1", "thirdparty/middle": "^1"}}]}';
 
     private const string STAR = '*';
 
@@ -666,6 +671,44 @@ final class CooldownPolicyCheckerTest extends TestCase
         ];
     }
 
+    /** With nothing to show that the two packages are related, naming a real override must not excuse one. */
+    #[Test]
+    public function aDependencyReasonNothingShowsIsTrueIsReported(): void
+    {
+        $report = $this->withIgnore([
+            self::OWN_VENDOR_PATTERN => self::REASON,
+            'unrelated/package'      => self::dependencyReason(self::OVERRIDE_PACKAGE, self::ADVISORY),
+            self::OVERRIDE_PACKAGE   => self::OVERRIDE_REASON,
+        ]);
+
+        self::assertSame([
+            'the ignore entry "unrelated/package" says it moves for ' . self::OVERRIDE_PACKAGE
+                . ', but composer.lock does not show that: neither ' . self::OVERRIDE_PACKAGE
+                . ' nor anything it requires names unrelated/package in require or conflict. TO FIX: lock the fixed release of '
+                . self::OVERRIDE_PACKAGE . ', or remove this entry.',
+        ], $report->problems);
+    }
+
+    #[Test]
+    public function aDependencyReasonCannotBeCheckedWithoutALockAndSoIsReported(): void
+    {
+        $report = new CooldownPolicyChecker()->check(
+            self::withCooldown([self::PERIOD => self::SEVEN_DAYS, self::IGNORE => [
+                self::OWN_VENDOR_PATTERN => self::REASON,
+                self::DEPENDENCY_PACKAGE => self::dependencyReason(self::OVERRIDE_PACKAGE, self::ADVISORY),
+                self::OVERRIDE_PACKAGE   => self::OVERRIDE_REASON,
+            ]]),
+            self::MODERN,
+            self::TODAY,
+            LockedLinks::fromLockFile(__DIR__ . '/no-such-directory/composer.lock'),
+        );
+
+        self::assertSame([
+            'the ignore entry "' . self::DEPENDENCY_PACKAGE . '" says it moves for ' . self::OVERRIDE_PACKAGE
+                . ', but that cannot be checked: there is no composer.lock. TO FIX: keep a readable composer.lock beside composer.json, or remove this entry.',
+        ], $report->problems);
+    }
+
     private static function dependencyReason(string $parent, string $advisory): string
     {
         return 'SECURITY dependency of ' . $parent . ' ' . $advisory . ': fixed in 1.2.3; PR https://example.com/acme/app/pull/7; remove after 2026-11-20';
@@ -697,7 +740,17 @@ final class CooldownPolicyCheckerTest extends TestCase
      */
     private function inspect(array $json, ?string $version = self::MODERN, string $today = self::TODAY, string ...$internalVendors): CooldownReport
     {
-        return new CooldownPolicyChecker()->check($json, $version, $today, ...$internalVendors);
+        return new CooldownPolicyChecker()->check($json, $version, $today, $this->locked(), ...$internalVendors);
+    }
+
+    /** A lock in which the overridden package requires the one a dependency reason is given for. */
+    private function locked(): LockedLinks
+    {
+        $directory = TempDir::create('phpqaci-cooldown-lock');
+        $links     = LockedLinks::fromLockFile($directory->write('composer.lock', self::LOCK));
+        $directory->remove();
+
+        return $links;
     }
 
     /**
