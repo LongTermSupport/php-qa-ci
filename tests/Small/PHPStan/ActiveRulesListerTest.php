@@ -110,7 +110,6 @@ final class ActiveRulesListerTest extends TestCase
 
     private const string PROJECT_NEON = 'qaConfig/phpstan.neon';
 
-    /** A project phpstan config that registers nothing of its own. */
     private const string NO_RULES = "rules: []\n";
 
     public function testAProjectsOwnRulesAreListedFromItsOwnIndex(): void
