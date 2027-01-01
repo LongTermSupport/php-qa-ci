@@ -35,7 +35,10 @@ final class BranchProtectionSetupTest extends TestCase
 
     private const string POST = 'gh api --method POST ' . self::PROTECTION;
 
-    /** Every setting away from what a fresh branch is given. */
+    private const string HARDEN = '--harden';
+
+    private const string NAMED = '--branch';
+
     private const string HARDENED = <<<'JSON'
         {
             "required_status_checks": {"strict": false, "contexts": ["lint", "QA Pipeline"], "checks": []},
@@ -85,7 +88,7 @@ final class BranchProtectionSetupTest extends TestCase
     {
         $this->processes->willSucceed(self::REPOSITORY)->willSucceed(self::COMPLETE)->willSucceed()->willSucceed();
 
-        self::assertSame(0, $this->runSetup('--harden'));
+        self::assertSame(0, $this->runSetup(self::HARDEN));
         self::assertSame(
             [self::VIEW, self::READ, self::POST . '/enforce_admins', self::POST . '/required_signatures'],
             $this->processes->commandLines(),
@@ -97,7 +100,7 @@ final class BranchProtectionSetupTest extends TestCase
     {
         $this->processes->willSucceed(self::REPOSITORY)->willSucceed(self::HARDENED)->willSucceed();
 
-        self::assertSame(0, $this->runSetup('--harden', '--no-arm64'));
+        self::assertSame(0, $this->runSetup(self::HARDEN, '--no-arm64'));
         self::assertSame([self::VIEW, self::READ], $this->processes->commandLines());
     }
 
@@ -106,7 +109,7 @@ final class BranchProtectionSetupTest extends TestCase
     {
         $this->processes->willSucceed(self::REPOSITORY)->willSucceed(self::COMPLETE);
 
-        self::assertSame(0, $this->runSetup('--branch', 'release/1.0'));
+        self::assertSame(0, $this->runSetup(self::NAMED, 'release/1.0'));
         self::assertSame('gh api repos/acme/app/branches/release%2F1.0/protection', $this->processes->lastSpec()->commandLine());
     }
 
@@ -116,7 +119,7 @@ final class BranchProtectionSetupTest extends TestCase
     {
         $this->processes->willSucceed(self::REPOSITORY)->willSucceed('{"enforce_admins": {"enabled": false}}');
 
-        self::assertSame(1, $this->runSetup('--harden'));
+        self::assertSame(1, $this->runSetup(self::HARDEN));
         self::assertSame([self::VIEW, self::READ], $this->processes->commandLines());
         self::assertStringContainsString('Require status checks to pass before merging', $this->output->fetch());
     }
@@ -155,8 +158,17 @@ final class BranchProtectionSetupTest extends TestCase
     {
         $this->unprotected()->willSucceed()->willSucceed()->willSucceed();
 
-        self::assertSame(0, $this->runSetup('--harden'));
+        self::assertSame(0, $this->runSetup(self::HARDEN));
         self::assertContains(self::POST . '/required_signatures', $this->processes->commandLines());
+    }
+
+    #[Test]
+    public function aRefusedSigningRequirementStillSetsTheMergeSettings(): void
+    {
+        $this->unprotected()->willSucceed()->willFail(1, 'Signatures unavailable')->willSucceed();
+
+        self::assertSame(1, $this->runSetup(self::HARDEN));
+        self::assertStringStartsWith('gh api --method PATCH repos/acme/app ', $this->processes->lastSpec()->commandLine());
     }
 
     #[Test]
@@ -164,7 +176,7 @@ final class BranchProtectionSetupTest extends TestCase
     {
         $this->unprotected()->willSucceed();
 
-        self::assertSame(0, $this->runSetup('--branch', 'next'));
+        self::assertSame(0, $this->runSetup(self::NAMED, 'next'));
         self::assertStringStartsWith('gh api --method PUT repos/acme/app/branches/next/protection ', $this->processes->lastSpec()->commandLine());
     }
 
@@ -226,7 +238,7 @@ final class BranchProtectionSetupTest extends TestCase
     public static function badArguments(): iterable
     {
         yield 'unknown' => ['--force'];
-        yield 'a branch flag with no name' => ['--branch'];
+        yield 'a branch flag with no name' => [self::NAMED];
     }
 
     private function unprotected(): FakeProcessRunner

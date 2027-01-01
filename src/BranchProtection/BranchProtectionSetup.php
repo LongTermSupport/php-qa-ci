@@ -18,15 +18,15 @@ use Symfony\Component\Console\Output\OutputInterface;
  * two hardening settings that are off. Each goes through the endpoint for that
  * one setting, so nothing else on the branch or the repository is written.
  *
+ * CONTEXTS are the job names of the pipeline template
+ * (templates/github-actions/php-qa-ci.yml), which are the check names GitHub
+ * reports. A required check no job produces blocks every merge;
+ * RequiredStatusChecksAreProducedTest holds the list to the workflows.
+ *
  * @internal
  */
 final readonly class BranchProtectionSetup
 {
-    /**
-     * The job names of the pipeline template (templates/github-actions/php-qa-ci.yml),
-     * which are the check names GitHub reports. A required check no job produces blocks
-     * every merge; RequiredStatusChecksAreProducedTest holds this list to the workflows.
-     */
     public const array CONTEXTS = ['QA Pipeline', 'QA Pipeline on arm64'];
 
     private const array MERGE_SETTINGS = ['delete_branch_on_merge=true', 'allow_squash_merge=false', 'allow_merge_commit=true', 'allow_rebase_merge=false'];
@@ -173,11 +173,11 @@ final readonly class BranchProtectionSetup
 
         $this->output->writeln('Protected the branch, which had no protection.');
         // The protection payload has no field for signed commits.
-        if ($harden && 1 === $this->turnOn($path, self::SIGNATURES)) {
-            return 1;
-        }
+        $signed = $harden ? $this->turnOn($path, self::SIGNATURES) : 0;
+        // Set even when signing failed: a run on a protected branch never sets them.
+        $merged = null === $repository ? 0 : $this->mergeCommitsOnly($repository);
 
-        return null === $repository ? 0 : $this->mergeCommitsOnly($repository);
+        return max($signed, $merged);
     }
 
     /** A squash or rebase merge rewrites the commits, so git never sees the branch as merged. */
