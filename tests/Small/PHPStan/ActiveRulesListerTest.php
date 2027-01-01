@@ -96,6 +96,9 @@ use Symfony\Component\Console\Output\NullOutput;
 #[\PHPUnit\Framework\Attributes\UsesClass(\LTS\PHPQA\Pipeline\Process\ProcessTree::class)]
 #[\PHPUnit\Framework\Attributes\UsesClass(\LTS\PHPQA\Pipeline\Process\RunningProcesses::class)]
 #[\PHPUnit\Framework\Attributes\UsesClass(\LTS\PHPQA\Pipeline\Process\SymfonyProcessRunner::class)]
+#[\PHPUnit\Framework\Attributes\UsesClass(\LTS\PHPQA\Pipeline\Config\PipelineConfigLoader::class)]
+#[\PHPUnit\Framework\Attributes\UsesClass(\LTS\PHPQA\Pipeline\Tool\PipelineBuilder::class)]
+#[\PHPUnit\Framework\Attributes\UsesClass(\LTS\PHPQA\Pipeline\Tool\Dto\PipelineDefinitionDto::class)]
 #[\PHPUnit\Framework\Attributes\Small]
 final class ActiveRulesListerTest extends TestCase
 {
@@ -106,6 +109,8 @@ final class ActiveRulesListerTest extends TestCase
     private const string LEGACY_IGNORED_IDENTIFIER = 'class.notFound';
 
     private const string PROJECT_NEON = 'qaConfig/phpstan.neon';
+
+    private const string NO_RULES = "rules: []\n";
 
     public function testAProjectsOwnRulesAreListedFromItsOwnIndex(): void
     {
@@ -494,7 +499,7 @@ final class ActiveRulesListerTest extends TestCase
         $warnings = new BufferedOutput();
 
         try {
-            $project->write(self::PROJECT_NEON, "rules: []\n");
+            $project->write(self::PROJECT_NEON, self::NO_RULES);
             $project->write('vendor/phpstan/extension-installer/src/GeneratedConfig.php', "<?php\nnamespace PHPStan\\ExtensionInstaller;\nfinal class GeneratedConfig\n{\n    public const EXTENSIONS = array ();\n}\n");
             new ActiveRulesLister(self::QA_CI_ROOT, $warnings)->list($project->path);
         } finally {
@@ -557,6 +562,64 @@ final class ActiveRulesListerTest extends TestCase
                     $expectedLaneName,
                 ),
             );
+        }
+    }
+
+    /**
+     * A tool the project registers in qaConfig/pipeline.php is a defence of that project,
+     * so it is listed with its identifier and the page the project's own index names.
+     */
+    public function testAToolTheProjectRegistersIsListedWithItsIdentifierAndPage(): void
+    {
+        $project = \LTS\PHPQA\Tests\Support\TempDir::create('phpqa-lister-project-tool');
+
+        try {
+            $project->write(self::PROJECT_NEON, self::NO_RULES);
+            $project->write('qaConfig/pipeline.php', <<<'PHP'
+                <?php
+
+                use LTS\PHPQA\Pipeline\Tool\Dto\ToolDefinitionDto;
+                use LTS\PHPQA\Pipeline\Tool\PhaseEnum;
+                use LTS\PHPQA\Pipeline\Tool\PipelineBuilder;
+                use LTS\PHPQA\Tests\Support\StubTool;
+
+                return static fn (PipelineBuilder $pipeline): PipelineBuilder => $pipeline->withTool(
+                    new ToolDefinitionDto('projectCheck', ['projectCheck'], 'a check of this project', PhaseEnum::Linting->value, false),
+                    new StubTool('projectCheck'),
+                );
+                PHP);
+            $project->write('qaConfig/rule-docs.json', '{"indexes": ["qaConfig/rules.md"]}');
+            $project->write('qaConfig/rules.md', "| Identifier | Class | Requirement |\n|---|---|---|\n| `phpqaci.projectCheck` | `ProjectCheck` | [Checked](projectCheck.md) |\n");
+            $project->write('qaConfig/projectCheck.md', "# phpqaci.projectCheck\n");
+
+            $lanes = new ActiveRulesLister(self::QA_CI_ROOT, new NullOutput())->list($project->path)->pipelineLanes;
+            $page  = \Safe\realpath($project->path . '/qaConfig/projectCheck.md');
+        } finally {
+            $project->remove();
+        }
+
+        $found = array_values(array_filter($lanes, static fn (\LTS\PHPQA\PHPStan\Dto\PipelineLaneDto $lane): bool => 'projectCheck' === $lane->name));
+
+        self::assertCount(1, $found);
+        self::assertSame('phpqaci.projectCheck', $found[0]->identifier);
+        self::assertSame('linting', $found[0]->phase);
+        self::assertSame($page, $found[0]->docPath);
+    }
+
+    public function testAPipelineFileThatCannotBeAppliedIsReportedByName(): void
+    {
+        $project = \LTS\PHPQA\Tests\Support\TempDir::create('phpqa-lister-broken-pipeline');
+
+        try {
+            $project->write(self::PROJECT_NEON, self::NO_RULES);
+            $project->write('qaConfig/pipeline.php', "<?php\n\nreturn static fn (object \$pipeline): object => new \\Acme\\NoSuchTool();\n");
+
+            $this->expectException(RuntimeException::class);
+            $this->expectExceptionMessageIsOrContains('qaConfig/pipeline.php could not be applied: Class "Acme\NoSuchTool" not found');
+
+            new ActiveRulesLister(self::QA_CI_ROOT, new NullOutput())->list($project->path);
+        } finally {
+            $project->remove();
         }
     }
 

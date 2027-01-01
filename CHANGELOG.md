@@ -27,6 +27,8 @@ the release and its tag. The full rules are in
 
 ### Fixed
 
+- `rules`, and the agent summary it writes, list the tools a project registers in
+  `qaConfig/pipeline.php`, with their identifiers and pages.
 - `markdownLinks` checks every remote link afresh on each run in one process; a second run
   passed over the links the first had checked.
 

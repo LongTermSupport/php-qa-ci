@@ -19,6 +19,9 @@ the run uses whatever the closure returns. It is read before the command line is
 can name anything registered here. The file is optional; a template ships at
 `templates/qaConfig-pipeline.php`.
 
+`rules` lists the tools of this same pipeline, so a tool registered here is listed as a defence of
+the project, with its identifier and the page `qaConfig/rule-docs.json` leads to.
+
 Three withers, all immutable:
 
 | Wither                                       | Effect                                                                                                                                                                                                                                                                                                                                 |
