@@ -187,7 +187,7 @@ final readonly class LinksChecker
     /**
      * @param array<int|string, string> $link
      * @param list<string>              $errors
-     * @param array<string, true>       $checked the remote links this run has already fetched
+     * @param array<array-key, true>    $checked the remote links this run has already fetched
      */
     private static function checkLink(
         string $projectRootDirectory,
@@ -228,7 +228,7 @@ final readonly class LinksChecker
     /**
      * @param array<int|string, string> $link
      * @param list<string>              $errors
-     * @param array<string, true>       $checked
+     * @param array<array-key, true>    $checked
      */
     private static function validateHttpLink(array $link, array &$errors, int &$return, array &$checked): void
     {
