@@ -247,6 +247,23 @@ final readonly class ComposerChecksTool implements ToolInterface
             return null;
         }
 
+        $off = $context->config->useComposerAudit ? $this->advisoryExceptions->switchedOff($manifest) : [];
+        if ([] !== $off) {
+            $context->writeln('');
+            $context->writeln('ERROR: composer.json switches advisory auditing off:');
+            $context->writeln('');
+            foreach ($off as $setting) {
+                $context->writeln(self::LIST_ITEM . $setting);
+            }
+
+            $context->writeln('');
+            $context->writeln('TO FIX: delete the setting. Ignore a single advisory with a dated exception');
+            $context->writeln('instead, or switch the audit off for the project with ->withComposerAudit(false)');
+            $context->writeln('in qaConfig/qa.php, where it says so on every run.');
+
+            return 'composer.json switches advisory auditing off';
+        }
+
         $report = $this->advisoryExceptions->check($manifest, gmdate('Y-m-d', $this->clock->now()));
         foreach ($report->warnings as $warning) {
             $context->writeln('');
