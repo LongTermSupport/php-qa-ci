@@ -482,11 +482,12 @@ Bad link for "gone" to "nothere.md"
         // The server binds port 0 itself and says which port it got.
         $port = '';
         $this->server->waitUntil(static function (string $type, string $output) use (&$port): bool {
-            if (1 !== \Safe\preg_match('~\(http://127\.0\.0\.1:([1-9]\d*)\) started~', $output, $matches)) {
+            \Safe\preg_match('~\(http://127\.0\.0\.1:([1-9]\d*)\) started~', $output, $matches);
+            if (!isset($matches[1])) {
                 return false;
             }
 
-            $port = $matches[1] ?? '';
+            $port = $matches[1];
 
             return true;
         });
