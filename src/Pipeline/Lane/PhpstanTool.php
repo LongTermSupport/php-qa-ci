@@ -57,6 +57,8 @@ final readonly class PhpstanTool implements ToolInterface
 
     public const string CACHE_DIR = 'phpstan';
 
+    public const string PATH_CACHE_DIR = 'phpstan-path';
+
     private const string LABEL = 'PHPStan';
 
     private const string PHAR = '/phpstan.phar';
@@ -346,7 +348,10 @@ final readonly class PhpstanTool implements ToolInterface
             }
         }
 
-        $neon .= new TmpDirNeon($this->tmpDirProbe)->forLane($context, self::LABEL, self::CACHE_DIR);
+        // A -p run reads files it does not analyse and caches them with their method bodies
+        // stripped, which a full run sharing the cache turns into false findings.
+        $cacheDir = null === $config->specifiedPath ? self::CACHE_DIR : self::PATH_CACHE_DIR;
+        $neon .= new TmpDirNeon($this->tmpDirProbe)->forLane($context, self::LABEL, $cacheDir);
         $neon .= new ExcludePathsNeon()->parameters(IgnoredPaths::of($config));
 
         \Safe\file_put_contents($wrapper, $neon);

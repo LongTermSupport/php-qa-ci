@@ -77,9 +77,10 @@ final readonly class BranchNamePolicyTool implements ToolInterface
         $context->writeln('[branchNamePolicy] Current branch: ' . $branch);
 
         $exempt        = [];
-        $defaultBranch = $git->defaultBranch() ?? $this->declaredDefaultBranch($git);
+        $answer        = $git->defaultBranchAnswer();
+        $defaultBranch = $answer->name ?? $this->declaredDefaultBranch($git);
         if (null !== $defaultBranch) {
-            $context->writeln('[branchNamePolicy] Default branch detected: ' . $defaultBranch);
+            $context->writeln('[branchNamePolicy] Default branch detected: ' . $defaultBranch . ' (answered by ' . ($answer->answeredBy ?? 'the GitHub event') . ')');
             $exempt[] = $defaultBranch;
         } else {
             $context->writeln('[branchNamePolicy] WARNING: could not detect default branch via git symbolic-ref, git ls-remote or the GitHub event. If this branch should be exempt, add it to qaConfig/branchNamePolicy.yaml under extra_exempt_branches.');

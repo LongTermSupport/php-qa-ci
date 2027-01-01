@@ -34,6 +34,7 @@ use PHPUnit\Framework\TestCase;
 #[UsesClass(ReleaseVersionPolicy::class)]
 #[UsesClass(EnvironmentReader::class)]
 #[UsesClass(GitBranches::class)]
+#[UsesClass(\LTS\PHPQA\Pipeline\Lane\BranchNamePolicy\Dto\DefaultBranchDto::class)]
 #[UsesClass(ProcessResultDto::class)]
 #[UsesClass(ProcessSpecDto::class)]
 #[Small]
@@ -41,7 +42,7 @@ final class ChangelogRangeResolverTest extends TestCase
 {
     private const string COMPOSER = '{"require": {"php": "^8.5"}}';
 
-    private const string ORIGIN_HEAD = "refs/remotes/origin/php8.5\n";
+    private const string ORIGIN_HEAD = "ref: refs/heads/php8.5\tHEAD\n";
 
     private const string BASE = "abc123\n";
 
@@ -69,8 +70,9 @@ final class ChangelogRangeResolverTest extends TestCase
 
         self::assertSame('abc123', $range->base);
         self::assertSame('since the merge base with origin/php8.5 (abc123)', $range->description);
+        self::assertSame('Default branch: php8.5 (answered by origin).', $range->defaultBranchNote);
         self::assertSame([
-            'git symbolic-ref refs/remotes/origin/HEAD',
+            'git ls-remote --symref origin HEAD',
             'git rev-parse --abbrev-ref HEAD',
             "git rev-parse --verify --quiet 'origin/php8.5^{commit}'",
             'git merge-base HEAD origin/php8.5',

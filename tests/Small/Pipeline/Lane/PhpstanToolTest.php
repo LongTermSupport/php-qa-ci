@@ -76,6 +76,8 @@ final class PhpstanToolTest extends TestCase
 
     private const string VAR_QA_PREFIX = 'var/qa/';
 
+    private const string FULL_RUN_CACHE = 'cache/phpstan';
+
     private const string ANALYSE = 'analyse';
 
     private const string SRC = 'src';
@@ -430,13 +432,33 @@ final class PhpstanToolTest extends TestCase
 
         $this->tool()->run($this->factory->context($this->factory->builder(ci: true)->build()));
 
-        $cacheDir = $this->factory->project->path . '/' . self::VAR_QA_PREFIX . 'cache/phpstan';
+        $cacheDir = $this->factory->project->path . '/' . self::VAR_QA_PREFIX . self::FULL_RUN_CACHE;
         self::assertStringContainsString(
             "    tmpDir: '" . $cacheDir . "'\n",
             $this->factory->project->read(self::VAR_QA_PREFIX . PhpstanTool::LOG_DIR . '/' . PhpstanTool::WRAPPER_NEON),
         );
         self::assertDirectoryExists($cacheDir);
         self::assertStringContainsString('PHPStan: cache in var/qa/cache/phpstan', $this->factory->output->fetch());
+    }
+
+    /**
+     * A `-p` run reads files it does not analyse, and PHPStan caches them with their method bodies
+     * stripped; a full run sharing that cache then reports findings that do not exist (#143).
+     */
+    #[Test]
+    public function aPathRunKeepsItsOwnCacheApartFromTheFullRuns(): void
+    {
+        $this->factory->project->write(self::KERNEL, self::PHP_OPEN);
+        $this->factory->processes->willSucceed(self::NO_ERRORS);
+
+        $this->tool()->run($this->factory->context($this->factory->builder(ci: true, specifiedPath: self::KERNEL)->build()));
+
+        $cacheDir = $this->factory->project->path . '/' . self::VAR_QA_PREFIX . 'cache/phpstan-path';
+        self::assertStringContainsString(
+            "    tmpDir: '" . $cacheDir . "'\n",
+            $this->factory->project->read(self::VAR_QA_PREFIX . PhpstanTool::LOG_DIR . '/' . PhpstanTool::WRAPPER_NEON),
+        );
+        self::assertDirectoryDoesNotExist($this->factory->project->path . '/' . self::VAR_QA_PREFIX . self::FULL_RUN_CACHE);
     }
 
     /** A tmpDir the project's own config sets is its decision; the wrapper must not override it. */
@@ -452,7 +474,7 @@ final class PhpstanToolTest extends TestCase
             'tmpDir',
             $this->factory->project->read(self::VAR_QA_PREFIX . PhpstanTool::LOG_DIR . '/' . PhpstanTool::WRAPPER_NEON),
         );
-        self::assertDirectoryDoesNotExist($this->factory->project->path . '/' . self::VAR_QA_PREFIX . 'cache/phpstan');
+        self::assertDirectoryDoesNotExist($this->factory->project->path . '/' . self::VAR_QA_PREFIX . self::FULL_RUN_CACHE);
         self::assertStringContainsString('PHPStan: cache in the tmpDir qaConfig/phpstan.neon sets', $this->factory->output->fetch());
         self::assertSame([], $this->tmpDirProbe->askedAbout, 'the walk named the file, so PHPStan is not asked');
     }

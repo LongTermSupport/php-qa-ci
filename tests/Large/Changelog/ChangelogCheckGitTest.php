@@ -107,7 +107,7 @@ final class ChangelogCheckGitTest extends TestCase
 
         $passed = $this->check();
         self::assertSame([], $passed->problems, implode("\n", $passed->problems));
-        self::assertSame('1 watched file changed; recorded by 1 new "## Unreleased" entry.', $passed->report[2]);
+        self::assertSame('1 watched file changed; recorded by 1 new "## Unreleased" entry.', $passed->report[3]);
     }
 
     /** With no tag the release range has nothing to start from; the branch's own range still decides. */
@@ -289,7 +289,7 @@ final class ChangelogCheckGitTest extends TestCase
         $result = $this->check();
 
         self::assertTrue($result->passed(), implode("\n", $result->problems));
-        self::assertSame('1 file changed, none of them watched (src/, composer.json): no entry needed.', $result->report[2]);
+        self::assertSame('1 file changed, none of them watched (src/, composer.json): no entry needed.', $result->report[3]);
     }
 
     #[Test]
