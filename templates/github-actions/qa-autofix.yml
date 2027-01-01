@@ -104,10 +104,10 @@
 # FAIL-FAST: the "Verify deploy keys cover every private dep" step (right after the
 # install step, in BOTH jobs) cross-checks the aliases composer.lock requires against
 # the keys the bundle actually installed. If the bundle is stale (a new private dep
-# was added but the secret wasn't re-pushed) or unset, it fails immediately naming the
-# missing alias(es) + the one-command fix — instead of the cryptic
+# was added but the secret wasn't updated) or unset, it fails immediately naming the
+# missing alias(es) and how to supply them — instead of the cryptic
 # "ssh: Could not resolve hostname github_deploy_<name>" that composer emits far later.
-# After adding a new private first-party dep, re-run ci-push-ssh-deploy-bundle.bash.
+# After adding a new private first-party dep, whoever manages the secret updates it.
 #
 # NOTES
 # -----
@@ -288,11 +288,10 @@ jobs:
 
       - name: Install SSH deploy keys for private first-party deps (no-op if none)
         # If composer.lock pins private repos to github_deploy_* SSH aliases, CI's
-        # GITHUB_TOKEN cannot clone them. Provision the read-only keys ONCE with
-        #   vendor/lts/php-qa-ci/scripts/ci-push-ssh-deploy-bundle.bash
-        # run from a dev container that holds them — it sets the CI_SSH_DEPLOY_BUNDLE
-        # secret. This step unpacks that secret and recreates the host aliases. If the
-        # secret is unset (all deps are public), it is a clean no-op.
+        # GITHUB_TOKEN cannot clone them. The read-only keys come from the
+        # CI_SSH_DEPLOY_BUNDLE secret (see PRIVATE FIRST-PARTY DEPENDENCIES above).
+        # This step unpacks it and recreates the host aliases. If the secret is unset
+        # (all deps are public), it is a clean no-op.
         env:
           CI_SSH_DEPLOY_BUNDLE: ${{ secrets.CI_SSH_DEPLOY_BUNDLE }}
         run: |
@@ -320,7 +319,7 @@ jobs:
         #     ssh: Could not resolve hostname github_deploy_<x>: ... name resolution
         # — which says nothing about the real cause. This step compares the aliases
         # composer.lock REQUIRES against the keys the bundle actually installed and,
-        # if any are missing, names them up front with the one-command fix.
+        # if any are missing, names them up front with how to supply them.
         #
         # It is inline (not the vendored ci-push-ssh-deploy-bundle.bash helper)
         # BECAUSE it must run BEFORE `composer install` — at which point vendor/ (and
@@ -479,11 +478,10 @@ jobs:
       - name: Install SSH deploy keys for private first-party deps (no-op if none)
         if: ${{ needs.scope.outputs.scope != 'docs' || needs.autofix.outputs.pushed == 'true' }}
         # If composer.lock pins private repos to github_deploy_* SSH aliases, CI's
-        # GITHUB_TOKEN cannot clone them. Provision the read-only keys ONCE with
-        #   vendor/lts/php-qa-ci/scripts/ci-push-ssh-deploy-bundle.bash
-        # run from a dev container that holds them — it sets the CI_SSH_DEPLOY_BUNDLE
-        # secret. This step unpacks that secret and recreates the host aliases. If the
-        # secret is unset (all deps are public), it is a clean no-op.
+        # GITHUB_TOKEN cannot clone them. The read-only keys come from the
+        # CI_SSH_DEPLOY_BUNDLE secret (see PRIVATE FIRST-PARTY DEPENDENCIES above).
+        # This step unpacks it and recreates the host aliases. If the secret is unset
+        # (all deps are public), it is a clean no-op.
         env:
           CI_SSH_DEPLOY_BUNDLE: ${{ secrets.CI_SSH_DEPLOY_BUNDLE }}
         run: |
@@ -512,7 +510,7 @@ jobs:
         #     ssh: Could not resolve hostname github_deploy_<x>: ... name resolution
         # — which says nothing about the real cause. This step compares the aliases
         # composer.lock REQUIRES against the keys the bundle actually installed and,
-        # if any are missing, names them up front with the one-command fix.
+        # if any are missing, names them up front with how to supply them.
         #
         # It is inline (not the vendored ci-push-ssh-deploy-bundle.bash helper)
         # BECAUSE it must run BEFORE `composer install` — at which point vendor/ (and
