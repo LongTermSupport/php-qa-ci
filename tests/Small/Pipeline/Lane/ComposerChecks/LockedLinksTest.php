@@ -26,17 +26,20 @@ final class LockedLinksTest extends TestCase
     /** The file a case's lock is written to. */
     private const string LOCK_FILE = 'composer.lock';
 
-    /** A lock: parent requires middle, which requires and conflicts with others; dev holds one more. */
+    /** A lock: parent requires middle and side, each leading further; dev holds two more. */
     private const string LOCK = <<<'JSON'
         {
             "packages": [
-                {"name": "vendor/parent", "require": {"vendor/middle": "^1", "php": ">=8.4"}, "conflict": {"vendor/refused": "<2"}, "require-dev": {"vendor/dev-only": "^1"}},
+                {"name": "vendor/parent", "require": {"vendor/middle": "^1", "vendor/side": "^1", "php": ">=8.4"}, "conflict": {"vendor/refused": "<2"}, "require-dev": {"vendor/dev-only": "^1"}},
                 {"name": "vendor/middle", "require": {"vendor/Leaf": "^1", "vendor/parent": "^1"}, "conflict": {"vendor/old": "<3"}},
                 {"name": "vendor/refused", "require": {"vendor/beyond-conflict": "^1"}},
-                "not a package"
+                {"name": "vendor/side", "require": {"vendor/side-needs": "^1"}},
+                "not a package",
+                {"require": {"vendor/nameless-needs": "^1"}}
             ],
             "packages-dev": [
-                {"name": "Vendor/Tool", "require": {"vendor/tool-needs": "^1"}}
+                {"name": "Vendor/Tool", "require": {"vendor/tool-needs": "^1"}},
+                {"name": "vendor/second-tool", "require": {"vendor/second-needs": "^1"}}
             ]
         }
         JSON;
@@ -78,6 +81,10 @@ final class LockedLinksTest extends TestCase
 
         yield 'a dev package as parent' => ['vendor/tool', 'vendor/tool-needs', true];
 
+        yield 'behind the second requirement' => [self::PARENT, 'vendor/side-needs', true];
+
+        yield 'a second dev package as parent' => ['vendor/second-tool', 'vendor/second-needs', true];
+
         yield 'unrelated' => [self::PARENT, 'vendor/tool', false];
 
         yield 'only a dev requirement' => [self::PARENT, 'vendor/dev-only', false];
@@ -100,19 +107,19 @@ final class LockedLinksTest extends TestCase
 
         $links = LockedLinks::fromLockFile($path);
 
-        self::assertStringContainsString($why, (string)$links->unavailable);
+        self::assertMatchesRegularExpression($why, (string)$links->unavailable);
         self::assertFalse($links->connects(self::PARENT, self::MIDDLE));
     }
 
     /** @return iterable<string, array{?string, string}> */
     public static function unusableLocks(): iterable
     {
-        yield 'missing' => [null, 'there is no composer.lock'];
+        yield 'missing' => [null, '/^there is no composer\.lock$/'];
 
-        yield 'not JSON' => ['{', 'composer.lock could not be read'];
+        yield 'not JSON, and the parser says why' => ['{', '/^composer\.lock could not be read: .+/'];
 
-        yield 'not an object' => ['7', 'composer.lock holds no list of packages'];
+        yield 'not an object' => ['7', '/^composer\.lock holds no list of packages$/'];
 
-        yield 'no packages' => ['{}', 'composer.lock holds no list of packages'];
+        yield 'no packages' => ['{}', '/^composer\.lock holds no list of packages$/'];
     }
 }
