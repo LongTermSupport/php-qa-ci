@@ -571,6 +571,34 @@ final class ChangelogCheckTest extends TestCase
         self::assertNotContains('git cat-file -e base1:./CHANGELOG.md', $this->processes->commandLines());
     }
 
+    /** A merge can carry an entry from "## Unreleased" into a section the base already released. */
+    #[Test]
+    public function aReleasedSectionThatGainsAnEntryFails(): void
+    {
+        $base = "## Unreleased\n\n## 85.1.0 — 2026-10-09\n\n### Fixed\n\n- A fix.\n\n## 85.0.0 — 2026-10-02\n\n### Added\n\n- First.\n";
+        $this->project->write(ChangelogCheck::CHANGELOG, str_replace("- A fix.\n", "- A fix.\n- Moved here.\n- And this.\n", $base));
+        $this->featureBranch("CHANGELOG.md\0");
+        $this->processes->willSucceed()->willSucceed($base);
+        $this->composerUnchangedAndNoMessages();
+
+        self::assertSame([
+            'CHANGELOG.md "## 85.1.0" has 2 more entries than since the merge base with origin/php8.5 (base1): that section is already '
+            . 'released. A merge can move an entry there without a conflict; put it back under "## Unreleased".',
+        ], $this->check()->problems);
+    }
+
+    #[Test]
+    public function aReleasedSectionThatIsOnlyRewordedPasses(): void
+    {
+        $base = "## Unreleased\n\n## 85.1.0 — 2026-10-09\n\n### Fixed\n\n- A fix.\n";
+        $this->project->write(ChangelogCheck::CHANGELOG, str_replace('A fix.', 'A fix, spelt right.', $base));
+        $this->featureBranch("CHANGELOG.md\0");
+        $this->processes->willSucceed()->willSucceed($base);
+        $this->composerUnchangedAndNoMessages();
+
+        self::assertSame([], $this->check()->problems);
+    }
+
     #[Test]
     public function anInvalidReleasedSectionFailsTheCheck(): void
     {

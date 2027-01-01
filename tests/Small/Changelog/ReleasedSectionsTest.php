@@ -104,6 +104,14 @@ final class ReleasedSectionsTest extends TestCase
     }
 
     #[Test]
+    public function entryCountsAreTheTopLevelBulletsOfEachVersionSection(): void
+    {
+        $markdown = "- Preamble.\n\n## Unreleased\n\n- Not released.\n\n## 85.1.0 — 2026-10-09\n\n### Fixed\n\n- One,\n  - with a detail.\n- Two.\r\n\n## 85.0.0\n";
+
+        self::assertSame(['85.1.0' => 2, '85.0.0' => 0], new ReleasedSections()->entryCounts($markdown));
+    }
+
+    #[Test]
     public function untaggedIsEveryVersionOnTheLineNewerThanItsNewestTagOldestFirst(): void
     {
         $markdown = "## Unreleased\n\n## 85.2.0 — c\n\n### Added\n\n- C.\n\n## 85.1.0 — b\n\n### Added\n\n- B.\n\n## 85.0.0 — a\n\n### Added\n\n- A.\n";

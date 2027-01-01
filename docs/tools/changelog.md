@@ -101,6 +101,11 @@ The section ends at the next `##` heading. Released sections below it are not ch
    release tag, they are listed in the report and do not fail it, because history already merged
    is not rewritten.
 
+5. **A released section gains no entry.** A `## X.Y.Z` section the base already has must not hold
+   more entries than it did there. Merging a branch after a release can carry its entry out of
+   `## Unreleased` into the released section without a conflict, and that entry would then never be
+   released; move it back. Rewording an entry is not reported.
+
 The git commit-msg hook the skills deploy installs (`git-hooks/commit-msg-changelog-trailer`)
 stops a commit whose misplaced line starts `Changelog: none`, while the message can still be
 edited, in any project whose `CHANGELOG.md` has a `## Unreleased` section. Where no `php` can run
