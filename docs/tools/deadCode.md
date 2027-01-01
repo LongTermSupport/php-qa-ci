@@ -200,8 +200,8 @@ the report shows is missing. Some shapes are not dead code:
 - **Tests only** ("all usages excluded by tests excluder"). Production never calls it. Delete it
   with the tests that used it, or move it into the tests tree if it is a test helper.
 - **Reached only by name.** A fixture method a test calls through reflection (a `Class::method`
-  string) has no call for the detector to see. Tag the fixture class `@api`, which marks its
-  public members as reached.
+  string) has no call for the detector to see. Tag each such method `@api`, which marks it as
+  reached. A tag on the class would also hide every other unused member of it.
 
 Never suppress with an ignore comment or a baseline.
 
