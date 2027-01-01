@@ -114,3 +114,7 @@ phar the PHIVE update just installed.
 
 Then run the battery ([prepush-verification.md](prepush-verification.md)). The change goes through
 a pull request like any other.
+
+CI rebuilds every self-built PHAR from a clean checkout and fails when a committed one differs
+([phar-reproducibility.md](phar-reproducibility.md)). Never edit `build/<tool>/vendor` by hand: a
+local build packages the edit.
