@@ -25,6 +25,8 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+## 85.39.0 — 2027-01-01
+
 ### Changed — breaking
 
 - **The changelog lane fails when a released `## X.Y.Z` section holds more entries than the base's**:
