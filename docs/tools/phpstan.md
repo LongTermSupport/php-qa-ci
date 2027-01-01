@@ -16,6 +16,13 @@ PHPStan runs as a **PHAR** from `vendor-phar/phpstan.phar`. The `phpstan/phpstan
   `parallel.maximumNumberOfProcesses` at half the CPU threads, the same figure Rector and
   Infection use. The lane prints the cap it applied.
 
+- The wrapper's `scanDirectories` lets PHPStan read the config APIs of `phparkitect.phar` and
+  `composer-dependency-analyser.phar`, which `qaConfig/` files name. They are unpacked into
+  `var/qa/cache/phar-config-apis/`: PHPStan is given no `phar://` path but its own, because its
+  forked workers would share that archive
+  ([#86](https://github.com/LongTermSupport/php-qa-ci/issues/86)). An `excludePaths`
+  (`analyseAndScan`) entry covering `var/` hides them.
+
 - PHPStan's cache (its `tmpDir`) is `var/qa/cache/phpstan/`, and `var/qa/cache/phpstan-path/` for
   a `-p` run, set in the wrapper, so each checkout keeps its own and deleting `var/qa/` resets it.
   The two are apart because a `-p` run can leave entries that give a full run false findings
@@ -198,11 +205,11 @@ Recorded here because the class has no rule, so no rule page, and the work had n
 - **Hazard**: the report advises destroying a verified install, and Turbo is lost for nothing.
 - **Search, technique 1 (the tokens)**: `STAMP_SUFFIX`, `.source`, `installedStamp`, `hash_file`
   and `sha256` across `src/` and `bin/`. Only `TurboInstaller` reads a stamp. The other digests
-  key a cache (`DetectorUnpacker`, `PhpstanSetupKey`) or pin a download (`TurboManifest`), and none
+  key a cache (`PharUnpacker`, `PhpstanSetupKey`) or pin a download (`TurboManifest`), and none
   of them reports on files a person might delete.
 - **Search, technique 2 (the consumers)**: every message that tells a person to delete or remove
   something (`Delete it`, `Remove it`, `remove the entry`). Each was read for whether it judges
-  files that a record vouches for. Only the Turbo warning does. `DetectorUnpacker`'s "Remove it by
+  files that a record vouches for. Only the Turbo warning does. `PharUnpacker`'s "Remove it by
   hand" names a directory it failed to remove, and the rest are configuration advice.
 - **Detector**: none, so this is a toolchain gap. Which record vouches for which files
   (`<binary>.source` for the binary and its core) is a fact of this domain, and so is whether a

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace LTS\PHPQA\Tests\Small\Pipeline\Lane;
 
 use LTS\PHPQA\Pipeline\Agent\FileReportWriter;
+use LTS\PHPQA\Pipeline\Lane\PharUnpacker;
 use LTS\PHPQA\Pipeline\Lane\Phpstan\PhpstanCrash;
 use LTS\PHPQA\Pipeline\Lane\PhpstanTool;
 use LTS\PHPQA\Pipeline\Process\Dto\ProcessResultDto;
@@ -26,6 +27,9 @@ use Symfony\Component\Process\Process;
  */
 #[CoversClass(PhpstanTool::class)]
 #[UsesClass(PhpstanCrash::class)]
+#[UsesClass(PharUnpacker::class)]
+#[UsesClass(\LTS\PHPQA\Filesystem\TemporaryDirectory::class)]
+#[UsesClass(\LTS\PHPQA\Filesystem\DirectoryTree::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Agent\AgentStatusEnum::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Agent\Dto\FileErrorDto::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Agent\Dto\FileReportDto::class)]
@@ -341,8 +345,13 @@ final class PhpstanToolTest extends TestCase
 
         $wrapper = $this->factory->project->read(self::VAR_QA_PREFIX . PhpstanTool::LOG_DIR . '/' . PhpstanTool::WRAPPER_NEON);
         self::assertStringContainsString("    scanDirectories:\n", $wrapper);
-        self::assertStringContainsString(self::PHAR_SCHEME . \dirname(__DIR__, 4) . "/vendor-phar/phparkitect.phar/src\n", $wrapper);
-        self::assertStringContainsString(self::PHAR_SCHEME . \dirname(__DIR__, 4) . '/vendor-phar/composer-dependency-analyser.phar/', $wrapper);
+        // Plain files only: PHPStan's forked workers would share a second PHAR's one descriptor.
+        self::assertStringNotContainsString(self::PHAR_SCHEME, $wrapper);
+        self::assertStringNotContainsString(self::PHAR_SCHEME, implode(' ', $this->factory->processes->lastSpec()->command));
+        $unpacked = $this->factory->project->path . '/' . self::VAR_QA_PREFIX . 'cache/' . PharUnpacker::CONFIG_API_DIR;
+        foreach (['phparkitect.phar', 'composer-dependency-analyser.phar'] as $phar) {
+            self::assertStringContainsString($unpacked . '/' . $phar . '/', $wrapper);
+        }
     }
 
     #[Test]
