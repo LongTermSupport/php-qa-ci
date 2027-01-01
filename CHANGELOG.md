@@ -25,6 +25,13 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+### Changed — breaking
+
+- **`phpqaci.inlinePhpstanIgnore` reports more, and cannot be ignored.** It now sees a comment
+  anywhere, such as beside an array item or an argument; a line-wide ignore no longer silences it;
+  and only the `QaConfig` namespace and what is below it is exempt, not every name starting with
+  those letters. An `ignoreErrors` entry for this identifier no longer matches: remove it.
+
 ## 85.40.0 — 2027-01-01
 
 ### Changed — breaking

@@ -5,7 +5,9 @@
 
 ## What fires
 
-An inline PHPStan suppression comment in source. Test files and `qaConfig/` are skipped.
+An inline PHPStan suppression comment anywhere in a source file: above a statement, beside an array
+item or inside a call. The finding cannot be ignored, inline or in `ignoreErrors`. Test files and
+the `QaConfig` namespace are skipped.
 
 ```php
 /** @phpstan-ignore-next-line */
@@ -88,6 +90,5 @@ Move it to `ignoreErrors` with a justification. That is not a workaround for the
 the construction the rule exists to require, and it converts an invisible annotation into a
 reviewable record.
 
-Adding this rule's own identifier to `ignoreErrors` to re-enable inline ignores would be an
-Owner decision that removes the record for every future suppression, and should be taken as
-deliberately as that sounds.
+This rule's own finding is not ignorable: an `ignoreErrors` entry naming its identifier has no
+effect, so inline ignores cannot be switched back on that way.
