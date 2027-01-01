@@ -587,7 +587,8 @@ jobs:
           merge-multiple: true
 
       - name: Score the Infection shards as one run
-        if: ${{ !cancelled() && needs.scope.outputs.scope != 'docs' && needs.scope.outputs.shards != '' }}
+        # Not after a job that stopped before the install: there is no tool to run.
+        if: ${{ !cancelled() && steps.locate.outcome == 'success' && needs.scope.outputs.scope != 'docs' && needs.scope.outputs.shards != '' }}
         env:
           SHARDS: ${{ needs.scope.outputs.shard_count }}
         run: '"$(composer config bin-dir)/infection-combine" var/qa/infection-shard-reports "$SHARDS"'
