@@ -55,6 +55,7 @@ use Symfony\Component\Console\Output\NullOutput;
 #[UsesClass(\LTS\PHPQA\PackageType\ExplicitPackageTypeCheck::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Lane\AnalysedPathsTool::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Lane\BranchNamePolicyTool::class)]
+#[UsesClass(\LTS\PHPQA\Pipeline\Lane\BranchNamePolicy\GitHubEvent::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Lane\ChangelogTool::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Lane\ComposerChecksTool::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Lane\ComposerChecks\ComposerGlobalConfig::class)]

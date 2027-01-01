@@ -9,6 +9,7 @@ use LTS\PHPQA\Pipeline\Lane\BranchNamePolicy\BranchNamePolicyDecision;
 use LTS\PHPQA\Pipeline\Lane\BranchNamePolicy\Dto\BranchPolicyConfigDto;
 use LTS\PHPQA\Pipeline\Lane\BranchNamePolicy\Dto\BranchVerdictDto;
 use LTS\PHPQA\Pipeline\Lane\BranchNamePolicy\GitBranches;
+use LTS\PHPQA\Pipeline\Lane\BranchNamePolicy\GitHubEvent;
 use LTS\PHPQA\Pipeline\Lane\BranchNamePolicyTool;
 use LTS\PHPQA\Pipeline\Tool\ToolOutcomeEnum;
 use LTS\PHPQA\Tests\Support\ContextFactory;
@@ -27,6 +28,7 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(BranchPolicyConfigDto::class)]
 #[CoversClass(BranchVerdictDto::class)]
 #[CoversClass(GitBranches::class)]
+#[UsesClass(GitHubEvent::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Config\ConfigPathResolver::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Config\Dto\DeadCodeOptionsDto::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Config\Dto\InfectionOptionsDto::class)]
@@ -152,7 +154,7 @@ final class BranchNamePolicyToolTest extends TestCase
             ->willSucceed(self::ORIGIN_MAIN)
         ;
 
-        $result = new BranchNamePolicyTool()->run($this->factory->context());
+        $result = $this->tool()->run($this->factory->context());
 
         self::assertTrue($result->isSuccess());
         self::assertSame(
@@ -172,10 +174,26 @@ final class BranchNamePolicyToolTest extends TestCase
             ->willSucceed("ref: refs/heads/main\tHEAD\nabc123\tHEAD\n")
         ;
 
-        $result = new BranchNamePolicyTool()->run($this->factory->context());
+        $result = $this->tool()->run($this->factory->context());
 
         self::assertTrue($result->isSuccess());
         self::assertStringContainsString("PASS — branch 'main' is exempt", $this->factory->output->fetch());
+    }
+
+    /** A private repository checked out by CI: no origin/HEAD, and no credentials to ask the remote. */
+    #[Test]
+    public function theDefaultBranchTheGitHubEventNamesIsExemptWhereTheRemoteCannotBeAsked(): void
+    {
+        self::assertTrue($this->runOnTrunkWithAnEventAbout('acme/app'));
+        self::assertStringContainsString("PASS — branch 'trunk' is exempt", $this->factory->output->fetch());
+    }
+
+    /** A workflow may check out another repository, whose default branch the event does not name. */
+    #[Test]
+    public function anEventAboutAnotherRepositoryExemptsNothing(): void
+    {
+        self::assertFalse($this->runOnTrunkWithAnEventAbout('acme/other'));
+        self::assertStringContainsString('could not detect default branch', $this->factory->output->fetch());
     }
 
     #[Test]
@@ -184,10 +202,10 @@ final class BranchNamePolicyToolTest extends TestCase
         $this->factory->project->write('qaConfig/branchNamePolicy.yaml', "extra_allowed_prefixes:\n  - release/\nextra_exempt_branches:\n  - php8.5\n");
         $this->factory->processes->willSucceed("php8.5\n")->willFail(128)->willFail(128);
 
-        self::assertTrue(new BranchNamePolicyTool()->run($this->factory->context())->isSuccess());
+        self::assertTrue($this->tool()->run($this->factory->context())->isSuccess());
         self::assertSame(
             "[branchNamePolicy] Current branch: php8.5\n"
-            . '[branchNamePolicy] WARNING: could not detect default branch via git symbolic-ref or git ls-remote.'
+            . '[branchNamePolicy] WARNING: could not detect default branch via git symbolic-ref, git ls-remote or the GitHub event.'
             . " If this branch should be exempt, add it to qaConfig/branchNamePolicy.yaml under extra_exempt_branches.\n"
             . '[branchNamePolicy] Loading project overrides from ' . $this->factory->project->path . "/qaConfig/branchNamePolicy.yaml\n"
             . "[branchNamePolicy] PASS — branch 'php8.5' is exempt (default/protected).\n",
@@ -195,7 +213,7 @@ final class BranchNamePolicyToolTest extends TestCase
         );
 
         $this->factory->processes->willSucceed("release/1.2\n")->willSucceed(self::ORIGIN_MAIN);
-        self::assertTrue(new BranchNamePolicyTool()->run($this->factory->context())->isSuccess());
+        self::assertTrue($this->tool()->run($this->factory->context())->isSuccess());
     }
 
     #[Test]
@@ -203,7 +221,7 @@ final class BranchNamePolicyToolTest extends TestCase
     {
         $this->factory->processes->willSucceed("wip-stuff\n")->willSucceed(self::ORIGIN_MAIN);
 
-        $result = new BranchNamePolicyTool()->run($this->factory->context());
+        $result = $this->tool()->run($this->factory->context());
 
         self::assertSame(ToolOutcomeEnum::Failed, $result->outcome);
         self::assertSame(
@@ -217,7 +235,7 @@ final class BranchNamePolicyToolTest extends TestCase
     {
         $this->factory->processes->willSucceed("plan/00003-x\n")->willSucceed(self::ORIGIN_MAIN);
 
-        $result = new BranchNamePolicyTool()->run($this->factory->context());
+        $result = $this->tool()->run($this->factory->context());
 
         self::assertSame(ToolOutcomeEnum::Failed, $result->outcome);
         self::assertSame(
@@ -231,12 +249,12 @@ final class BranchNamePolicyToolTest extends TestCase
     {
         $factory = ContextFactory::create();
         $factory->processes->willFail(128, 'not a git repository')->willFail(128, 'not a git repository');
-        self::assertSame(ToolOutcomeEnum::Skipped, new BranchNamePolicyTool()->run($factory->context())->outcome);
+        self::assertSame(ToolOutcomeEnum::Skipped, $this->tool()->run($factory->context())->outcome);
         self::assertStringContainsString('No git repository detected', $factory->output->fetch());
         $factory->project->remove();
 
         $this->factory->processes->willSucceed("HEAD\n")->willSucceed("true\n");
-        self::assertSame(ToolOutcomeEnum::Skipped, new BranchNamePolicyTool()->run($this->factory->context())->outcome);
+        self::assertSame(ToolOutcomeEnum::Skipped, $this->tool()->run($this->factory->context())->outcome);
         self::assertStringContainsString('Detached HEAD', $this->factory->output->fetch());
     }
 
@@ -247,7 +265,7 @@ final class BranchNamePolicyToolTest extends TestCase
         $this->factory->project->write('.git/HEAD', "ref: refs/heads/main\n");
         $this->factory->processes->willFail(128, self::REFUSAL)->willFail(128, self::REFUSAL);
 
-        $result = new BranchNamePolicyTool()->run($this->factory->context());
+        $result = $this->tool()->run($this->factory->context());
 
         self::assertSame(ToolOutcomeEnum::Failed, $result->outcome);
         self::assertSame('git could not read the repository', $result->summary);
@@ -256,6 +274,25 @@ final class BranchNamePolicyToolTest extends TestCase
             . self::REFUSAL,
             $this->factory->output->fetch(),
         );
+    }
+
+    private function runOnTrunkWithAnEventAbout(string $repository): bool
+    {
+        $event = $this->factory->project->write('event.json', \sprintf('{"repository": {"default_branch": "trunk", "full_name": "%s"}}', $repository));
+        $this->factory->processes
+            ->willSucceed("trunk\n")
+            ->willFail(128, 'fatal: ref refs/remotes/origin/HEAD is not a symbolic ref')
+            ->willFail(128, 'fatal: could not read Username')
+            ->willSucceed("https://github.com/acme/app\n")
+        ;
+
+        return new BranchNamePolicyTool(event: new GitHubEvent(['GITHUB_EVENT_PATH' => $event]))->run($this->factory->context())->isSuccess();
+    }
+
+    /** The lane as it runs outside a GitHub workflow, whatever is running these tests. */
+    private function tool(): BranchNamePolicyTool
+    {
+        return new BranchNamePolicyTool(event: new GitHubEvent([]));
     }
 
     /**

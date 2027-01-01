@@ -37,6 +37,7 @@ use PHPUnit\Framework\TestCase;
 #[UsesClass(\LTS\PHPQA\PHPStan\ProjectRecord\IgnoreErrorsJustificationCheck::class)]
 #[UsesClass(\LTS\PHPQA\PackageType\ExplicitPackageTypeCheck::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Lane\BranchNamePolicyTool::class)]
+#[UsesClass(\LTS\PHPQA\Pipeline\Lane\BranchNamePolicy\GitHubEvent::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Lane\ComposerChecksTool::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Lane\ComposerChecks\ComposerGlobalConfig::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Lane\ComposerDependencyAnalyserTool::class)]

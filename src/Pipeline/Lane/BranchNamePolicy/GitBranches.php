@@ -10,9 +10,9 @@ use LTS\PHPQA\Pipeline\Process\ProcessRunnerInterface;
 
 /**
  * The git probes the policy needs, each a quiet subprocess: whether the
- * project is a work tree, the current branch, and the repository's default
- * branch (origin/HEAD locally, else asked of the remote, which is what CI
- * checkouts need).
+ * project is a work tree, the current branch, where origin points, and the
+ * repository's default branch (origin/HEAD locally, else asked of the remote,
+ * which is what CI checkouts need).
  *
  * @internal
  */
@@ -49,6 +49,14 @@ final readonly class GitBranches
         }
 
         return $branch;
+    }
+
+    /** Where origin points, or null when there is no origin. */
+    public function originUrl(): ?string
+    {
+        $result = $this->git('remote', 'get-url', 'origin');
+
+        return $result->succeeded() ? trim($result->output) : null;
     }
 
     /** The repository's default branch, or null when neither probe can say. */
