@@ -8,7 +8,7 @@
 ## Overview
 
 A day of heavy multi-agent use of php-qa-ci from a consuming project
-(`ballicom/accounts-api`) produced a list of candidate defects in the harness
+(an application) produced a list of candidate defects in the harness
 itself. The Owner's direction is that php-qa-ci, as a first-party tool, must not
 actively hurt the projects that use it: context bloat, misleading exit codes and
 permanently-red lanes all cost agent time on every single run.

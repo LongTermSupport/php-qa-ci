@@ -23,9 +23,9 @@ use Arkitect\Rules\Rule;
  *     $config->add(
  *         ClassSet::fromDir(__DIR__ . '/../src'),
  *         ...$consumerMustOnlyDependOn(
- *             'Ballicom\AccountsIq\Facade',          // the library's public @api namespace
- *             'Ballicom\AccountsIq\Gateway',         // its @internal namespaces …
- *             'Ballicom\AccountsIq\Api',
+ *             'Acme\Billing\Facade',                 // the library's public @api namespace
+ *             'Acme\Billing\Gateway',                // its @internal namespaces …
+ *             'Acme\Billing\Api',
  *         ),
  *     );
  *

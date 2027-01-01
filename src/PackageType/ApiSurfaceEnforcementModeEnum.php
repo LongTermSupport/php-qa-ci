@@ -17,7 +17,7 @@ use InvalidArgumentException;
  * which is wrong for a package that IS a consumable library yet must carry a
  * different `type` for an unrelated reason — the motivating case is a
  * `composer-plugin` that self-deploys but still ships a public API
- * (`ballicom/ballicom-sql`). A composer-plugin is a form of library, not an
+ * (say `acme/sql-deployer`). A composer-plugin is a form of library, not an
  * application, so its public surface deserves the same discipline.
  *
  * This enum makes the decision configurable via `phpqaciApiOrInternal.enforce`:

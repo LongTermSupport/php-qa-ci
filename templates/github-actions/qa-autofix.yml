@@ -89,7 +89,7 @@
 # - Every step runs `"$(composer config bin-dir)/qa"`, so a project that sets
 #   `config.bin-dir` (e.g. `bin`) needs no edit.
 #
-# PRIVATE FIRST-PARTY DEPENDENCIES (ballicom/*, lts/* via github_deploy_* aliases)
+# PRIVATE FIRST-PARTY DEPENDENCIES (acme/*, lts/* via github_deploy_* aliases)
 # --------------------------------------------------------------------------------
 # If composer.lock pins any dep to a `github_deploy_*` SSH alias, CI's GITHUB_TOKEN
 # cannot clone it. An organisation secret CI_SSH_DEPLOY_BUNDLE may already provide

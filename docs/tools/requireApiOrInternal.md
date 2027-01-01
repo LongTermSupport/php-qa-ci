@@ -179,9 +179,9 @@ $consumerMustOnlyDependOn = require getenv('PHPQACI_ARKITECT_CONSUMER_API_BOUNDA
 $config->add(
     ClassSet::fromDir(__DIR__ . '/../src'),
     ...$consumerMustOnlyDependOn(
-        'Ballicom\AccountsIq\Facade',   // the library's public @api namespace
-        'Ballicom\AccountsIq\Gateway',  // its @internal namespaces, off-limits …
-        'Ballicom\AccountsIq\Api',
+        'Acme\Billing\Facade',          // the library's public @api namespace
+        'Acme\Billing\Gateway',         // its @internal namespaces, off-limits …
+        'Acme\Billing\Api',
     ),
 );
 ```

@@ -3,7 +3,7 @@
 # ci-push-ssh-deploy-bundle.bash — provision GitHub Actions with a project's
 # private first-party deploy keys, for the QA CI workflow (qa-autofix.yml).
 #
-# WHY: composer.lock pins private first-party packages (e.g. ballicom/*) to SSH
+# WHY: composer.lock pins private first-party packages (e.g. acme/*) to SSH
 # host aliases (github_deploy_*) that exist only in a developer's ~/.ssh/config.
 # CI's GITHUB_TOKEN cannot read sibling private repos, so `composer install` fails
 # there. Rather than mint a PAT, reuse the existing per-repo READ-ONLY deploy keys:
