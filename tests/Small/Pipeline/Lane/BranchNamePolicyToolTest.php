@@ -182,16 +182,18 @@ final class BranchNamePolicyToolTest extends TestCase
 
     /** A private repository checked out by CI: no origin/HEAD, and no credentials to ask the remote. */
     #[Test]
-    public function theDefaultBranchTheGitHubEventNamesIsExemptWithoutAskingTheRemote(): void
+    public function theDefaultBranchTheGitHubEventNamesIsExemptWhereTheRemoteCannotBeAsked(): void
     {
-        $event = $this->factory->project->write('event.json', '{"repository": {"default_branch": "trunk"}}');
-        $this->factory->processes->willSucceed("trunk\n")->willFail(128, 'fatal: ref refs/remotes/origin/HEAD is not a symbolic ref');
-
-        $result = new BranchNamePolicyTool(event: new GitHubEvent(['GITHUB_EVENT_PATH' => $event]))->run($this->factory->context());
-
-        self::assertTrue($result->isSuccess());
+        self::assertTrue($this->runOnTrunkWithAnEventAbout('acme/app'));
         self::assertStringContainsString("PASS — branch 'trunk' is exempt", $this->factory->output->fetch());
-        self::assertSame(['git rev-parse --abbrev-ref HEAD', 'git symbolic-ref refs/remotes/origin/HEAD'], $this->factory->processes->commandLines());
+    }
+
+    /** A workflow may check out another repository, whose default branch the event does not name. */
+    #[Test]
+    public function anEventAboutAnotherRepositoryExemptsNothing(): void
+    {
+        self::assertFalse($this->runOnTrunkWithAnEventAbout('acme/other'));
+        self::assertStringContainsString('could not detect default branch', $this->factory->output->fetch());
     }
 
     #[Test]
@@ -203,7 +205,7 @@ final class BranchNamePolicyToolTest extends TestCase
         self::assertTrue($this->tool()->run($this->factory->context())->isSuccess());
         self::assertSame(
             "[branchNamePolicy] Current branch: php8.5\n"
-            . '[branchNamePolicy] WARNING: could not detect default branch via git symbolic-ref, the GitHub event or git ls-remote.'
+            . '[branchNamePolicy] WARNING: could not detect default branch via git symbolic-ref, git ls-remote or the GitHub event.'
             . " If this branch should be exempt, add it to qaConfig/branchNamePolicy.yaml under extra_exempt_branches.\n"
             . '[branchNamePolicy] Loading project overrides from ' . $this->factory->project->path . "/qaConfig/branchNamePolicy.yaml\n"
             . "[branchNamePolicy] PASS — branch 'php8.5' is exempt (default/protected).\n",
@@ -272,6 +274,19 @@ final class BranchNamePolicyToolTest extends TestCase
             . self::REFUSAL,
             $this->factory->output->fetch(),
         );
+    }
+
+    private function runOnTrunkWithAnEventAbout(string $repository): bool
+    {
+        $event = $this->factory->project->write('event.json', \sprintf('{"repository": {"default_branch": "trunk", "full_name": "%s"}}', $repository));
+        $this->factory->processes
+            ->willSucceed("trunk\n")
+            ->willFail(128, 'fatal: ref refs/remotes/origin/HEAD is not a symbolic ref')
+            ->willFail(128, 'fatal: could not read Username')
+            ->willSucceed("https://github.com/acme/app\n")
+        ;
+
+        return new BranchNamePolicyTool(event: new GitHubEvent(['GITHUB_EVENT_PATH' => $event]))->run($this->factory->context())->isSuccess();
     }
 
     /** The lane as it runs outside a GitHub workflow, whatever is running these tests. */

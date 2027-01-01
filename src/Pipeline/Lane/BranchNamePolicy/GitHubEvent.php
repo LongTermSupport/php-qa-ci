@@ -25,15 +25,36 @@ final readonly class GitHubEvent
     /** The repository's default branch, or null outside a workflow run that says. */
     public function defaultBranch(): ?string
     {
+        return $this->repositoryField('default_branch');
+    }
+
+    /** Whether the remote at this URL is the repository the event is about. */
+    public function describes(string $remoteUrl): bool
+    {
+        $name = $this->repositoryField('full_name');
+        if (null === $name) {
+            return false;
+        }
+
+        $path = strtolower(rtrim($remoteUrl, '/'));
+        $path = str_ends_with($path, '.git') ? substr($path, 0, -4) : $path;
+        $name = strtolower($name);
+
+        // `https://host/owner/name` or `git@host:owner/name`.
+        return str_ends_with($path, '/' . $name) || str_ends_with($path, ':' . $name);
+    }
+
+    private function repositoryField(string $field): ?string
+    {
         $file = $this->environment['GITHUB_EVENT_PATH'] ?? null;
         if (null === $file || !is_file($file)) {
             return null;
         }
 
         $payload    = \Safe\json_decode(\Safe\file_get_contents($file), true);
-        $repository = \is_array($payload) ? $payload['repository']           ?? null : null;
-        $branch     = \is_array($repository) ? $repository['default_branch'] ?? null : null;
+        $repository = \is_array($payload) ? $payload['repository'] ?? null : null;
+        $value      = \is_array($repository) ? $repository[$field] ?? null : null;
 
-        return \is_string($branch) && '' !== $branch ? $branch : null;
+        return \is_string($value) && '' !== $value ? $value : null;
     }
 }

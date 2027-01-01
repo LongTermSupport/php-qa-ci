@@ -10,9 +10,9 @@ use LTS\PHPQA\Pipeline\Process\ProcessRunnerInterface;
 
 /**
  * The git probes the policy needs, each a quiet subprocess: whether the
- * project is a work tree, the current branch, and the repository's default
- * branch (origin/HEAD locally, else asked of the remote, which is what CI
- * checkouts need).
+ * project is a work tree, the current branch, where origin points, and the
+ * repository's default branch (origin/HEAD locally, else asked of the remote,
+ * which is what CI checkouts need).
  *
  * @internal
  */
@@ -51,20 +51,21 @@ final readonly class GitBranches
         return $branch;
     }
 
-    /**
-     * The repository's default branch: origin/HEAD, else the one the CI run
-     * declares, else what the remote answers. Null when none can say.
-     */
-    public function defaultBranch(?string $declared = null): ?string
+    /** Where origin points, or null when there is no origin. */
+    public function originUrl(): ?string
+    {
+        $result = $this->git('remote', 'get-url', 'origin');
+
+        return $result->succeeded() ? trim($result->output) : null;
+    }
+
+    /** The repository's default branch, or null when neither probe can say. */
+    public function defaultBranch(): ?string
     {
         $local = $this->git('symbolic-ref', 'refs/remotes/origin/HEAD');
         $ref   = trim($local->output);
         if ($local->succeeded() && str_starts_with($ref, 'refs/remotes/origin/')) {
             return substr($ref, \strlen('refs/remotes/origin/'));
-        }
-
-        if (null !== $declared) {
-            return $declared;
         }
 
         $remote = $this->git('ls-remote', '--symref', 'origin', self::HEAD);

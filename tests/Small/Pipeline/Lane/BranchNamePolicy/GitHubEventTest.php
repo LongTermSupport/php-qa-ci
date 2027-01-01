@@ -60,6 +60,29 @@ final class GitHubEventTest extends TestCase
     }
 
     #[Test]
+    #[DataProvider('remotes')]
+    public function theEventDescribesItsOwnRepositoryOnly(string $url, bool $described): void
+    {
+        self::assertSame($described, $this->event('{"repository": {"full_name": "Acme/App"}}')->describes($url));
+    }
+
+    /** @return iterable<string, array{string, bool}> */
+    public static function remotes(): iterable
+    {
+        yield 'https' => ['https://github.com/acme/app', true];
+        yield 'https with suffix and slash' => ['https://github.com/Acme/App.git/', true];
+        yield 'ssh' => ['git@github.com:acme/app.git', true];
+        yield 'another repository' => ['https://github.com/acme/other', false];
+        yield 'a name that only ends the same' => ['https://github.com/not-acme/app', false];
+    }
+
+    #[Test]
+    public function anEventThatNamesNoRepositoryDescribesNone(): void
+    {
+        self::assertFalse($this->event('{}')->describes('https://github.com/acme/app'));
+    }
+
+    #[Test]
     public function outsideAWorkflowThereIsNone(): void
     {
         self::assertNull(new GitHubEvent([])->defaultBranch());

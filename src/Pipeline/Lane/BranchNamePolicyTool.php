@@ -77,12 +77,12 @@ final readonly class BranchNamePolicyTool implements ToolInterface
         $context->writeln('[branchNamePolicy] Current branch: ' . $branch);
 
         $exempt        = [];
-        $defaultBranch = $git->defaultBranch($this->event->defaultBranch());
+        $defaultBranch = $git->defaultBranch() ?? $this->declaredDefaultBranch($git);
         if (null !== $defaultBranch) {
             $context->writeln('[branchNamePolicy] Default branch detected: ' . $defaultBranch);
             $exempt[] = $defaultBranch;
         } else {
-            $context->writeln('[branchNamePolicy] WARNING: could not detect default branch via git symbolic-ref, the GitHub event or git ls-remote. If this branch should be exempt, add it to qaConfig/branchNamePolicy.yaml under extra_exempt_branches.');
+            $context->writeln('[branchNamePolicy] WARNING: could not detect default branch via git symbolic-ref, git ls-remote or the GitHub event. If this branch should be exempt, add it to qaConfig/branchNamePolicy.yaml under extra_exempt_branches.');
         }
 
         $overrides = $this->config->load($context->config->paths->projectConfigDir);
@@ -106,6 +106,22 @@ final readonly class BranchNamePolicyTool implements ToolInterface
         $context->writeIdentifier(self::IDENTIFIER);
 
         return ToolResultDto::failed(\sprintf("branch '%s' matches no allowed prefix", $branch));
+    }
+
+    /**
+     * The default branch the GitHub event names, where origin is the repository
+     * the event describes: a workflow may check out another one.
+     */
+    private function declaredDefaultBranch(GitBranches $git): ?string
+    {
+        $declared = $this->event->defaultBranch();
+        if (null === $declared) {
+            return null;
+        }
+
+        $origin = $git->originUrl();
+
+        return null !== $origin && $this->event->describes($origin) ? $declared : null;
     }
 
     /** The failure for a repository git will not read, or null when it reads it or there is none. */
