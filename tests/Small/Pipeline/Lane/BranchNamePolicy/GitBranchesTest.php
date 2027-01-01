@@ -14,6 +14,8 @@ use PHPUnit\Framework\Attributes\Small;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Process\Exception\ProcessTimedOutException;
+use Symfony\Component\Process\Process;
 
 /**
  * The remote is asked for the default branch first: a clone's origin/HEAD is
@@ -66,6 +68,15 @@ final class GitBranchesTest extends TestCase
         self::assertNotNull($answer);
         self::assertSame('php8.4', $answer->name);
         self::assertSame('the local origin/HEAD, which may be stale: origin could not be asked', $answer->answeredBy);
+    }
+
+    #[Test]
+    public function aRemoteThatDoesNotAnswerInTimeLeavesTheLocalRef(): void
+    {
+        $this->processes->willRun(static fn (ProcessSpecDto $spec): ProcessResultDto => throw new ProcessTimedOutException(new Process($spec->command), ProcessTimedOutException::TYPE_GENERAL));
+        $this->processes->willSucceed("refs/remotes/origin/php8.4\n");
+
+        self::assertSame('php8.4', $this->branches()->defaultBranch());
     }
 
     #[Test]

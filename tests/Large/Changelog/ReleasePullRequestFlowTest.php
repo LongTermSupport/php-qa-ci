@@ -81,7 +81,7 @@ return static fn (\LTS\PHPQA\Pipeline\Config\QaConfigBuilder $qa) => $qa->withRe
         $merged = $this->check();
         self::assertSame([], $merged->problems, implode("\n", $merged->problems));
         self::assertSame('Range: since the last release tag 85.0.0.', $merged->report[1]);
-        self::assertSame('1 watched file changed; recorded by 1 new "## Unreleased" entry.', $merged->report[2]);
+        self::assertSame('1 watched file changed; recorded by 1 new "## Unreleased" entry.', $merged->report[3]);
 
         $pending = $this->cli(self::PENDING_TAGS);
         self::assertSame(0, $pending->getExitCode(), $pending->getErrorOutput());
