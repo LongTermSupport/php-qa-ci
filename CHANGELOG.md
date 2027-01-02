@@ -27,6 +27,9 @@ the release and its tag. The full rules are in
 
 ### Changed — breaking
 
+- **`markdownFormat` checks an absolute path inside the project** given to
+  `withMarkdownFormatPaths()`, which it used to skip as not present. A read-only run can now fail
+  on the markdown there.
 - **Rector's PHPUnit set runs over every checked path**, not the tests directory alone. A test kept
   elsewhere, such as in a directory added with `withCheckedPaths()`, is now rewritten, and a
   read-only run fails until it has been.

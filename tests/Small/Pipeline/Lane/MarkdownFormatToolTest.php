@@ -50,6 +50,10 @@ final class MarkdownFormatToolTest extends TestCase
 
     private const string DOCS = 'docs';
 
+    private const string HANDBOOK = 'handbook';
+
+    private const string HANDBOOK_INTRO = 'handbook/intro.md';
+
     private const string CHECK = '--check';
 
     private const string FORMAT = 'format-markdown';
@@ -209,13 +213,41 @@ final class MarkdownFormatToolTest extends TestCase
     {
         $cli = $this->installDaemon();
         $this->writeReadme();
-        $this->factory->project->write('handbook/intro.md', "# Intro\n");
+        $this->factory->project->write(self::HANDBOOK_INTRO, "# Intro\n");
         $this->noneIgnored()->willSucceed();
 
-        $config = $this->factory->builder()->withMarkdownFormatPaths('handbook')->build();
+        $config = $this->factory->builder()->withMarkdownFormatPaths(self::HANDBOOK)->build();
         new MarkdownFormatTool()->run($this->factory->context($config));
 
-        self::assertSame([[$cli, self::FORMAT, self::CHECK, $this->rooted('handbook')]], $this->commands(), 'the project list replaces the defaults');
+        self::assertSame([[$cli, self::FORMAT, self::CHECK, $this->rooted(self::HANDBOOK)]], $this->commands(), 'the project list replaces the defaults');
+    }
+
+    /** An absolute path inside the project names the same files as its project-relative form. */
+    #[Test]
+    public function anAbsolutePathInsideTheProjectIsFormatted(): void
+    {
+        $cli = $this->installDaemon();
+        $this->factory->project->write(self::HANDBOOK_INTRO, "# Intro\n");
+        $this->noneIgnored()->willSucceed();
+
+        $config = $this->factory->builder()->withMarkdownFormatPaths($this->rooted(self::HANDBOOK))->build();
+        new MarkdownFormatTool()->run($this->factory->context($config));
+
+        self::assertSame([[$cli, self::FORMAT, self::CHECK, $this->rooted(self::HANDBOOK)]], $this->commands());
+    }
+
+    #[Test]
+    public function theProjectRootWrittenWithItsSlashIsHandedOnAsADot(): void
+    {
+        $cli = $this->installDaemon();
+        $this->writeReadme();
+        $this->noneIgnored()->willSucceed();
+
+        $config = $this->factory->builder()->withMarkdownFormatPaths($this->rooted(''))->build();
+        new MarkdownFormatTool()->run($this->factory->context($config));
+
+        self::assertSame(['--', '.'], \array_slice($this->factory->processes->specs[0]->command, -2), 'git is asked about a dot, not an empty pathspec');
+        self::assertSame([[$cli, self::FORMAT, self::CHECK, $this->rooted('.')]], $this->commands());
     }
 
     /**
