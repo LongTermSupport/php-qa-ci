@@ -67,6 +67,11 @@ final readonly class CacheKeyReader
 
         $method = $call->name->toLowerString();
         $type   = TypeCombinator::removeNull($scope->getType($call->var));
+        // Laravel's cache contract extends PSR-16 and accepts these characters in a key.
+        if (new ObjectType('Illuminate\Contracts\Cache\Repository')->isSuperTypeOf($type)->yes()) {
+            return [];
+        }
+
         foreach (self::METHODS as $interface => $methods) {
             if (!isset($methods[$method]) || !new ObjectType($interface)->isSuperTypeOf($type)->yes()) {
                 continue;

@@ -26,6 +26,10 @@ namespace Psr\SimpleCache {
     }
 }
 
+namespace Illuminate\Contracts\Cache {
+    interface Repository extends \Psr\SimpleCache\CacheInterface {}
+}
+
 namespace Symfony\Contracts\Cache {
     interface CacheInterface
     {
@@ -96,6 +100,50 @@ namespace LTS\PHPQA\Tests\Assets\PHPStan\CacheKeyReservedCharacter {
             $cache->delete($later);
             $later = 'a:b';
         }
+
+        /** @param list<string> $keys */
+        public function overwrittenOrAnotherScope(
+            CacheInterface $cache,
+            \Illuminate\Contracts\Cache\Repository $laravel,
+            array $keys,
+        ): void {
+            $laravel->get('user:1');
+
+            $key = 'a:b';
+            foreach ($keys as $key) {
+                $cache->delete($key);
+            }
+
+            $listed = 'a:b';
+            [$listed] = $keys;
+            $cache->delete($listed);
+
+            $referred = 'a:b';
+            $referred = &$keys[0];
+            $cache->delete($referred);
+
+            $filled = 'a:b';
+            $this->fill($filled);
+            $cache->delete($filled);
+
+            $matched = 'a:b';
+            preg_match('~x~', 'x', $matched);
+            $cache->delete($matched);
+
+            $shadowed = 'a:b';
+            array_map(
+                static fn (string $shadowed): bool => $cache->delete($shadowed),
+                $keys,
+            );
+        }
+
+        public function reportedFromAList(CacheItemPoolInterface $pool, string $first, string $suffix): void
+        {
+            $second = 'a:' . $suffix;
+            $pool->getItems([$first, $second]); // variable : second 142
+        }
+
+        private function fill(string &$key): void {}
 
         private function build(string $part): string
         {

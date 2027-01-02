@@ -17,7 +17,7 @@ use PHPStan\Collectors\Collector;
  *
  * @internal
  *
- * @implements Collector<MethodCall, array{string, string, int, string, string|null}>
+ * @implements Collector<MethodCall, array{string, list<string>, int, string, string|null}>
  */
 final readonly class CacheKeyVariableCallCollector implements Collector
 {
@@ -27,8 +27,9 @@ final readonly class CacheKeyVariableCallCollector implements Collector
     }
 
     /**
-     * @return array{string, string, int, string, string|null}|null function, variable, line, method,
-     *                                                              the trait's file when in one
+     * @return array{string, list<string>, int, string, string|null}|null function, variables, line,
+     *                                                                    method, the trait's file when
+     *                                                                    in one
      */
     public function processNode(Node $node, Scope $scope): ?array
     {
@@ -36,14 +37,21 @@ final readonly class CacheKeyVariableCallCollector implements Collector
             return null;
         }
 
-        $key = new CacheKeyReader()->keysOf($node, $scope)[0] ?? null;
-        if (!$key instanceof Variable || !\is_string($key->name)) {
+        $variables = [];
+        foreach (new CacheKeyReader()->keysOf($node, $scope) as $key) {
+            // A value PHPStan knows is ForbidCacheKeyReservedCharacterRule's to report.
+            if ($key instanceof Variable && \is_string($key->name) && [] === $scope->getType($key)->getConstantStrings()) {
+                $variables[] = $key->name;
+            }
+        }
+
+        if ([] === $variables) {
             return null;
         }
 
         return [
             ClassNameVariableWriteCollector::functionKey($scope),
-            $key->name,
+            $variables,
             $node->getStartLine(),
             $node->name->toString(),
             $scope->isInTrait() ? $scope->getTraitReflection()->getFileName() : null,

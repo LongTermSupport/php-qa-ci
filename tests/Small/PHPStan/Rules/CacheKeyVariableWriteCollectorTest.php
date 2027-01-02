@@ -12,6 +12,7 @@ use PhpParser\Node\Expr\AssignOp\Concat as AppendAssign;
 use PhpParser\Node\Expr\PropertyFetch;
 use PhpParser\Node\Expr\Variable;
 use PHPStan\Analyser\Scope;
+use PHPStan\Reflection\ReflectionProvider;
 use PHPStan\Type\StringType;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Small;
@@ -31,9 +32,9 @@ final class CacheKeyVariableWriteCollectorTest extends TestCase
     #[Test]
     public function anAssignmentReplacesTheValueEvenWithNothingReserved(): void
     {
-        $assign = new Assign(new Variable('key'), new Variable('other'), ['startLine' => 7]);
+        $assign = new Assign(new Variable('key'), new Variable('other'), ['startLine' => 7, 'endLine' => 7]);
 
-        self::assertSame(['::f', 'key', 7, ''], new CacheKeyVariableWriteCollector()->processNode($assign, $this->scope()));
+        self::assertSame(['::f', ['key'], 7, 7, ''], $this->collector()->processNode($assign, $this->scope()));
     }
 
     #[Test]
@@ -41,7 +42,7 @@ final class CacheKeyVariableWriteCollectorTest extends TestCase
     {
         $append = new AppendAssign(new Variable('key'), new Variable('other'));
 
-        self::assertNull(new CacheKeyVariableWriteCollector()->processNode($append, $this->scope()));
+        self::assertNull($this->collector()->processNode($append, $this->scope()));
     }
 
     #[Test]
@@ -49,7 +50,12 @@ final class CacheKeyVariableWriteCollectorTest extends TestCase
     {
         $assign = new Assign(new PropertyFetch(new Variable('this'), 'key'), new Variable('other'));
 
-        self::assertNull(new CacheKeyVariableWriteCollector()->processNode($assign, $this->scope()));
+        self::assertNull($this->collector()->processNode($assign, $this->scope()));
+    }
+
+    private function collector(): CacheKeyVariableWriteCollector
+    {
+        return new CacheKeyVariableWriteCollector(self::createStub(ReflectionProvider::class));
     }
 
     private function scope(): Scope

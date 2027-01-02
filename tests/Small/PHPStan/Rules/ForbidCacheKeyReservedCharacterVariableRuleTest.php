@@ -47,17 +47,18 @@ final class ForbidCacheKeyReservedCharacterVariableRuleTest extends RuleTestCase
             \assert(isset($found[1], $found[2], $found[3]));
             $expected[] = [
                 \sprintf(
-                    'Cache key in $%s (line %s), passed to delete(), holds "%s", which PSR-6 reserves: '
+                    'Cache key in $%s (line %s), passed to %s(), holds "%s", which PSR-6 reserves: '
                     . 'a validating cache throws on it. See docs/phpstan-rules/forbid-cache-key-reserved-character.md.',
                     $found[2],
                     $found[3],
+                    str_contains($line, 'getItems') ? 'getItems' : 'delete',
                     $found[1],
                 ),
                 $index + 1,
             ];
         }
 
-        self::assertCount(2, $expected);
+        self::assertCount(3, $expected);
         $this->analyse([self::FIXTURE], $expected);
     }
 
@@ -78,6 +79,9 @@ final class ForbidCacheKeyReservedCharacterVariableRuleTest extends RuleTestCase
 
     protected function getCollectors(): array
     {
-        return [new CacheKeyVariableWriteCollector(), new CacheKeyVariableCallCollector()];
+        return [
+            new CacheKeyVariableWriteCollector(self::createReflectionProvider()),
+            new CacheKeyVariableCallCollector(),
+        ];
     }
 }

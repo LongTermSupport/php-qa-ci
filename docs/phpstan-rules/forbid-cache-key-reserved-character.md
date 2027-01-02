@@ -16,11 +16,17 @@ A character PSR-6 reserves, `{}()/\@:`, written into the key of one of these cal
 Only text the code itself writes is judged: a literal or a constant (`Foo::class` holds a `\`,
 `__METHOD__` holds `:`), each side of a concatenation, the text between the variables of an
 interpolated string, a `sprintf()` format and its arguments, and the branches of `?:`, `??` and a
-ternary. A parameter, a property, or what another function or method returns is never judged. A
-list of keys is read when it is written as an array literal.
+ternary. A parameter, a property, or what another function or method returns is judged only when
+PHPStan knows its literal value, from its declared or PHPDoc type. A list of keys is read when it
+is written as an array literal.
 
-A key put together in a variable first is reported at the call. The last assignment above the call
-decides, and a `.=` adding a reserved character counts. That is read by line, not by control flow.
+A key put together in a variable first is reported at the call. The last write above the call
+decides, and a `.=` adding a reserved character counts. A `foreach`, a destructuring, a reference
+and a by-reference argument each replace the value with one that is not judged, and a closure's
+variables are not those around it. That is read by line, not by control flow.
+
+A `Illuminate\Contracts\Cache\Repository` receiver is not judged: Laravel's cache accepts these
+characters.
 
 ```php
 $pool->getItem('user:' . $id);
