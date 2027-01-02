@@ -128,7 +128,8 @@ vendor/bin/arkitect-rule 'controllers must be named consistently' tests/Fixtures
   the lane exports, from the same phar, with no baseline. The entry config is loaded and every
   rule it registered is re-added against the probed path in place of its own class sets, so a
   config that hard-codes `src/` (as the template does) is probed as readily as the default.
-  `withArkitectExcludedPaths` does not apply to the probed path.
+  Neither `withArkitectExcludedPaths` nor `withIgnoredPaths` applies to the probed path, so a
+  fixture can be kept in an ignored directory.
 - **Naming the rule.** PHPArkitect gives a rule no identifier: its `because` clause is the only
   name it has, and every violation it prints ends in that clause. The first argument is matched
   as text against those messages. Each bundled rule ends its clause with its identifier,

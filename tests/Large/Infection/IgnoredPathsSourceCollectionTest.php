@@ -43,7 +43,7 @@ final class IgnoredPathsSourceCollectionTest extends TestCase
         '$schema'                   => 'the schema reference',
         'threads'                   => 'a count or "max"',
         'dotsPerRow'                => 'a count or "max"',
-        'source.excludes'           => 'relative to each source directory, which the derivation makes absolute',
+        'source.excludes'           => 'relative to each source directory, and it is the source directories that are made absolute',
         'testFramework'             => 'a framework name',
         'staticAnalysisTool'        => 'a tool name',
         'staticAnalysisToolOptions' => 'command-line options',
