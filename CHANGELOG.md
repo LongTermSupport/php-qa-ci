@@ -27,8 +27,8 @@ the release and its tag. The full rules are in
 
 ### Fixed
 
-- **The PHPStan lane's Turbo report cannot hang or abort the lane.** `diagnose` is stopped after
-  120 seconds and a manifest that cannot be read is reported; either way the state is `unknown`. An
+- **The Turbo report cannot hang or abort a lane.** `diagnose` is stopped after 120 seconds, and
+  a manifest or PHP that cannot be asked is reported in a line, in the PHPStan and Rector lanes. An
   extension of another version loaded by `php.ini` is no longer answered with "run turbo-install".
 
 ## 85.42.0 — 2027-01-02

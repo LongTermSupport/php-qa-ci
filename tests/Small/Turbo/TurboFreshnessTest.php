@@ -157,6 +157,18 @@ final class TurboFreshnessTest extends TestCase
         self::assertNull($this->freshness()->problem($this->pharDir->path));
     }
 
+    /** The line is information, so a manifest that cannot be read is said, never thrown at the lane. */
+    #[Test]
+    public function aManifestThatCannotBeReadIsReportedRatherThanThrown(): void
+    {
+        $this->pharDir->write(self::MANIFEST, '{not json');
+
+        self::assertStringStartsWith(
+            'PHPStan Turbo: cannot check the installed files: ',
+            (string)$this->freshness()->problem($this->pharDir->path),
+        );
+    }
+
     #[Test]
     public function withoutAPlatformItJudgesTheRunningHost(): void
     {

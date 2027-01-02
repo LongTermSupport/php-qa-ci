@@ -141,6 +141,19 @@ final class DiagnoseTurboProbeTest extends TestCase
         self::assertStringContainsString('did not answer within 120 seconds', $this->factory->output->fetch());
     }
 
+    #[Test]
+    public function aManifestThatCannotBeReadIsReportedAndLeavesAMissingTurboUnknown(): void
+    {
+        $this->factory->project->write('phar/turbo-ext.json', '{not json');
+        $this->factory->processes->willSucceed(self::NOT_LOADED);
+        $paths = $this->factory->paths(pharDir: $this->factory->project->path . '/phar');
+
+        $status = $this->probe($this->shippedHost())->status($this->factory->context($this->factory->builder(paths: $paths)->build()), self::WRAPPER);
+
+        self::assertSame(TurboStateEnum::Unknown, $status->state);
+        self::assertStringContainsString('cannot tell whether a build is shipped for this host', $this->factory->output->fetch());
+    }
+
     /**
      * A warm `-p` run reuses what diagnose printed and starts no PHPStan; whether a
      * missing Turbo is a fault is still judged against the host and the manifest on every run.

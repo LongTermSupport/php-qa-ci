@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace LTS\PHPQA\Turbo;
 
+use RuntimeException;
+use Safe\Exceptions\SafeExceptionInterface;
+
 /**
  * Whether the Turbo binary and core installed under `vendor-phar/turbo-ext/` are the files the
  * committed `vendor-phar/turbo-ext.json` pins for this host. The directory is untracked and
@@ -13,7 +16,8 @@ namespace LTS\PHPQA\Turbo;
  * this, since it records what the install fetched, not what the manifest pins now.
  *
  * Silent where nothing is expected: a host the manifest pins no build for, or no manifest at all
- * (a broken or absent one is another check's finding).
+ * (an absent one is another check's finding). The answer is information, so a manifest, a file or
+ * a PHP that cannot be asked is one more line, never an exception.
  *
  * @internal
  */
@@ -34,6 +38,15 @@ final readonly class TurboFreshness
      * @return string|null one plain line saying what is wrong and how to fix it, null when nothing is
      */
     public function problem(string $pharDir, ?string $phpBinary = null): ?string
+    {
+        try {
+            return $this->installedProblem($pharDir, $phpBinary);
+        } catch (RuntimeException|SafeExceptionInterface $unanswerable) {
+            return 'PHPStan Turbo: cannot check the installed files: ' . $unanswerable->getMessage();
+        }
+    }
+
+    private function installedProblem(string $pharDir, ?string $phpBinary): ?string
     {
         $manifestPath = $pharDir . '/' . basename(TurboManifest::PATH);
         if (!is_file($manifestPath)) {
