@@ -25,6 +25,7 @@ use Symfony\Component\Process\Exception\ProcessTimedOutException;
  */
 final readonly class DiagnoseTurboProbe implements TurboProbeInterface
 {
+    /** The phar diagnose is asked of, under the PHAR directory. */
     private const string PHAR = '/phpstan.phar';
 
     /** Far beyond a diagnose that is working; the report is information, so it never holds the lane for long. */
