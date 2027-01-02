@@ -25,6 +25,11 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+### Fixed
+
+- **Rector's Safe pass runs under the pipeline's process limit,** half of what `nproc` reports. It
+  counted `/proc/cpuinfo`, which ignores a CPU limit on the process.
+
 ## 85.42.0 — 2027-01-02
 
 ### Changed — breaking
