@@ -7,7 +7,6 @@ namespace LTS\PHPQA\PHPStan\Rules;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\ArrayDimFetch;
-use PhpParser\Node\Expr\ArrowFunction;
 use PhpParser\Node\Expr\Assign;
 use PhpParser\Node\Expr\AssignOp\Concat as AppendAssign;
 use PhpParser\Node\Expr\AssignRef;
@@ -15,6 +14,7 @@ use PhpParser\Node\Expr\Closure;
 use PhpParser\Node\Expr\FuncCall;
 use PhpParser\Node\Expr\List_;
 use PhpParser\Node\Expr\MethodCall;
+use PhpParser\Node\Expr\New_;
 use PhpParser\Node\Expr\StaticCall;
 use PhpParser\Node\Expr\Variable;
 use PhpParser\Node\Identifier;
@@ -25,16 +25,17 @@ use PHPStan\Collectors\Collector;
 use PHPStan\Reflection\ParametersAcceptor;
 use PHPStan\Reflection\ReflectionProvider;
 use PHPStan\Type\ObjectType;
+use PHPStan\Type\Type;
 
 /**
  * Collects, for ForbidCacheKeyReservedCharacterVariableRule, what each write of a local variable
- * puts into it, and the lines each closure spans. A write whose value cannot be read (a foreach,
- * a destructuring, a reference, a by-reference argument) is collected as holding nothing reserved,
- * since it replaces what was there. An append of nothing reserved changes nothing and is not.
+ * puts into it. A write whose value cannot be read (a foreach, a destructuring, a reference, a
+ * by-reference argument or closure use) is collected as holding nothing reserved, since it
+ * replaces what was there. An append of nothing reserved changes nothing and is not.
  *
  * @internal
  *
- * @implements Collector<Node, array{string, list<string>, int, int, string|null}>
+ * @implements Collector<Node, array{string, list<string>, int, string}>
  */
 final readonly class CacheKeyVariableWriteCollector implements Collector
 {
@@ -48,17 +49,13 @@ final readonly class CacheKeyVariableWriteCollector implements Collector
     }
 
     /**
-     * @return array{string, list<string>, int, int, string|null}|null function, variables, first and
-     *                                                                 last line, reserved characters
-     *                                                                 (null for a closure)
+     * @return array{string, list<string>, int, string}|null function, variables, line, reserved
+     *                                                       characters
      */
     public function processNode(Node $node, Scope $scope): ?array
     {
         $found = '';
-        if ($node instanceof Closure || $node instanceof ArrowFunction) {
-            $names = [];
-            $found = null;
-        } elseif ($node instanceof Assign) {
+        if ($node instanceof Assign) {
             $names = $this->names($node->var);
             $found = $node->var instanceof Variable ? new CacheKeyReader()->reservedIn($node->expr, $scope) : '';
         } elseif ($node instanceof AppendAssign) {
@@ -71,21 +68,29 @@ final readonly class CacheKeyVariableWriteCollector implements Collector
                     ...$this->names($node->valueVar),
                     ...($node->keyVar instanceof Expr ? $this->names($node->keyVar) : []),
                 ],
+                $node instanceof Closure   => $this->usedByReference($node),
                 default                    => $this->passedByReference($node, $scope),
             };
         }
 
-        if ([] === $names && null !== $found) {
+        if ([] === $names) {
             return null;
         }
 
-        return [
-            ClassNameVariableWriteCollector::functionKey($scope),
-            $names,
-            $node->getStartLine(),
-            $node->getEndLine(),
-            $found,
-        ];
+        return [ClassNameVariableWriteCollector::functionKey($scope), $names, $node->getStartLine(), $found];
+    }
+
+    /** @return list<string> the variables a closure may overwrite, used by reference */
+    private function usedByReference(Closure $closure): array
+    {
+        $names = [];
+        foreach ($closure->uses as $use) {
+            if ($use->byRef) {
+                $names = [...$names, ...$this->names($use->var)];
+            }
+        }
+
+        return $names;
     }
 
     /** @return list<string> the local variables a write to the target replaces */
@@ -116,7 +121,8 @@ final readonly class CacheKeyVariableWriteCollector implements Collector
     /** @return list<string> the variables a call may overwrite through a reference parameter */
     private function passedByReference(Node $node, Scope $scope): array
     {
-        if (!$node instanceof FuncCall && !$node instanceof MethodCall && !$node instanceof StaticCall) {
+        $isCall = $node instanceof FuncCall || $node instanceof MethodCall || $node instanceof StaticCall;
+        if (!$isCall && !$node instanceof New_) {
             return [];
         }
 
@@ -158,8 +164,14 @@ final readonly class CacheKeyVariableWriteCollector implements Collector
     }
 
     /** @return list<ParametersAcceptor> */
-    private function variants(FuncCall|MethodCall|StaticCall $call, Scope $scope): array
+    private function variants(FuncCall|MethodCall|StaticCall|New_ $call, Scope $scope): array
     {
+        if ($call instanceof New_) {
+            return $call->class instanceof Name
+                ? $this->methodVariants(new ObjectType($scope->resolveName($call->class)), '__construct', $scope)
+                : [];
+        }
+
         if ($call instanceof FuncCall) {
             return $call->name instanceof Name && $this->reflectionProvider->hasFunction($call->name, $scope)
                 ? $this->reflectionProvider->getFunction($call->name, $scope)->getVariants()
@@ -178,6 +190,12 @@ final readonly class CacheKeyVariableWriteCollector implements Collector
             return [];
         }
 
-        return $scope->getMethodReflection($type, $call->name->toString())?->getVariants() ?? [];
+        return $this->methodVariants($type, $call->name->toString(), $scope);
+    }
+
+    /** @return list<ParametersAcceptor> */
+    private function methodVariants(Type $type, string $method, Scope $scope): array
+    {
+        return $scope->getMethodReflection($type, $method)?->getVariants() ?? [];
     }
 }

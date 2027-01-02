@@ -37,14 +37,17 @@ final readonly class ForbidCacheKeyReservedCharacterVariableRule implements Rule
     public function processNode(Node $node, Scope $scope): array
     {
         $written = $node->get(CacheKeyVariableWriteCollector::class);
+        $blocks  = $node->get(CacheKeyBlockCollector::class);
         $errors  = [];
 
         foreach ($node->get(CacheKeyVariableCallCollector::class) as $file => $calls) {
-            $writes   = $written[$file] ?? [];
             $closures = [];
-            foreach ($writes as [, , $first, $last, $reserved]) {
-                if (null === $reserved) {
+            $branches = [];
+            foreach ($blocks[$file] ?? [] as [$isClosure, $first, $last]) {
+                if ($isClosure) {
                     $closures[] = [$first, $last];
+                } else {
+                    $branches[] = [$first, $last];
                 }
             }
 
@@ -52,20 +55,28 @@ final readonly class ForbidCacheKeyReservedCharacterVariableRule implements Rule
                 foreach ($variables as $variable) {
                     $writtenOn = 0;
                     $found     = '';
-                    foreach ($writes as [$writtenIn, $names, $writeLine, , $reserved]) {
+                    foreach ($written[$file] ?? [] as [$writtenIn, $names, $writeLine, $reserved]) {
                         if (
-                            $writtenIn === $function
-                            && \in_array($variable, $names, true)
-                            && $writeLine <= $line
-                            && $writeLine >= $writtenOn
-                            && $this->closureAt($writeLine, $closures) === $this->closureAt($line, $closures)
+                            $writtenIn !== $function
+                            || !\in_array($variable, $names, true)
+                            || $writeLine > $line
+                            || $writeLine < $writtenOn
                         ) {
-                            $writtenOn = $writeLine;
-                            $found     = (string)$reserved;
+                            continue;
                         }
+
+                        // Forgetting can only quieten, so it counts from wherever it is written.
+                        if ('' !== $reserved && $this->innermost($writeLine, $closures) !== $this->innermost($line, $closures)) {
+                            continue;
+                        }
+
+                        $writtenOn = $writeLine;
+                        $found     = $reserved;
                     }
 
-                    if ('' === $found) {
+                    // A write in a branch the call is outside of may not have run.
+                    $branch = $this->innermost($writtenOn, $branches);
+                    if ('' === $found || (null !== $branch && ($line < $branch[0] || $line > $branch[1]))) {
                         continue;
                     }
 
@@ -89,19 +100,16 @@ final readonly class ForbidCacheKeyReservedCharacterVariableRule implements Rule
     }
 
     /**
-     * The innermost closure the line is in, as its first and last line: a closure's variables
-     * are not those around it. Empty when the line is in none.
+     * @param list<array{int, int}> $spans
      *
-     * @param list<array{int, int}> $closures
+     * @return array{int, int}|null the innermost span the line is in
      */
-    private function closureAt(int $line, array $closures): string
+    private function innermost(int $line, array $spans): ?array
     {
-        $innermost = '';
-        $start     = 0;
-        foreach ($closures as [$first, $last]) {
-            if ($first <= $line && $line <= $last && $first >= $start) {
-                $start     = $first;
-                $innermost = $first . '-' . $last;
+        $innermost = null;
+        foreach ($spans as $span) {
+            if ($span[0] <= $line && $line <= $span[1] && (null === $innermost || $span[0] >= $innermost[0])) {
+                $innermost = $span;
             }
         }
 

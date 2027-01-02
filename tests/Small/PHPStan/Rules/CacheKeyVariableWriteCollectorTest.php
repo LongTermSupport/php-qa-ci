@@ -34,7 +34,7 @@ final class CacheKeyVariableWriteCollectorTest extends TestCase
     {
         $assign = new Assign(new Variable('key'), new Variable('other'), ['startLine' => 7, 'endLine' => 7]);
 
-        self::assertSame(['::f', ['key'], 7, 7, ''], $this->collector()->processNode($assign, $this->scope()));
+        self::assertSame(['::f', ['key'], 7, ''], $this->collector()->processNode($assign, $this->scope()));
     }
 
     #[Test]

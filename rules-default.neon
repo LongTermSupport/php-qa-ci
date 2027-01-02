@@ -212,6 +212,10 @@ services:
         tags:
             - phpstan.collector
     -
+        class: LTS\PHPQA\PHPStan\Rules\CacheKeyBlockCollector
+        tags:
+            - phpstan.collector
+    -
         class: LTS\PHPQA\PHPStan\Rules\CacheKeyVariableCallCollector
         tags:
             - phpstan.collector

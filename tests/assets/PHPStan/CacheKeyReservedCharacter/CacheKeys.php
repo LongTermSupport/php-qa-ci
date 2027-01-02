@@ -50,6 +50,11 @@ namespace LTS\PHPQA\Tests\Assets\PHPStan\CacheKeyReservedCharacter {
         public function get(string $key): void {}
     }
 
+    class Filler
+    {
+        public function __construct(string &$key) {}
+    }
+
     class CacheKeys
     {
         private const string PREFIX = 'user:';
@@ -141,6 +146,28 @@ namespace LTS\PHPQA\Tests\Assets\PHPStan\CacheKeyReservedCharacter {
         {
             $second = 'a:' . $suffix;
             $pool->getItems([$first, $second]); // variable : second 142
+        }
+
+        public function overwrittenOrNotSurelyRun(CacheInterface $cache, string $key, bool $flag, string $name): void
+        {
+            if ($flag) {
+                $key = 'a:' . $name;
+
+                return;
+            }
+
+            $cache->delete($key);
+
+            $constructed = 'a:' . $name;
+            new Filler($constructed);
+            $cache->delete($constructed);
+
+            $captured = 'a:' . $name;
+            $overwrite = static function () use (&$captured): void {
+                $captured = 'ok';
+            };
+            $overwrite();
+            $cache->delete($captured);
         }
 
         private function fill(string &$key): void {}

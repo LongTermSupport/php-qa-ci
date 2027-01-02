@@ -25,6 +25,7 @@ use PHPUnit\Framework\Attributes\UsesClass;
 #[CoversClass(ForbidCacheKeyReservedCharacterVariableRule::class)]
 #[CoversClass(CacheKeyVariableWriteCollector::class)]
 #[CoversClass(CacheKeyVariableCallCollector::class)]
+#[CoversClass(\LTS\PHPQA\PHPStan\Rules\CacheKeyBlockCollector::class)]
 #[CoversClass(CacheKeyReader::class)]
 #[UsesClass(ForbidCacheKeyReservedCharacterRule::class)]
 #[UsesClass(ClassNameVariableWriteCollector::class)]
@@ -82,6 +83,7 @@ final class ForbidCacheKeyReservedCharacterVariableRuleTest extends RuleTestCase
         return [
             new CacheKeyVariableWriteCollector(self::createReflectionProvider()),
             new CacheKeyVariableCallCollector(),
+            new \LTS\PHPQA\PHPStan\Rules\CacheKeyBlockCollector(),
         ];
     }
 }
