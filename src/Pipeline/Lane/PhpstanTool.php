@@ -325,7 +325,7 @@ final readonly class PhpstanTool implements ToolInterface
             $context->config->halfCpuThreads,
         );
 
-        $scanDirectories = $this->pharConfigApiDirectories($context->config->paths->pharDir);
+        $scanDirectories = $this->pharConfigApiDirectories($context);
         if ([] !== $scanDirectories) {
             $neon .= "    scanDirectories:\n";
             foreach ($scanDirectories as $directory) {
@@ -370,25 +370,28 @@ final readonly class PhpstanTool implements ToolInterface
      * red at nothing the consumer can fix. Scanning is discovery only: PHPStan
      * parses the sources for symbols and executes nothing.
      *
-     * Each phar's own Composer PSR-4 map is the source of truth, already
-     * resolved to `phar://` paths, so a rebuilt phar that moves its sources
-     * keeps working rather than silently going back to red. PHAR_CONFIG_APIS
-     * names the phars a project writes a `qaConfig/` file against, each mapped
-     * to the PSR-4 prefix its config API lives under.
+     * Each phar's own Composer PSR-4 map is the source of truth, so a rebuilt
+     * phar that moves its sources keeps working rather than silently going back
+     * to red. PHAR_CONFIG_APIS names the phars a project writes a `qaConfig/`
+     * file against, each mapped to the PSR-4 prefix its config API lives under.
+     *
+     * PHPStan is given plain files (PharUnpacker), never a `phar://` path: its
+     * forked workers would share that archive's one descriptor.
      *
      * @return list<string>
      */
-    private function pharConfigApiDirectories(string $pharDir): array
+    private function pharConfigApiDirectories(ToolContext $context): array
     {
         $directories = [];
         foreach (self::PHAR_CONFIG_APIS as $phar => $prefix) {
-            $pharPath = $pharDir . '/' . $phar;
-            $map      = 'phar://' . $pharPath . '/vendor/composer/autoload_psr4.php';
-            if (!is_file($pharPath) || !is_file($map)) {
+            $pharPath = $context->config->paths->pharDir . '/' . $phar;
+            $map      = '/vendor/composer/autoload_psr4.php';
+            if (!is_file($pharPath) || !is_file('phar://' . $pharPath . $map)) {
                 continue;
             }
 
-            $loaded = require $map;
+            $unpacker = new PharUnpacker($context->output, PharUnpacker::CONFIG_API_DIR . '/' . $phar);
+            $loaded   = require $unpacker->unpack($pharPath, $context->config->paths->cacheDir) . $map;
             if (!\is_array($loaded) || !isset($loaded[$prefix]) || !\is_array($loaded[$prefix])) {
                 continue;
             }
