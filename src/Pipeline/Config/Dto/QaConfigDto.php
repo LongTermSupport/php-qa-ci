@@ -53,8 +53,8 @@ final readonly class QaConfigDto
      * @param array<array-key, string> $unanalysedPaths                  project-relative path => the reason the PHP beneath
      *                                                                   it is deliberately not analysed; PHP makes the key
      *                                                                   of a path written in digits an int
-     * @param list<string>             $markdownFormatPaths              project-relative files and directories the
-     *                                                                   markdownFormat lane formats; a directory is recursive
+     * @param list<string>             $markdownFormatPaths              files and directories the markdownFormat lane formats,
+     *                                                                   project-relative or inside the project; a directory is recursive
      * @param list<string>             $markdownLinksPaths               project-relative files and directories the
      *                                                                   markdownLinks lane checks too
      * @param list<string>             $dependencyFreshnessPatterns      package-name patterns the dependencyFreshness
