@@ -37,6 +37,12 @@ final readonly class MarkdownFormatTool implements ToolInterface
     private const string PENDING_MARKER = 'Would reformat:';
 
     /**
+     * What the daemon prints for a file it could not check. Matched anywhere:
+     * its stderr and buffered stdout arrive merged, so it may not start a line.
+     */
+    private const string ERROR_MARKER = 'ERROR: ';
+
+    /**
      * git's message outside a work tree, in the C locale the probe runs in,
      * so a translated git prints it too. There is no ignore list there, and
      * the daemon refuses nothing either, so it means nothing is ignored.
@@ -127,7 +133,8 @@ final readonly class MarkdownFormatTool implements ToolInterface
                 continue;
             }
 
-            if (!$readOnly || !str_contains($result->output, self::PENDING_MARKER)) {
+            // An error beside a pending file leaves files unchecked, so it is no list of findings.
+            if (!$readOnly || !str_contains($result->output, self::PENDING_MARKER) || str_contains($result->output, self::ERROR_MARKER)) {
                 $context->writeIdentifier(self::IDENTIFIER);
 
                 return ToolResultDto::crashed(\sprintf('the hooks daemon formatter could not run (%s)', $result->describeExit()));

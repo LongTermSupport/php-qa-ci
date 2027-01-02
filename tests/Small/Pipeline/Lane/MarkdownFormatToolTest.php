@@ -178,6 +178,20 @@ final class MarkdownFormatToolTest extends TestCase
         self::assertStringContainsString('ERROR: README.md is gitignored', $this->factory->output->fetch());
     }
 
+    /** A file the daemon could not check may also need work, so the run cannot be reported as a list of findings. */
+    #[Test]
+    public function anErrorBesideAFileToReformatIsACrash(): void
+    {
+        $this->installDaemon();
+        $this->writeReadme();
+        $this->noneIgnored()->willFail(1, self::PENDING_README . "\nERROR: locked.md: Permission denied");
+
+        $result = new MarkdownFormatTool()->run($this->factory->context());
+
+        self::assertSame(ToolOutcomeEnum::Crashed, $result->outcome);
+        self::assertStringContainsString('ERROR: locked.md: Permission denied', $this->factory->output->fetch());
+    }
+
     #[Test]
     public function aWritableRunWhoseFormatterFailsIsACrash(): void
     {
