@@ -88,7 +88,7 @@ final class ForbidCacheKeyReservedCharacterVariableRuleTest extends RuleTestCase
         $expected = [];
         foreach ($lines as $index => $line) {
             $found = [];
-            if (1 !== \Safe\preg_match('~variable:(\S+) (\w+) (\w+)~', $line, $found)) {
+            if (1 !== \Safe\preg_match('~variable: (\S+) (\w+) (\w+)~', $line, $found)) {
                 continue;
             }
 
