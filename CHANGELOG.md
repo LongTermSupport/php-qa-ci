@@ -25,6 +25,13 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+### Changed — breaking
+
+- **PHPStan is given no `phar://` path but its own.** The config APIs of `phparkitect.phar` and
+  `composer-dependency-analyser.phar` are unpacked into `var/qa/cache/phar-config-apis/` and
+  scanned there, since forked workers sharing a second PHAR can garble the analysis. A
+  `phpstan.neon` whose `excludePaths` (`analyseAndScan`) covers `var/` now hides those classes.
+
 ## 85.41.0 — 2027-01-01
 
 ### Changed — breaking

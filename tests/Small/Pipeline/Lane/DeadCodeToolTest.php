@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace LTS\PHPQA\Tests\Small\Pipeline\Lane;
 
-use LTS\PHPQA\Pipeline\Lane\DeadCode\DetectorUnpacker;
 use LTS\PHPQA\Pipeline\Lane\DeadCode\GitIgnoredFiles;
 use LTS\PHPQA\Pipeline\Lane\DeadCodeTool;
+use LTS\PHPQA\Pipeline\Lane\PharUnpacker;
 use LTS\PHPQA\Pipeline\Process\Dto\ProcessResultDto;
 use LTS\PHPQA\Pipeline\Process\Dto\ProcessSpecDto;
 use LTS\PHPQA\Pipeline\Tool\ToolOutcomeEnum;
@@ -56,7 +56,7 @@ use Symfony\Component\Console\Output\NullOutput;
 #[UsesClass(\LTS\PHPQA\Pipeline\Tool\Dto\ToolResultDto::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Tool\ToolContext::class)]
 #[UsesClass(\LTS\PHPQA\Changelog\ReleaseVersionPolicy::class)]
-#[UsesClass(DetectorUnpacker::class)]
+#[UsesClass(PharUnpacker::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Lane\DeadCode\BinEntryPointScripts::class)]
 #[UsesClass(\LTS\PHPQA\PhpFile\DeclaredNamespaceReader::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Lane\DeadCode\AnalysedFiles::class)]
@@ -148,13 +148,13 @@ final class DeadCodeToolTest extends TestCase
 
         self::assertSame(ToolOutcomeEnum::Passed, $result->outcome);
         $wrapper  = $this->factory->project->read(self::WRAPPER);
-        $detector = new DetectorUnpacker(new NullOutput())->unpack($paths->pharDir . '/dead-code-detector.phar', $paths->cacheDir);
-        self::assertStringContainsString("includes:\n    - " . \dirname(__DIR__, 4) . "/configDefaults/generic/phpstan.neon\n    - " . $detector . '/' . DetectorUnpacker::RULES_NEON . "\n", $wrapper);
+        $detector = new PharUnpacker(new NullOutput())->unpack($paths->pharDir . '/dead-code-detector.phar', $paths->cacheDir);
+        self::assertStringContainsString("includes:\n    - " . \dirname(__DIR__, 4) . "/configDefaults/generic/phpstan.neon\n    - " . $detector . '/' . PharUnpacker::RULES_NEON . "\n", $wrapper);
         self::assertStringContainsString("    paths:\n        - " . $paths->srcDir . "\n        - " . $paths->testsDir . "\n        - " . $paths->projectRoot . "/bin/console\n        - /abs/bin/tool\n", $wrapper);
         self::assertStringContainsString("    shipmonkDeadCode:\n        usageExcluders:\n            tests:\n                enabled: true\n", $wrapper);
         self::assertStringContainsString("    parallel:\n        maximumNumberOfProcesses: 2\n", $wrapper);
         self::assertSame(
-            ['/usr/bin/php', '-d', 'memory_limit=4G', '-d', 'display_errors=stderr', '-f', $paths->pharDir . '/phpstan.phar', '--', 'analyse', '-c', $paths->projectRoot . '/' . self::WRAPPER, '--autoload-file', $detector . '/' . DetectorUnpacker::AUTOLOAD, \LTS\PHPQA\Pipeline\Lane\Phpstan\PhpstanCrash::TABLE_FORMAT, '--no-progress'],
+            ['/usr/bin/php', '-d', 'memory_limit=4G', '-d', 'display_errors=stderr', '-f', $paths->pharDir . '/phpstan.phar', '--', 'analyse', '-c', $paths->projectRoot . '/' . self::WRAPPER, '--autoload-file', $detector . '/' . PharUnpacker::AUTOLOAD, \LTS\PHPQA\Pipeline\Lane\Phpstan\PhpstanCrash::TABLE_FORMAT, '--no-progress'],
             $this->factory->processes->lastSpec()->command,
             'the table format is named, so a project errorFormat cannot take away the summary line the verdict is read from',
         );
@@ -259,10 +259,10 @@ final class DeadCodeToolTest extends TestCase
 
         $this->tool()->run($context);
 
-        $detector = new DetectorUnpacker(new NullOutput())->unpack($config->paths->pharDir . '/dead-code-detector.phar', $config->paths->cacheDir);
+        $detector = new PharUnpacker(new NullOutput())->unpack($config->paths->pharDir . '/dead-code-detector.phar', $config->paths->cacheDir);
         self::assertStringNotContainsString(self::TMP_DIR, $this->factory->project->read(self::WRAPPER));
         self::assertStringContainsString("Dead code: cache in the tmpDir the project's PHPStan configuration sets, /ci-cache/phpstan", $this->factory->output->fetch());
-        self::assertSame([[$context->configPath('phpstan.neon'), $detector . '/' . DetectorUnpacker::AUTOLOAD]], $this->tmpDirProbe->askedAbout);
+        self::assertSame([[$context->configPath('phpstan.neon'), $detector . '/' . PharUnpacker::AUTOLOAD]], $this->tmpDirProbe->askedAbout);
     }
 
     /** The shipped lane (ShippedTools builds it with no arguments) asks the phar through dump-parameters. */
@@ -636,7 +636,7 @@ final class DeadCodeToolTest extends TestCase
         $this->factory->project->write(self::COMPOSER_JSON, self::PROJECT_TYPE);
 
         $config            = $this->factory->builder(ci: true)->withDeadCodeDetection(true)->withoutDeadCodeEntryPoints()->build();
-        $this->unremovable = $config->paths->cacheDir . '/' . DetectorUnpacker::DIR . '/0123456789abcdef';
+        $this->unremovable = $config->paths->cacheDir . '/' . PharUnpacker::DETECTOR_DIR . '/0123456789abcdef';
         UnremovableTree::plant($this->unremovable);
 
         $result = $this->tool()->run($this->factory->context($config));

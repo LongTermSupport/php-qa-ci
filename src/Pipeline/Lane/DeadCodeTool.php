@@ -10,7 +10,6 @@ use LTS\PHPQA\PHPStan\Rules\RuleIdentifierInterface;
 use LTS\PHPQA\Pipeline\Config\IgnoredPaths;
 use LTS\PHPQA\Pipeline\Lane\DeadCode\AnalysedFiles;
 use LTS\PHPQA\Pipeline\Lane\DeadCode\BinEntryPointScripts;
-use LTS\PHPQA\Pipeline\Lane\DeadCode\DetectorUnpacker;
 use LTS\PHPQA\Pipeline\Lane\DeadCode\Dto\BinScanDto;
 use LTS\PHPQA\Pipeline\Lane\DeadCode\GitIgnoredFiles;
 use LTS\PHPQA\Pipeline\Lane\Phpstan\Dto\PhpstanParametersDto;
@@ -31,7 +30,7 @@ use SplFileInfo;
  * Dead-code detection: shipmonk/dead-code-detector run through the shipped
  * phpstan.phar, loaded from vendor-phar/dead-code-detector.phar (its neon by
  * include, its classes by --autoload-file) rather than from any Composer package, so it is present only in this lane and never in
- * the PHPStan gate. PHPStan gets it unpacked into the QA cache (DetectorUnpacker),
+ * the PHPStan gate. PHPStan gets it unpacked into the QA cache (PharUnpacker),
  * never as a second PHAR its forked workers would share. Opt-in per project; the tests excluder is always on
  * (a member reached only from tests is dead in production) and the project's
  * PHP entry-point scripts are analysed alongside src/ and tests/. Every PHP
@@ -96,9 +95,9 @@ final readonly class DeadCodeTool implements ToolInterface
             return ToolResultDto::failed('no @api tag in src/; a library needs its public surface declared before dead-code detection means anything');
         }
 
-        $detector = new DetectorUnpacker($context->output)->unpack($config->paths->pharDir . '/' . self::PHAR, $config->paths->cacheDir);
+        $detector = new PharUnpacker($context->output)->unpack($config->paths->pharDir . '/' . self::PHAR, $config->paths->cacheDir);
         // One question to PHPStan answers both the bin/ check and where the cache goes.
-        $parameters = $this->tmpDirProbe->parameters($context, $context->configPath('phpstan.neon'), $detector . '/' . DetectorUnpacker::AUTOLOAD);
+        $parameters = $this->tmpDirProbe->parameters($context, $context->configPath('phpstan.neon'), $detector . '/' . PharUnpacker::AUTOLOAD);
         $scan       = $this->binScan($context, $parameters ?? PhpstanParametersDto::defaults());
         if (!$scan->isClean()) {
             $this->binGuidance($context, $scan);
@@ -111,7 +110,7 @@ final readonly class DeadCodeTool implements ToolInterface
         $wrapper = $this->writeWrapperNeon($context, $logDir, $detector, $parameters);
         // The detector's classes must exist when PHPStan compiles its container,
         // which is before any bootstrapFiles run; --autoload-file is the hook for that.
-        $args = ['analyse', '-c', $wrapper, '--autoload-file', $detector . '/' . DetectorUnpacker::AUTOLOAD, PhpstanCrash::TABLE_FORMAT];
+        $args = ['analyse', '-c', $wrapper, '--autoload-file', $detector . '/' . PharUnpacker::AUTOLOAD, PhpstanCrash::TABLE_FORMAT];
         if ($config->ci) {
             $args[] = '--no-progress';
         }
@@ -153,7 +152,7 @@ final readonly class DeadCodeTool implements ToolInterface
             "includes:\n    - %s\n    - %s/%s\n\nparameters:\n    parallel:\n        maximumNumberOfProcesses: %d\n    paths:\n",
             $context->configPath('phpstan.neon'),
             $detector,
-            DetectorUnpacker::RULES_NEON,
+            PharUnpacker::RULES_NEON,
             $config->halfCpuThreads,
         );
         foreach ([$paths->srcDir, $paths->testsDir, ...$config->deadCode->entryPoints] as $path) {
