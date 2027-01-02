@@ -30,6 +30,8 @@ the release and its tag. The full rules are in
 - **The Turbo report cannot hang or abort a lane.** `diagnose` is stopped after 120 seconds, and
   a manifest or PHP that cannot be asked is reported in a line, in the PHPStan and Rector lanes. An
   extension of another version loaded by `php.ini` is no longer answered with "run turbo-install".
+- **`markdownFormat` reports a crash when a read-only check meets an error.** An `ERROR:` line
+  beside a file to reformat used to read as a finding, though some files were not checked.
 
 ## 85.42.0 — 2027-01-02
 
