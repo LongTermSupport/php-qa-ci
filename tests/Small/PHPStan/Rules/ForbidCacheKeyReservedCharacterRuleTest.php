@@ -32,7 +32,9 @@ final class ForbidCacheKeyReservedCharacterRuleTest extends RuleTestCase
 
         $expected = [];
         foreach (\Safe\file(self::FIXTURE) as $index => $line) {
-            \assert(\is_int($index) && \is_string($line));
+            \assert(\is_string($line));
+            $found = [];
+            $call  = [];
             if (1 !== \Safe\preg_match('~(\w+)\(.*// reported (\S+)$~', rtrim($line), $found)) {
                 continue;
             }
