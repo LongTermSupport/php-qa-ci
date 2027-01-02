@@ -25,6 +25,8 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+## 85.42.1 — 2027-01-02
+
 ### Fixed
 
 - **The Turbo report cannot hang or abort a lane.** `diagnose` is stopped after 120 seconds, and
