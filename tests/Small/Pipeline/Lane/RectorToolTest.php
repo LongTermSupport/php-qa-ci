@@ -215,6 +215,7 @@ final class RectorToolTest extends TestCase
                     'rectorIgnorePaths' => "legacy\ngenerated",
                     'rectorCacheDir'    => $config->paths->cacheDir . self::RECTOR_TMP,
                     'TMPDIR'            => $config->paths->cacheDir . self::RECTOR_TMP . '/tmp',
+                    'qaHalfCpuThreads'  => (string)$config->halfCpuThreads,
                     'XDEBUG_MODE'       => 'off',
                 ],
                 $spec->env,

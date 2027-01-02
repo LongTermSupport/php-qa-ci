@@ -142,7 +142,13 @@ final readonly class RectorTool implements ToolInterface
             \Safe\mkdir($tmpDir, 0o777, true);
         }
 
-        $env = ['rectorIgnorePaths' => implode("\n", $context->config->pathsToIgnore), 'rectorCacheDir' => $cacheDir, 'TMPDIR' => $tmpDir];
+        $env = [
+            'rectorIgnorePaths' => implode("\n", $context->config->pathsToIgnore),
+            'rectorCacheDir'    => $cacheDir,
+            'TMPDIR'            => $tmpDir,
+            // The process limit the other lanes run under; each shipped config reads it.
+            'qaHalfCpuThreads' => (string)$context->config->halfCpuThreads,
+        ];
 
         $context->writeln($readOnly
             ? \sprintf("Running Rector ('%s') in read-only check mode", $label)
