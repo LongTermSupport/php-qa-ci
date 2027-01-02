@@ -31,7 +31,9 @@ final class ConsumerPhpstanLaneRunsWithTurboTest extends TestCase
     protected function setUp(): void
     {
         $manifest = TurboManifest::fromJson(\Safe\file_get_contents(self::REPO_ROOT . '/' . TurboManifest::PATH));
-        if (!$manifest->pinsBuildFor(TurboPlatform::fromRuntime())) {
+        // The consumer's bin/qa runs on PHP_QA_CI_PHP_EXECUTABLE, so the skip asks that PHP.
+        $php = getenv('PHP_QA_CI_PHP_EXECUTABLE');
+        if (!$manifest->pinsBuildFor(TurboPlatform::ofPhp(false === $php || '' === $php ? \PHP_BINARY : $php))) {
             self::markTestSkipped('php-qa-ci ships no Turbo build for this host, so the lane runs without it by design');
         }
 

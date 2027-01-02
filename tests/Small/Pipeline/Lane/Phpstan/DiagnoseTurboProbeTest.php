@@ -16,6 +16,8 @@ use PHPUnit\Framework\Attributes\Small;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Process\Exception\ProcessTimedOutException;
+use Symfony\Component\Process\Process;
 
 /**
  * The PHPStan lane's question to the shipped phar: is Turbo running? Asked through `diagnose`,
@@ -120,6 +122,23 @@ final class DiagnoseTurboProbeTest extends TestCase
         $status = $this->probe($this->shippedHost())->status($this->factory->context(), self::WRAPPER);
 
         self::assertSame(TurboStateEnum::Unknown, $status->state);
+    }
+
+    /** The report is information only, so a diagnose that hangs must not hold the lane or crash it. */
+    #[Test]
+    public function aDiagnoseIsBoundedAndOneThatRunsOutOfTimeLeavesTheStateUnknown(): void
+    {
+        $this->factory->processes->willRun(static function (ProcessSpecDto $spec): ProcessResultDto {
+            throw new ProcessTimedOutException(new Process($spec->command), ProcessTimedOutException::TYPE_GENERAL);
+        });
+
+        $status = $this->probe($this->shippedHost())->status($this->factory->context(), self::WRAPPER);
+
+        self::assertSame(TurboStateEnum::Unknown, $status->state);
+        $spec = $this->factory->processes->lastSpec();
+        self::assertSame(120.0, $spec->timeout);
+        self::assertTrue($spec->callerHandlesTimeout);
+        self::assertStringContainsString('did not answer within 120 seconds', $this->factory->output->fetch());
     }
 
     /**
