@@ -66,7 +66,7 @@ final readonly class ForbidCacheKeyReservedCharacterVariableRule implements Rule
                         }
 
                         // Forgetting can only quieten, so it counts from wherever it is written.
-                        if ('' !== $reserved && $this->innermost($writeLine, $closures) !== $this->innermost($line, $closures)) {
+                        if ('' !== $reserved && $this->innermost($writeLine, ...$closures) !== $this->innermost($line, ...$closures)) {
                             continue;
                         }
 
@@ -75,7 +75,7 @@ final readonly class ForbidCacheKeyReservedCharacterVariableRule implements Rule
                     }
 
                     // A write in a branch the call is outside of may not have run.
-                    $branch = $this->innermost($writtenOn, $branches);
+                    $branch = $this->innermost($writtenOn, ...$branches);
                     if ('' === $found || (null !== $branch && ($line < $branch[0] || $line > $branch[1]))) {
                         continue;
                     }
@@ -100,11 +100,11 @@ final readonly class ForbidCacheKeyReservedCharacterVariableRule implements Rule
     }
 
     /**
-     * @param list<array{int, int}> $spans
+     * @param array{int, int} ...$spans
      *
      * @return array{int, int}|null the innermost span the line is in
      */
-    private function innermost(int $line, array $spans): ?array
+    private function innermost(int $line, array ...$spans): ?array
     {
         $innermost = null;
         foreach ($spans as $span) {

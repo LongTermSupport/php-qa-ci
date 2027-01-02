@@ -41,6 +41,7 @@ final class ForbidCacheKeyReservedCharacterVariableRuleTest extends RuleTestCase
 
         $expected = [];
         foreach (\Safe\file(self::FIXTURE) as $index => $line) {
+            \assert(\is_int($index) && \is_string($line));
             if (1 !== \Safe\preg_match('~// variable (\S+) (\w+) (\d+)$~', rtrim($line), $found)) {
                 continue;
             }
