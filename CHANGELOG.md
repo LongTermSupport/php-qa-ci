@@ -25,6 +25,8 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+## 85.42.0 — 2027-01-02
+
 ### Changed — breaking
 
 - **`markdownFormat` checks an absolute path inside the project** given to
