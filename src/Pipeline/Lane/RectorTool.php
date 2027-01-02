@@ -146,7 +146,7 @@ final readonly class RectorTool implements ToolInterface
             'rectorIgnorePaths' => implode("\n", $context->config->pathsToIgnore),
             'rectorCacheDir'    => $cacheDir,
             'TMPDIR'            => $tmpDir,
-            // The process limit the other lanes run under; each shipped config reads it.
+            // The process limit the other lanes run under; of the shipped configs, rector-safe.php reads it.
             'qaHalfCpuThreads' => (string)$context->config->halfCpuThreads,
         ];
 
