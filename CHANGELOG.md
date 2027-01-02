@@ -25,6 +25,8 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+## 85.43.1 — 2027-01-02
+
 ### Fixed
 
 - **An `infection.json` that cannot be opened is a lane crash** naming the file, not an uncaught
