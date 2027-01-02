@@ -634,7 +634,7 @@ final class InfectionToolTest extends TestCase
 
         UnopenableStreamWrapper::register();
         // The failed open warns before Safe throws; the warning is expected here.
-        \Safe\set_error_handler(static fn (int $level, string $message): bool => str_contains($message, UnopenableStreamWrapper::SCHEME), \E_WARNING);
+        set_error_handler(static fn (int $level, string $message): bool => str_contains($message, UnopenableStreamWrapper::SCHEME), \E_WARNING);
 
         try {
             $result = $this->tool()->run($this->context($this->factory->builder(paths: $unopenable)));
