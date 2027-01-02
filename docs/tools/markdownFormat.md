@@ -42,7 +42,8 @@ records the alternatives and why they lost.
   markdown either, so there is nothing to agree with.
 - It formats the paths from `withMarkdownFormatPaths()` in `qaConfig/qa.php`. The default is
   `README.md`, `CLAUDE.md`, `CHANGELOG.md`, `docs/` and `CLAUDE/`, and a directory is formatted
-  recursively. A project list replaces the default.
+  recursively. A project list replaces the default. A path is project-relative, or absolute and
+  inside the project.
 - A listed path that does not exist, or that git ignores (`git check-ignore`), is skipped with a
   `Not present, skipped:` or `Gitignored, skipped:` line, so a misspelt path is visible. When every
   path is skipped, so is the lane. Outside a git work tree nothing is ignored, as for the daemon.

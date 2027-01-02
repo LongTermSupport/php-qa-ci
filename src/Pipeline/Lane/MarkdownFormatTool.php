@@ -78,7 +78,9 @@ final readonly class MarkdownFormatTool implements ToolInterface
         }
 
         $paths = [];
-        foreach ($context->config->markdownFormatPaths as $configured) {
+        foreach ($context->config->markdownFormatPaths as $listed) {
+            // An absolute path inside the project is its relative form, which git and the daemon are handed.
+            $configured = str_starts_with($listed, $root . '/') ? substr($listed, \strlen($root) + 1) : $listed;
             if (file_exists($root . '/' . $configured)) {
                 $paths[] = $configured;
 

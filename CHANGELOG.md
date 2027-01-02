@@ -25,6 +25,12 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+### Changed — breaking
+
+- **`markdownFormat` checks an absolute path inside the project** given to
+  `withMarkdownFormatPaths()`, which it used to skip as not present. A read-only run can now fail
+  on the markdown there.
+
 ## 85.41.0 — 2027-01-01
 
 ### Changed — breaking

@@ -218,6 +218,20 @@ final class MarkdownFormatToolTest extends TestCase
         self::assertSame([[$cli, self::FORMAT, self::CHECK, $this->rooted('handbook')]], $this->commands(), 'the project list replaces the defaults');
     }
 
+    /** An absolute path inside the project names the same files as its project-relative form. */
+    #[Test]
+    public function anAbsolutePathInsideTheProjectIsFormatted(): void
+    {
+        $cli = $this->installDaemon();
+        $this->factory->project->write('handbook/intro.md', "# Intro\n");
+        $this->noneIgnored()->willSucceed();
+
+        $config = $this->factory->builder()->withMarkdownFormatPaths($this->rooted('handbook'))->build();
+        new MarkdownFormatTool()->run($this->factory->context($config));
+
+        self::assertSame([[$cli, self::FORMAT, self::CHECK, $this->rooted('handbook')]], $this->commands());
+    }
+
     /**
      * The daemon refuses a gitignored path it is handed by name, so a default
      * the project ignores (generated API docs in `docs/`) is dropped, not run.
