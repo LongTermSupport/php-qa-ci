@@ -31,7 +31,7 @@ use PHPStan\Type\TypeCombinator;
 final readonly class CacheKeyReader
 {
     /** The characters PSR-6 reserves in a key. */
-    private const string RESERVED ='{}()/\@:';
+    private const string RESERVED = '{}()/\@:';
 
     /** A sprintf() conversion, whose own text never reaches the key. */
     private const string CONVERSION = '~%(?:\d+\$)?(?:[-+ 0]|\'.)*(?:\*|\d+)?(?:\.(?:\*|\d+))?[a-zA-Z%]~';
