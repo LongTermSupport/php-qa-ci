@@ -32,6 +32,8 @@ the release and its tag. The full rules are in
   now fails the PHPStan lane. Calls on Laravel's cache contract, which accepts these characters,
   are not judged.
 
+## 85.42.2 — 2027-01-02
+
 ### Fixed
 
 - **`markdownFormat` reports a crash when a read-only check meets an error.** An `ERROR:` line
