@@ -182,7 +182,7 @@ PHPStan Turbo: vendor-phar/turbo-ext/<platform>/<binary> is stale, its SHA-256 d
 install.) Rector's workers load Turbo only from that directory, so they run without it silently.
 The line is a warning: it does not change a lane's verdict, and a host the manifest pins no build
 for prints nothing. `php bin/turbo-install state` runs the same check and exits 3 with the line
-when the binary is stale or missing; the Composer plugin and `scripts/tool-install.bash` treat that
+when the binary is stale or missing, or when the check cannot be made; the Composer plugin and `scripts/tool-install.bash` treat that
 as an answer, not a failed check. Failing a lane on a stale Turbo is not done; whether to is an
 Owner decision.
 

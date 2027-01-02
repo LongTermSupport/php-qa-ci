@@ -88,6 +88,32 @@ final class TurboStatusTest extends TestCase
         self::assertStringContainsString('Turbo worker binary: none found', $line);
     }
 
+    /** turbo-install does not replace an extension php.ini loads, so the advice is not to run it alone. */
+    #[Test]
+    public function aLoadedExtensionOfAnotherVersionIsAdvisedAgainstWhatLoadsIt(): void
+    {
+        $line = TurboStatus::fromDiagnose(self::STALE, true)->line();
+
+        self::assertStringContainsString('Another version of the extension is loaded', $line);
+        self::assertStringContainsString('php.ini', $line);
+        self::assertStringContainsString('Turbo extension: inactive (extension version abc1234, expected 6351afb)', $line);
+    }
+
+    #[Test]
+    public function aMissingTurboOnAHostThatCannotBeJudgedIsUnknown(): void
+    {
+        $status = TurboStatus::fromDiagnose(self::NOT_LOADED, null);
+
+        self::assertSame(TurboStateEnum::Unknown, $status->state);
+        self::assertStringStartsWith('PHPStan Turbo: unknown; not running, and whether a build is shipped for this host', $status->line());
+    }
+
+    #[Test]
+    public function anEnabledTurboNeedsNoJudgementOfTheHost(): void
+    {
+        self::assertSame(TurboStateEnum::Enabled, TurboStatus::fromDiagnose(self::ENABLED, null)->state);
+    }
+
     #[Test]
     public function aHostWithoutABuildIsReportedAsTheExpectedFallback(): void
     {
