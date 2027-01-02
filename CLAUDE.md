@@ -84,6 +84,7 @@ dir) prints its page offline.
 - `phpqaci.safeCallComparedToFalse` — A `Safe\` function throws; never test its result for `false` (`docs/phpstan-rules/forbid-safe-call-compared-to-false.md`)
 - `phpqaci.unparsableReadAsEmpty` — An unreadable document is not an empty one (`docs/phpstan-rules/forbid-unparsable-read-as-empty.md`)
 - `phpqaci.rawSql` — No SQL built from strings (`docs/phpstan-rules/forbid-raw-sql.md`)
+- `phpqaci.cacheKeyReservedCharacter` — No reserved character in a cache key (`docs/phpstan-rules/forbid-cache-key-reserved-character.md`)
 - `phpqaci.mockFinalClass` — Mock an interface, never a final class (`docs/phpstan-rules/forbid-mocking-final-class.md`)
 - `phpqaci.httpPrefixedEnvVars` — No Symfony env var named `HTTP_*` (`docs/phpstan-rules/forbid-http-prefixed-env-vars.md`)
 - `phpqaci.devNamespaceInProductionSource` — Dev-only code belongs under `autoload-dev` (`docs/phpstan-rules/forbid-dev-namespace-in-production-source.md`)
