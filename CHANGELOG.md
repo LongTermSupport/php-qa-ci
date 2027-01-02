@@ -25,6 +25,8 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+## 85.43.0 — 2027-01-02
+
 ### Changed — breaking
 
 - **A new default PHPStan rule, `phpqaci.cacheKeyReservedCharacter`,** reports a character PSR-6
