@@ -22,6 +22,7 @@ use PHPUnit\Framework\Attributes\Test;
 #[Small]
 final class ForbidCacheKeyReservedCharacterRuleTest extends RuleTestCase
 {
+    /** The main shapes, and the cache interfaces both fixtures use. */
     private const string FIXTURE = __DIR__ . '/../../../assets/PHPStan/CacheKeyReservedCharacter/CacheKeys.php';
 
     /** The further shapes of a key and of a write; it uses the first fixture's interfaces. */

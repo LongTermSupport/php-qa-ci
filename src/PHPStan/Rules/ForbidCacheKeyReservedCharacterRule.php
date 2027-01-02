@@ -24,6 +24,14 @@ final readonly class ForbidCacheKeyReservedCharacterRule implements Rule
 {
     public const string IDENTIFIER = RuleIdentifierInterface::PREFIX . '.cacheKeyReservedCharacter';
 
+    private CacheKeyReader $reader;
+
+    public function __construct()
+    {
+        // Loaded before the analysis starts: a class first loaded during one is not mutated by Infection.
+        $this->reader = new CacheKeyReader();
+    }
+
     public function getNodeType(): string
     {
         return MethodCall::class;
@@ -34,10 +42,9 @@ final readonly class ForbidCacheKeyReservedCharacterRule implements Rule
      */
     public function processNode(Node $node, Scope $scope): array
     {
-        $reader = new CacheKeyReader();
-        $found  = '';
-        foreach ($reader->keysOf($node, $scope) as $key) {
-            $found .= $reader->reservedIn($key, $scope);
+        $found = '';
+        foreach ($this->reader->keysOf($node, $scope) as $key) {
+            $found .= $this->reader->reservedIn($key, $scope);
         }
 
         if ('' === $found || !$node->name instanceof Node\Identifier) {

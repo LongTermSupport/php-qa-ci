@@ -21,6 +21,14 @@ use PHPStan\Collectors\Collector;
  */
 final readonly class CacheKeyVariableCallCollector implements Collector
 {
+    private CacheKeyReader $reader;
+
+    public function __construct()
+    {
+        // Loaded before the analysis starts: a class first loaded during one is not mutated by Infection.
+        $this->reader = new CacheKeyReader();
+    }
+
     public function getNodeType(): string
     {
         return MethodCall::class;
@@ -38,7 +46,7 @@ final readonly class CacheKeyVariableCallCollector implements Collector
         }
 
         $variables = [];
-        foreach (new CacheKeyReader()->keysOf($node, $scope) as $key) {
+        foreach ($this->reader->keysOf($node, $scope) as $key) {
             // A value PHPStan knows is ForbidCacheKeyReservedCharacterRule's to report.
             if ($key instanceof Variable && \is_string($key->name) && [] === $scope->getType($key)->getConstantStrings()) {
                 $variables[] = $key->name;

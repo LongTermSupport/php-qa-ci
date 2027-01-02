@@ -40,8 +40,12 @@ use PHPStan\Type\TypeCombinator;
  */
 final readonly class CacheKeyVariableWriteCollector implements Collector
 {
+    private CacheKeyReader $reader;
+
     public function __construct(private ReflectionProvider $reflectionProvider)
     {
+        // Loaded before the analysis starts: a class first loaded during one is not mutated by Infection.
+        $this->reader = new CacheKeyReader();
     }
 
     public function getNodeType(): string
@@ -58,9 +62,9 @@ final readonly class CacheKeyVariableWriteCollector implements Collector
         $found = '';
         if ($node instanceof Assign) {
             $names = $this->names($node->var);
-            $found = $node->var instanceof Variable ? new CacheKeyReader()->reservedIn($node->expr, $scope) : '';
+            $found = $node->var instanceof Variable ? $this->reader->reservedIn($node->expr, $scope) : '';
         } elseif ($node instanceof AppendAssign) {
-            $found = new CacheKeyReader()->reservedIn($node->expr, $scope);
+            $found = $this->reader->reservedIn($node->expr, $scope);
             $names = '' === $found ? [] : $this->names($node->var);
         } else {
             $names = match (true) {
