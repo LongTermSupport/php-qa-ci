@@ -6,6 +6,7 @@ namespace LTS\PHPQA\Tests\Small\Pipeline\Lane;
 
 use Closure;
 use LTS\PHPQA\Pipeline\Config\CoverageDriverEnum;
+use LTS\PHPQA\Pipeline\Config\Dto\ProjectPathsDto;
 use LTS\PHPQA\Pipeline\Config\EnvironmentReader;
 use LTS\PHPQA\Pipeline\Config\QaConfigBuilder;
 use LTS\PHPQA\Pipeline\Lane\BranchNamePolicy\GitBranches;
@@ -26,6 +27,7 @@ use LTS\PHPQA\Pipeline\Tool\ToolContext;
 use LTS\PHPQA\Pipeline\Tool\ToolOutcomeEnum;
 use LTS\PHPQA\Tests\Support\ContextFactory;
 use LTS\PHPQA\Tests\Support\FakeIncludedFilesProbe;
+use LTS\PHPQA\Tests\Support\UnopenableStreamWrapper;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Small;
 use PHPUnit\Framework\Attributes\Test;
@@ -52,7 +54,7 @@ use PHPUnit\Framework\TestCase;
 #[UsesClass(\LTS\PHPQA\Pipeline\Config\Dto\DeadCodeOptionsDto::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Config\Dto\InfectionOptionsDto::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Config\Dto\PhpUnitOptionsDto::class)]
-#[UsesClass(\LTS\PHPQA\Pipeline\Config\Dto\ProjectPathsDto::class)]
+#[UsesClass(ProjectPathsDto::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Config\Dto\QaConfigDto::class)]
 #[UsesClass(\LTS\PHPQA\Pipeline\Config\Dto\TypeCoverageOptionsDto::class)]
 #[UsesClass(EnvironmentReader::class)]
@@ -611,6 +613,40 @@ final class InfectionToolTest extends TestCase
         self::assertSame(ToolOutcomeEnum::Crashed, $result->outcome, 'an unverifiable pass is not a pass');
         self::assertStringContainsString('wrote no JSON log at ' . $this->root . '/' . self::JSON_LOG, $printed);
         self::assertStringContainsString(InfectionTool::IDENTIFIER, $printed);
+    }
+
+    #[Test]
+    public function anInfectionJsonThatCannotBeOpenedCrashesNamingIt(): void
+    {
+        $paths      = $this->factory->paths();
+        $unopenable = new ProjectPathsDto(
+            projectRoot: $paths->projectRoot,
+            libraryRoot: $paths->libraryRoot,
+            binDir: $paths->binDir,
+            srcDir: $paths->srcDir,
+            testsDir: $paths->testsDir,
+            projectConfigDir: UnopenableStreamWrapper::SCHEME . '://config',
+            varDir: $paths->varDir,
+            cacheDir: $paths->cacheDir,
+            pharDir: $paths->pharDir,
+            configDefaultsDir: $paths->configDefaultsDir,
+        );
+
+        UnopenableStreamWrapper::register();
+        // The failed open warns before Safe throws; the warning is expected here.
+        \Safe\set_error_handler(static fn (int $level, string $message): bool => str_contains($message, UnopenableStreamWrapper::SCHEME), \E_WARNING);
+
+        try {
+            $result = $this->tool()->run($this->context($this->factory->builder(paths: $unopenable)));
+        } finally {
+            restore_error_handler();
+            UnopenableStreamWrapper::unregister();
+        }
+
+        self::assertSame(ToolOutcomeEnum::Crashed, $result->outcome);
+        self::assertSame('infection.json could not be read', $result->summary);
+        self::assertStringContainsString(UnopenableStreamWrapper::SCHEME . '://config/infection.json could not be opened', $this->factory->output->fetch());
+        self::assertSame([], $this->factory->processes->specs, 'nothing runs without its config');
     }
 
     #[Test]

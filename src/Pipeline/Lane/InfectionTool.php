@@ -32,6 +32,7 @@ use LTS\PHPQA\Pipeline\Tool\Dto\ToolResultDto;
 use LTS\PHPQA\Pipeline\Tool\ToolContext;
 use LTS\PHPQA\Pipeline\Tool\ToolInterface;
 use LTS\PHPQA\Pipeline\Tool\ToolOutcomeEnum;
+use Safe\Exceptions\FilesystemException;
 
 /**
  * Mutation testing: does the test suite kill injected faults? Self-contained
@@ -252,6 +253,11 @@ final readonly class InfectionTool implements ToolInterface
             $config  = $derived ?? $this->ignoredPathsConfig->relocated($resolved);
         } catch (JsonException $jsonException) {
             $context->writeln(\sprintf('Infection: %s could not be read as JSON (%s), so the lane cannot derive the config Infection runs with.', $resolved, $jsonException->getMessage()));
+            $context->writeIdentifier(self::IDENTIFIER);
+
+            return ToolResultDto::crashed('infection.json could not be read');
+        } catch (FilesystemException $filesystemException) {
+            $context->writeln(\sprintf('Infection: %s could not be opened (%s), so the lane cannot derive the config Infection runs with.', $resolved, $filesystemException->getMessage()));
             $context->writeIdentifier(self::IDENTIFIER);
 
             return ToolResultDto::crashed('infection.json could not be read');
