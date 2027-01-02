@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace LTS\PHPQA\Pipeline\Lane\DeadCode;
+namespace LTS\PHPQA\Pipeline\Lane;
 
 use LTS\PHPQA\Filesystem\DirectoryTree;
 use LTS\PHPQA\Filesystem\TemporaryDirectory;
@@ -12,8 +12,8 @@ use Symfony\Component\Console\Output\OutputInterface;
 use UnexpectedValueException;
 
 /**
- * The dead-code detector as plain files, unpacked from its PHAR into the project's QA cache
- * once per PHAR content.
+ * A PHAR's contents as plain files, unpacked into the project's QA cache once per PHAR
+ * content, for whatever PHPStan is to read from a PHAR other than its own.
  *
  * PHPStan with Turbo active forks its workers, and Turbo guards reads across the fork for
  * phpstan.phar only. A second PHAR opened before the fork is read by every worker through one
@@ -22,19 +22,25 @@ use UnexpectedValueException;
  *
  * @internal
  */
-final readonly class DetectorUnpacker
+final readonly class PharUnpacker
 {
-    /** Under the QA cache directory: one subdirectory per PHAR content. */
-    public const string DIR = 'dead-code-detector';
+    /** Under the QA cache directory, the dead-code detector's copies. */
+    public const string DETECTOR_DIR = 'dead-code-detector';
 
-    /** The detector's Composer autoloader, for PHPStan's --autoload-file. */
+    /** Under the QA cache directory, one directory per PHAR whose config API is scanned. */
+    public const string CONFIG_API_DIR = 'phar-config-apis';
+
+    /** The PHAR's Composer autoloader: its presence says a copy is complete. */
     public const string AUTOLOAD = 'vendor/autoload.php';
 
     /** The detector's PHPStan config, for the wrapper neon's includes. */
     public const string RULES_NEON = 'vendor/shipmonk/dead-code-detector/rules.neon';
 
-    /** @param OutputInterface $output where an entry the prune cannot remove is reported */
-    public function __construct(private OutputInterface $output)
+    /**
+     * @param OutputInterface $output    where an entry the prune cannot remove is reported
+     * @param string          $directory under the QA cache directory, for this PHAR's copies alone
+     */
+    public function __construct(private OutputInterface $output, private string $directory = self::DETECTOR_DIR)
     {
     }
 
@@ -45,11 +51,11 @@ final readonly class DetectorUnpacker
      * and the incomplete copy extract() moves aside), so the prune runs first: an entry this
      * run leaves is named once in this run, and again by the next run's prune.
      *
-     * @return string the directory holding the unpacked detector
+     * @return string the directory holding the unpacked files
      */
     public function unpack(string $phar, string $cacheDir): string
     {
-        $target = $cacheDir . '/' . self::DIR . '/' . substr(\Safe\hash_file('sha256', $phar), 0, 16);
+        $target = $cacheDir . '/' . $this->directory . '/' . substr(\Safe\hash_file('sha256', $phar), 0, 16);
         if (is_dir(\dirname($target))) {
             $this->prune($target);
         }
@@ -105,7 +111,7 @@ final readonly class DetectorUnpacker
                 continue;
             }
 
-            $this->removeOrWarn($directory . '/' . $entry, 'left in the dead-code detector cache by an earlier run', null);
+            $this->removeOrWarn($directory . '/' . $entry, 'left in the unpacked PHAR cache by an earlier run', null);
         }
     }
 

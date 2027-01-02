@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace LTS\PHPQA\Tests\Small\Pipeline\Lane\DeadCode;
+namespace LTS\PHPQA\Tests\Small\Pipeline\Lane;
 
 use LTS\PHPQA\Filesystem\TemporaryDirectory;
-use LTS\PHPQA\Pipeline\Lane\DeadCode\DetectorUnpacker;
+use LTS\PHPQA\Pipeline\Lane\PharUnpacker;
 use LTS\PHPQA\Tests\Support\TempDir;
 use LTS\PHPQA\Tests\Support\UnremovableTree;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -26,14 +26,14 @@ use UnexpectedValueException;
  *
  * @internal
  */
-#[CoversClass(DetectorUnpacker::class)]
+#[CoversClass(PharUnpacker::class)]
 #[UsesClass(TemporaryDirectory::class)]
 #[UsesClass(\LTS\PHPQA\Filesystem\DirectoryTree::class)]
 #[Small]
-final class DetectorUnpackerTest extends TestCase
+final class PharUnpackerTest extends TestCase
 {
     /** The detector PHAR php-qa-ci ships, unpacked for real. */
-    private const string PHAR = __DIR__ . '/../../../../../vendor-phar/dead-code-detector.phar';
+    private const string PHAR = __DIR__ . '/../../../../vendor-phar/dead-code-detector.phar';
 
     /** A file planted in an unpacked copy, to tell a reused copy from a fresh one. */
     private const string MARKER = '/marker';
@@ -67,13 +67,13 @@ final class DetectorUnpackerTest extends TestCase
     {
         $directory = $this->unpacker()->unpack(self::PHAR, $this->cache->path);
 
-        self::assertStringStartsWith($this->cache->path . '/' . DetectorUnpacker::DIR . '/', $directory);
+        self::assertStringStartsWith($this->cache->path . '/' . PharUnpacker::DETECTOR_DIR . '/', $directory);
         self::assertStringNotContainsString('phar://', $directory);
-        self::assertFileExists($directory . '/' . DetectorUnpacker::AUTOLOAD);
-        self::assertFileExists($directory . '/' . DetectorUnpacker::RULES_NEON);
+        self::assertFileExists($directory . '/' . PharUnpacker::AUTOLOAD);
+        self::assertFileExists($directory . '/' . PharUnpacker::RULES_NEON);
         self::assertSame(
-            \Safe\file_get_contents('phar://' . \Safe\realpath(self::PHAR) . '/' . DetectorUnpacker::RULES_NEON),
-            \Safe\file_get_contents($directory . '/' . DetectorUnpacker::RULES_NEON),
+            \Safe\file_get_contents('phar://' . \Safe\realpath(self::PHAR) . '/' . PharUnpacker::RULES_NEON),
+            \Safe\file_get_contents($directory . '/' . PharUnpacker::RULES_NEON),
         );
     }
 
@@ -121,8 +121,8 @@ final class DetectorUnpackerTest extends TestCase
         $directory = $this->unpacker()->unpack(self::PHAR, $this->cache->path);
 
         self::assertSame($target, $directory);
-        self::assertFileExists($directory . '/' . DetectorUnpacker::AUTOLOAD);
-        self::assertFileExists($directory . '/' . DetectorUnpacker::RULES_NEON);
+        self::assertFileExists($directory . '/' . PharUnpacker::AUTOLOAD);
+        self::assertFileExists($directory . '/' . PharUnpacker::RULES_NEON);
         self::assertFileDoesNotExist($directory . '/partial', 'the incomplete copy is replaced, not merged into');
         self::assertSame(['.', '..', basename($directory)], \Safe\scandir(\dirname($directory)), 'nothing of the incomplete copy left beside it');
     }
@@ -137,14 +137,14 @@ final class DetectorUnpackerTest extends TestCase
 
         $directory = $this->unpacker()->unpack(self::PHAR, $this->cache->path);
 
-        self::assertFileExists($directory . '/' . DetectorUnpacker::AUTOLOAD);
+        self::assertFileExists($directory . '/' . PharUnpacker::AUTOLOAD);
     }
 
     /** Each new detector PHAR is a new directory; the copies of earlier PHARs are removed. */
     #[Test]
     public function copiesOfOtherPharsAreRemovedWhenUnpacking(): void
     {
-        $dir = $this->cache->path . '/' . DetectorUnpacker::DIR;
+        $dir = $this->cache->path . '/' . PharUnpacker::DETECTOR_DIR;
         \Safe\mkdir($dir . '/0123456789abcdef/vendor', 0o755, true);
         \Safe\file_put_contents($dir . '/0123456789abcdef/vendor/autoload.php', '<?php');
         \Safe\mkdir($dir . '/.unpackAbC123/vendor', 0o755, true);
@@ -184,7 +184,7 @@ final class DetectorUnpackerTest extends TestCase
         }
 
         self::assertInstanceOf(UnexpectedValueException::class, $thrown);
-        self::assertSame(['.', '..'], \Safe\scandir($this->cache->path . '/' . DetectorUnpacker::DIR));
+        self::assertSame(['.', '..'], \Safe\scandir($this->cache->path . '/' . PharUnpacker::DETECTOR_DIR));
     }
 
     /**
@@ -195,18 +195,18 @@ final class DetectorUnpackerTest extends TestCase
     #[Test]
     public function aStaleEntryThatCannotBeRemovedIsNamedAndTheRunGoesOn(): void
     {
-        $dir     = $this->cache->path . '/' . DetectorUnpacker::DIR;
+        $dir     = $this->cache->path . '/' . PharUnpacker::DETECTOR_DIR;
         $stuck   = $this->plantUnremovable($dir . '/0123456789abcdef');
         \Safe\mkdir($dir . '/fedcba9876543210/vendor', 0o755, true);
         $output   = new BufferedOutput();
-        $unpacker = new DetectorUnpacker($output);
+        $unpacker = new PharUnpacker($output);
 
         $first  = $unpacker->unpack(self::PHAR, $this->cache->path);
         $second = $unpacker->unpack(self::PHAR, $this->cache->path);
 
         self::assertSame($this->expectedTarget(), $first);
         self::assertSame($first, $second, 'every run goes on, not only the first');
-        self::assertFileExists($first . '/' . DetectorUnpacker::AUTOLOAD);
+        self::assertFileExists($first . '/' . PharUnpacker::AUTOLOAD);
         self::assertEqualsCanonicalizing(['.', '..', basename($stuck), basename($first)], \Safe\scandir($dir), 'the entries after the stuck one are still pruned');
         $printed = $output->fetch();
         self::assertSame(2, substr_count($printed, self::COULD_NOT_REMOVE . $stuck . ','), 'named once per run: ' . $printed);
@@ -220,7 +220,7 @@ final class DetectorUnpackerTest extends TestCase
     #[Test]
     public function aStaleEntryThatCannotBeRemovedBeforeAPharThatCannotBeReadIsNamedWithoutSayingTheLaneGoesOn(): void
     {
-        $dir      = $this->cache->path . '/' . DetectorUnpacker::DIR;
+        $dir      = $this->cache->path . '/' . PharUnpacker::DETECTOR_DIR;
         $stuck    = $this->plantUnremovable($dir . '/0123456789abcdef');
         $notAPhar = $this->cache->path . '/broken.phar';
         \Safe\file_put_contents($notAPhar, 'not a phar');
@@ -228,7 +228,7 @@ final class DetectorUnpackerTest extends TestCase
         $thrown = null;
 
         try {
-            new DetectorUnpacker($output)->unpack($notAPhar, $this->cache->path);
+            new PharUnpacker($output)->unpack($notAPhar, $this->cache->path);
         } catch (UnexpectedValueException $unexpectedValueException) {
             $thrown = $unexpectedValueException;
         }
@@ -250,7 +250,7 @@ final class DetectorUnpackerTest extends TestCase
         $target = $this->expectedTarget();
         UnremovableTree::plant($target . self::STUCK);
         $output   = new BufferedOutput();
-        $unpacker = new DetectorUnpacker($output);
+        $unpacker = new PharUnpacker($output);
 
         try {
             $first  = $unpacker->unpack(self::PHAR, $this->cache->path);
@@ -261,7 +261,7 @@ final class DetectorUnpackerTest extends TestCase
 
         self::assertSame($target, $first);
         self::assertSame($first, $second, 'every run goes on, not only the first');
-        self::assertFileExists($first . '/' . DetectorUnpacker::AUTOLOAD);
+        self::assertFileExists($first . '/' . PharUnpacker::AUTOLOAD);
         self::assertDirectoryDoesNotExist($first . self::STUCK, 'the incomplete copy is replaced, not merged into');
         self::assertIsString($this->unremovable);
         self::assertStringContainsString('/.discard', $this->unremovable, 'the incomplete copy was moved aside');
@@ -286,7 +286,7 @@ final class DetectorUnpackerTest extends TestCase
     public function whenTheFreshCopyCannotBeRenamedIntoPlaceTheWarningDoesNotSayTheLaneGoesOn(): void
     {
         $real = $this->cache->path . '/real';
-        $link = $this->cache->path . '/' . DetectorUnpacker::DIR;
+        $link = $this->cache->path . '/' . PharUnpacker::DETECTOR_DIR;
         $hash = basename($this->expectedTarget());
         UnremovableTree::plant($real . '/' . $hash . self::STUCK);
         \Safe\symlink($real . '/' . $hash . '/..', $link);
@@ -304,7 +304,7 @@ final class DetectorUnpackerTest extends TestCase
         });
 
         try {
-            new DetectorUnpacker($output)->unpack(self::PHAR, $this->cache->path);
+            new PharUnpacker($output)->unpack(self::PHAR, $this->cache->path);
         } catch (FilesystemException $filesystemException) {
             $thrown = $filesystemException;
         } finally {
@@ -325,9 +325,9 @@ final class DetectorUnpackerTest extends TestCase
         self::assertStringNotContainsString('goes on', $printed);
     }
 
-    private function unpacker(): DetectorUnpacker
+    private function unpacker(): PharUnpacker
     {
-        return new DetectorUnpacker(new NullOutput());
+        return new PharUnpacker(new NullOutput());
     }
 
     private function plantUnremovable(string $path): string
@@ -351,6 +351,6 @@ final class DetectorUnpackerTest extends TestCase
 
     private function expectedTarget(): string
     {
-        return $this->cache->path . '/' . DetectorUnpacker::DIR . '/' . substr(\Safe\hash_file('sha256', self::PHAR), 0, 16);
+        return $this->cache->path . '/' . PharUnpacker::DETECTOR_DIR . '/' . substr(\Safe\hash_file('sha256', self::PHAR), 0, 16);
     }
 }

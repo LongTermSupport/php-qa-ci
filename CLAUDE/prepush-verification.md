@@ -57,7 +57,7 @@ in the workflow where read-only belongs.
 Lane-specific notes:
 
 1. The Rector lane runs three configs — `rector-safe` (src+tests),
-   `rector-phpunit` (tests), `rector-php85` (src+tests, whenever the repo has no
+   `rector-phpunit` (src+tests), `rector-php85` (src+tests, whenever the repo has no
    project-level rector.php) — and **stops at the first failing one**, so a
    rector-safe failure can hide a rector-php85 failure behind it.
 2. PHPStan must go through the pipeline (`bin/qa -t stan [-p src]`), NOT the bare
