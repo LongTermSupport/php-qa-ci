@@ -34,6 +34,8 @@ final class ForbidCacheKeyReservedCharacterVariableRuleTest extends RuleTestCase
 {
     private const string FIXTURE = __DIR__ . '/../../../assets/PHPStan/CacheKeyReservedCharacter/CacheKeys.php';
 
+    private const string PATHS = __DIR__ . '/../../../assets/PHPStan/CacheKeyReservedCharacter/CacheKeyPaths.php';
+
     #[Test]
     public function aKeyPutTogetherInAVariableIsReportedAtTheCall(): void
     {
@@ -63,6 +65,49 @@ final class ForbidCacheKeyReservedCharacterVariableRuleTest extends RuleTestCase
 
         self::assertCount(3, $expected);
         $this->analyse([self::FIXTURE], $expected);
+    }
+
+    /** Each call marked `variable:` is reported, naming the line marked `write:` with its label. */
+    #[Test]
+    public function onlyAValueThatSurelyReachesTheCallIsReported(): void
+    {
+        require_once self::FIXTURE;
+        require_once self::PATHS;
+
+        $lines  = \Safe\file(self::PATHS);
+        $writes = [];
+        foreach ($lines as $index => $line) {
+            \assert(\is_string($line));
+            $found = [];
+            if (1 === \Safe\preg_match('~write:(\w+)~', $line, $found)) {
+                \assert(isset($found[1]));
+                $writes[$found[1]] = $index + 1;
+            }
+        }
+
+        $expected = [];
+        foreach ($lines as $index => $line) {
+            \assert(\is_string($line));
+            $found = [];
+            if (1 !== \Safe\preg_match('~variable: (\S+) (\w+) (\w+)~', $line, $found)) {
+                continue;
+            }
+
+            \assert(isset($found[1], $found[2], $found[3], $writes[$found[3]]));
+            $expected[] = [
+                \sprintf(
+                    'Cache key in $%s (line %s), passed to delete(), holds "%s", which PSR-6 reserves: '
+                    . 'a validating cache throws on it. See docs/phpstan-rules/forbid-cache-key-reserved-character.md.',
+                    $found[2],
+                    $writes[$found[3]],
+                    $found[1],
+                ),
+                $index + 1,
+            ];
+        }
+
+        self::assertCount(8, $expected);
+        $this->analyse([self::PATHS], $expected);
     }
 
     #[Test]

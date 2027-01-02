@@ -11,7 +11,6 @@ use PHPStan\Testing\RuleTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Small;
 use PHPUnit\Framework\Attributes\Test;
-use PHPUnit\Framework\Attributes\UsesClass;
 
 /**
  * @extends RuleTestCase<ForbidCacheKeyReservedCharacterRule>
@@ -19,19 +18,47 @@ use PHPUnit\Framework\Attributes\UsesClass;
  * @internal
  */
 #[CoversClass(ForbidCacheKeyReservedCharacterRule::class)]
-#[UsesClass(CacheKeyReader::class)]
+#[CoversClass(CacheKeyReader::class)]
 #[Small]
 final class ForbidCacheKeyReservedCharacterRuleTest extends RuleTestCase
 {
     private const string FIXTURE = __DIR__ . '/../../../assets/PHPStan/CacheKeyReservedCharacter/CacheKeys.php';
 
+    /** The further shapes of a key and of a write; it uses the first fixture's interfaces. */
+    private const string PATHS = __DIR__ . '/../../../assets/PHPStan/CacheKeyReservedCharacter/CacheKeyPaths.php';
+
     #[Test]
     public function aKeyWhoseWrittenPartsHoldAReservedCharacterIsReported(): void
     {
+        $this->assertReportsMarkedLines(self::FIXTURE, 8);
+    }
+
+    #[Test]
+    public function eachShapeOfAWrittenKeyIsReadAndNothingElse(): void
+    {
+        $this->assertReportsMarkedLines(self::PATHS, 11);
+    }
+
+    #[Test]
+    public function theRuleIsInTheDefaultSet(): void
+    {
+        $neon = \Safe\file_get_contents(__DIR__ . '/../../../../rules-default.neon');
+
+        self::assertStringContainsString('    - ' . ForbidCacheKeyReservedCharacterRule::class . "\n", $neon);
+    }
+
+    protected function getRule(): Rule
+    {
+        return new ForbidCacheKeyReservedCharacterRule();
+    }
+
+    private function assertReportsMarkedLines(string $fixture, int $count): void
+    {
         require_once self::FIXTURE;
+        require_once $fixture;
 
         $expected = [];
-        foreach (\Safe\file(self::FIXTURE) as $index => $line) {
+        foreach (\Safe\file($fixture) as $index => $line) {
             \assert(\is_string($line));
             $found = [];
             $call  = [];
@@ -53,20 +80,7 @@ final class ForbidCacheKeyReservedCharacterRuleTest extends RuleTestCase
             ];
         }
 
-        self::assertCount(8, $expected);
-        $this->analyse([self::FIXTURE], $expected);
-    }
-
-    #[Test]
-    public function theRuleIsInTheDefaultSet(): void
-    {
-        $neon = \Safe\file_get_contents(__DIR__ . '/../../../../rules-default.neon');
-
-        self::assertStringContainsString('    - ' . ForbidCacheKeyReservedCharacterRule::class . "\n", $neon);
-    }
-
-    protected function getRule(): Rule
-    {
-        return new ForbidCacheKeyReservedCharacterRule();
+        self::assertCount($count, $expected);
+        $this->analyse([$fixture], $expected);
     }
 }
