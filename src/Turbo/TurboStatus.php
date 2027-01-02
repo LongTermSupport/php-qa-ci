@@ -29,6 +29,9 @@ final readonly class TurboStatus
      */
     private const string LOADS_ON_RESTART = 'not loaded here, loaded by the restart';
 
+    /** How that line's value begins when the loaded extension is not the version the phar expects. */
+    private const string OTHER_VERSION = 'inactive (extension version ';
+
     /** The diagnose line that names the binary the restart loads. */
     private const string WORKER_LINE = 'Turbo worker binary: ';
 
@@ -49,8 +52,8 @@ final readonly class TurboStatus
     ) {
     }
 
-    /** @param bool $shippedForHost whether php-qa-ci's manifest pins a build for this host */
-    public static function fromDiagnose(string $diagnose, bool $shippedForHost): self
+    /** @param bool|null $shippedForHost whether php-qa-ci's manifest pins a build for this host; null when that cannot be told */
+    public static function fromDiagnose(string $diagnose, ?bool $shippedForHost): self
     {
         $lines = [];
         foreach (explode("\n", $diagnose) as $line) {
@@ -77,14 +80,24 @@ final readonly class TurboStatus
         return self::REPORT . match ($this->state) {
             TurboStateEnum::Enabled         => $this->extension,
             TurboStateEnum::Missing         => "NOT RUNNING, though php-qa-ci ships a build for this host. PHPStan runs without it, and slower.\n"
-                . "  Run turbo-install from the Composer bin directory, then phpstan.phar diagnose to confirm. PHPStan reports:\n  "
+                . '  ' . $this->remedy() . " PHPStan reports:\n  "
                 . implode("\n  ", $this->diagnoseLines),
             TurboStateEnum::NotBuiltForHost => 'not running; upstream publishes no build for this host, so PHPStan runs without it',
-            TurboStateEnum::Unknown         => 'unknown; phpstan.phar diagnose did not report it',
+            TurboStateEnum::Unknown         => '' === $this->extension
+                ? 'unknown; phpstan.phar diagnose did not report it'
+                : "unknown; not running, and whether a build is shipped for this host could not be told. PHPStan reports:\n  "
+                    . implode("\n  ", $this->diagnoseLines),
         };
     }
 
-    private static function stateOf(string $extension, bool $workerBinaryFound, bool $shippedForHost): TurboStateEnum
+    private function remedy(): string
+    {
+        return str_starts_with($this->extension, self::OTHER_VERSION)
+            ? 'Another version of the extension is loaded, which turbo-install does not replace: remove the php.ini line that loads it, then run phpstan.phar diagnose to confirm.'
+            : 'Run turbo-install from the Composer bin directory, then phpstan.phar diagnose to confirm.';
+    }
+
+    private static function stateOf(string $extension, bool $workerBinaryFound, ?bool $shippedForHost): TurboStateEnum
     {
         if (str_starts_with($extension, self::ENABLED)) {
             return TurboStateEnum::Enabled;
@@ -94,7 +107,11 @@ final readonly class TurboStatus
             return TurboStateEnum::Enabled;
         }
 
-        return $shippedForHost ? TurboStateEnum::Missing : TurboStateEnum::NotBuiltForHost;
+        return match ($shippedForHost) {
+            null  => TurboStateEnum::Unknown,
+            true  => TurboStateEnum::Missing,
+            false => TurboStateEnum::NotBuiltForHost,
+        };
     }
 
     /** Whether diagnose names a worker binary among the Turbo lines it printed. */

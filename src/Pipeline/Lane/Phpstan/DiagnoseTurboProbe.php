@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace LTS\PHPQA\Pipeline\Lane\Phpstan;
 
+use LTS\PHPQA\Pipeline\Process\Dto\ProcessSpecDto;
 use LTS\PHPQA\Pipeline\Tool\ToolContext;
 use LTS\PHPQA\Turbo\TurboManifest;
 use LTS\PHPQA\Turbo\TurboPlatform;
 use LTS\PHPQA\Turbo\TurboStatus;
+use RuntimeException;
+use Safe\Exceptions\SafeExceptionInterface;
+use Symfony\Component\Process\Exception\ProcessTimedOutException;
 
 /**
  * Asks the shipped phpstan.phar whether it runs with Turbo, through `diagnose`, invoked as the
@@ -21,7 +25,11 @@ use LTS\PHPQA\Turbo\TurboStatus;
  */
 final readonly class DiagnoseTurboProbe implements TurboProbeInterface
 {
+    /** The phar diagnose is asked of, under the PHAR directory. */
     private const string PHAR = '/phpstan.phar';
+
+    /** Far beyond a diagnose that is working; the report is information, so it never holds the lane for long. */
+    private const float TIMEOUT_SECONDS = 120.0;
 
     /** null asks the PHP that runs PHPStan. */
     public function __construct(private ?TurboPlatform $platform = null)
@@ -32,7 +40,12 @@ final readonly class DiagnoseTurboProbe implements TurboProbeInterface
     {
         $output = new PhpstanSetupCache()->diagnose($context, $wrapperNeon, fn (): ?string => $this->diagnose($context, $wrapperNeon));
 
-        $shipped = $this->shippedForHost($context->config->paths->pharDir, $context->config->phpBinPath);
+        try {
+            $shipped = $this->shippedForHost($context->config->paths->pharDir, $context->config->phpBinPath);
+        } catch (RuntimeException|SafeExceptionInterface $unanswerable) {
+            $context->writeln('PHPStan Turbo: cannot tell whether a build is shipped for this host: ' . $unanswerable->getMessage());
+            $shipped = null;
+        }
 
         return TurboStatus::fromDiagnose(null === $output ? '' : $output, $shipped);
     }
@@ -41,12 +54,31 @@ final readonly class DiagnoseTurboProbe implements TurboProbeInterface
     private function diagnose(ToolContext $context, string $wrapperNeon): ?string
     {
         $paths  = $context->config->paths;
-        $result = $context->php->withoutXdebug(
+        $spec   = $context->php->specWithoutXdebug(
             $paths->pharDir . self::PHAR,
             ['diagnose', '--no-interaction', '-c', $wrapperNeon],
             $paths->projectRoot,
             streamOutput: false,
         );
+
+        try {
+            $result = $context->processes->run(new ProcessSpecDto(
+                $spec->command,
+                $spec->cwd,
+                $spec->env,
+                self::TIMEOUT_SECONDS,
+                streamOutput: false,
+                callerHandlesTimeout: true,
+            ));
+        } catch (ProcessTimedOutException $processTimedOutException) {
+            $context->writeln(\sprintf(
+                'PHPStan Turbo: diagnose did not answer within %d seconds (%s)',
+                self::TIMEOUT_SECONDS,
+                $processTimedOutException->getMessage(),
+            ));
+
+            return null;
+        }
 
         return $result->succeeded() ? $result->output : null;
     }
