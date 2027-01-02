@@ -17,7 +17,7 @@ use PHPStan\Collectors\Collector;
  *
  * @internal
  *
- * @implements Collector<Node, array{bool, int, int}>
+ * @implements Collector<Node, array{bool, list<array{int, int}>}>
  */
 final readonly class CacheKeyBlockCollector implements Collector
 {
@@ -27,15 +27,31 @@ final readonly class CacheKeyBlockCollector implements Collector
     }
 
     /**
-     * @return array{bool, int, int}|null whether it is a closure, its first and its last line
+     * @return array{bool, list<array{int, int}>}|null whether they are a closure's, and each span's
+     *                                                 first and last line
      */
     public function processNode(Node $node, Scope $scope): ?array
     {
         if ($node instanceof Closure || $node instanceof ArrowFunction) {
-            return [true, $node->getStartLine(), $node->getEndLine()];
+            return [true, [[$node->getStartLine(), $node->getEndLine()]]];
         }
 
-        $statements = match (true) {
+        // PHPStan hands a collector the switch, not its cases.
+        $spans = [];
+        foreach ($node instanceof Stmt\Switch_ ? $node->cases : [$node] as $branch) {
+            $statements = $this->statements($branch);
+            if ([] !== $statements) {
+                $spans[] = [$statements[0]->getStartLine(), $statements[\count($statements) - 1]->getEndLine()];
+            }
+        }
+
+        return [] === $spans ? null : [false, $spans];
+    }
+
+    /** @return list<Stmt> what the node holds that may not run before what follows it */
+    private function statements(Node $node): array
+    {
+        return match (true) {
             $node instanceof Stmt\If_,
             $node instanceof Stmt\ElseIf_,
             $node instanceof Stmt\Else_,
@@ -48,11 +64,5 @@ final readonly class CacheKeyBlockCollector implements Collector
             $node instanceof Stmt\Catch_ => array_values($node->stmts),
             default                      => [],
         };
-
-        if ([] === $statements) {
-            return null;
-        }
-
-        return [false, $statements[0]->getStartLine(), $statements[\count($statements) - 1]->getEndLine()];
     }
 }

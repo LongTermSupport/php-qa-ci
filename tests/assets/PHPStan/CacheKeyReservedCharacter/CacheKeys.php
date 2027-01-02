@@ -170,6 +170,18 @@ namespace LTS\PHPQA\Tests\Assets\PHPStan\CacheKeyReservedCharacter {
             $cache->delete($captured);
         }
 
+        public function writtenInACaseThatReturns(CacheInterface $cache, string $key, int $kind): void
+        {
+            switch ($kind) {
+                case 1:
+                    $key = 'a:' . $kind;
+
+                    return;
+            }
+
+            $cache->delete($key);
+        }
+
         private function fill(string &$key): void {}
 
         private function build(string $part): string

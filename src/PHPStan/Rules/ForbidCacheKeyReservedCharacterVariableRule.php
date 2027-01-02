@@ -43,11 +43,11 @@ final readonly class ForbidCacheKeyReservedCharacterVariableRule implements Rule
         foreach ($node->get(CacheKeyVariableCallCollector::class) as $file => $calls) {
             $closures = [];
             $branches = [];
-            foreach ($blocks[$file] ?? [] as [$isClosure, $first, $last]) {
+            foreach ($blocks[$file] ?? [] as [$isClosure, $spans]) {
                 if ($isClosure) {
-                    $closures[] = [$first, $last];
+                    $closures = [...$closures, ...$spans];
                 } else {
-                    $branches[] = [$first, $last];
+                    $branches = [...$branches, ...$spans];
                 }
             }
 
