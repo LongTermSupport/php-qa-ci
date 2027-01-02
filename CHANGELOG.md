@@ -30,6 +30,15 @@ the release and its tag. The full rules are in
 - **An `infection.json` that cannot be opened is a lane crash** naming the file, not an uncaught
   exception.
 
+## 85.43.0 — 2027-01-02
+
+### Changed — breaking
+
+- **A new default PHPStan rule, `phpqaci.cacheKeyReservedCharacter`,** reports a character PSR-6
+  reserves (`{}()/\@:`) written into a PSR-6, PSR-16 or Symfony cache key. A project with such a key
+  now fails the PHPStan lane. Calls on Laravel's cache contract, which accepts these characters,
+  are not judged.
+
 ## 85.42.2 — 2027-01-02
 
 ### Fixed
