@@ -81,6 +81,13 @@ rules:
     # Its other half: a statement built in a variable first. The two collectors
     # are registered below as phpstan.collector services.
     - LTS\PHPQA\PHPStan\Rules\ForbidRawSqlBuiltVariableRule
+    # ForbidCacheKeyReservedCharacterRule — no character PSR-6 reserves in the written
+    # parts of a PSR-6, PSR-16 or Symfony cache key.
+    # docs/phpstan-rules/forbid-cache-key-reserved-character.md
+    - LTS\PHPQA\PHPStan\Rules\ForbidCacheKeyReservedCharacterRule
+    # Its other half: a key put together in a variable first. The two collectors
+    # are registered below as phpstan.collector services.
+    - LTS\PHPQA\PHPStan\Rules\ForbidCacheKeyReservedCharacterVariableRule
 
 # ─────────────────────────────────────────────────────────────────────────────
 # RequireSensitiveParameterAttributeRule — keep passwords/secrets out of traces.
@@ -197,6 +204,15 @@ services:
             - phpstan.collector
     -
         class: LTS\PHPQA\PHPStan\Rules\RawSqlVariableCallCollector
+        tags:
+            - phpstan.collector
+    # The collectors ForbidCacheKeyReservedCharacterVariableRule (under rules: above) matches.
+    -
+        class: LTS\PHPQA\PHPStan\Rules\CacheKeyVariableWriteCollector
+        tags:
+            - phpstan.collector
+    -
+        class: LTS\PHPQA\PHPStan\Rules\CacheKeyVariableCallCollector
         tags:
             - phpstan.collector
     -
