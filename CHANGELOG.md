@@ -25,6 +25,11 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+### Fixed
+
+- **`markdownFormat` reports a crash when a read-only check meets an error.** An `ERROR:` line
+  beside a file to reformat used to read as a finding, though some files were not checked.
+
 ## 85.42.1 — 2027-01-02
 
 ### Fixed

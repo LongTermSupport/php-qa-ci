@@ -60,8 +60,8 @@ records the alternatives and why they lost.
 - **Writable run**: `format-markdown` rewrites the files in place and lists each one
   (`Reformatted: <file>`).
 
-Any other failure, an error from the daemon, a CLI without `format-markdown` or a
-`git check-ignore` that cannot run, is a **crash**:
+Any other failure, an error from the daemon (also beside a file to reformat), a CLI without
+`format-markdown` or a `git check-ignore` that cannot run, is a **crash**:
 it is not a formatting finding, and the daemon's own message is printed. So is a worktree's `.git`
 file, or the `commondir` it leads to, that exists but cannot be read: whether the daemon is
 installed is then unknown, which is not the same as its absence, and the crash names the file.
