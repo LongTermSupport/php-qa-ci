@@ -74,11 +74,11 @@ namespace LTS\PHPQA\Tests\Assets\PHPStan\CacheKeyReservedCharacter {
         public function reportedThroughAVariable(CacheInterface $cache, string $prefix, string $name): void
         {
             $key = $prefix . ':' . $name;
-            $cache->delete($key); // variable : key 67
+            $cache->delete($key); // variable : key 76
             $appended = 'a';
             $appended .= '@' . $name;
             $appended .= $name;
-            $cache->delete($appended); // variable @ appended 70
+            $cache->delete($appended); // variable @ appended 79
         }
 
         public function notReported(
@@ -145,7 +145,7 @@ namespace LTS\PHPQA\Tests\Assets\PHPStan\CacheKeyReservedCharacter {
         public function reportedFromAList(CacheItemPoolInterface $pool, string $first, string $suffix): void
         {
             $second = 'a:' . $suffix;
-            $pool->getItems([$first, $second]); // variable : second 142
+            $pool->getItems([$first, $second]); // variable : second 147
         }
 
         public function overwrittenOrNotSurelyRun(CacheInterface $cache, string $key, bool $flag, string $name): void
