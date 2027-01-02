@@ -69,7 +69,7 @@ Rector is delivered as a committed, self-contained PHAR (`vendor-phar/rector.pha
 The pipeline runs three Rector configurations in order:
 
 1. **rector-safe.php** -- Converts standard PHP functions to `thecodingmachine/safe` equivalents
-2. **rector-phpunit.php** -- Applies PHPUnit modernisation rules to the test directory
+2. **rector-phpunit.php** -- Applies PHPUnit modernisation rules to the checked paths
 3. **rector-php85.php** -- Applies PHP 8.5 migration rules, `withPhpSets(php85: true)` (skipped if a project-specific `rector.php` exists)
 
 ### Project-Specific Rector Configuration
