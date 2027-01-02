@@ -25,6 +25,8 @@ the release and its tag. The full rules are in
 
 ## Unreleased
 
+## 85.42.2 — 2027-01-02
+
 ### Fixed
 
 - **`markdownFormat` reports a crash when a read-only check meets an error.** An `ERROR:` line
