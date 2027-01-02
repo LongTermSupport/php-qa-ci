@@ -26,6 +26,7 @@ use PHPStan\Reflection\ParametersAcceptor;
 use PHPStan\Reflection\ReflectionProvider;
 use PHPStan\Type\ObjectType;
 use PHPStan\Type\Type;
+use PHPStan\Type\TypeCombinator;
 
 /**
  * Collects, for ForbidCacheKeyReservedCharacterVariableRule, what each write of a local variable
@@ -137,6 +138,13 @@ final readonly class CacheKeyVariableWriteCollector implements Collector
                 continue;
             }
 
+            // A callee with no signature to read may take it by reference.
+            if ([] === $variants) {
+                $names = [...$names, ...$this->names($argument->value)];
+
+                continue;
+            }
+
             foreach ($variants as $variant) {
                 if ($this->takesReference($variant, $position, $argument->name?->toString())) {
                     $names = [...$names, ...$this->names($argument->value)];
@@ -196,6 +204,7 @@ final readonly class CacheKeyVariableWriteCollector implements Collector
     /** @return list<ParametersAcceptor> */
     private function methodVariants(Type $type, string $method, Scope $scope): array
     {
-        return $scope->getMethodReflection($type, $method)?->getVariants() ?? [];
+        // A call on a nullable receiver is the call on what it is when not null.
+        return $scope->getMethodReflection(TypeCombinator::removeNull($type), $method)?->getVariants() ?? [];
     }
 }

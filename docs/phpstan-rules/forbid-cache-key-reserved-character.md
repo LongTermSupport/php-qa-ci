@@ -22,7 +22,8 @@ is written as an array literal.
 
 A key put together in a variable first is reported at the call. The last write above the call
 decides, and a `.=` adding a reserved character counts. A `foreach`, a destructuring, a reference
-and a by-reference argument or closure use each replace the value with one that is not judged. A
+and a by-reference argument or closure use each replace the value with one that is not judged, and
+so does passing it to a callee whose signature cannot be read, such as `$callback($key)`. A
 write in a branch, loop or `try` that the call is outside of is not judged, and nor is one outside
 the closure or arrow function that makes the call. That is read by line, not by control flow.
 

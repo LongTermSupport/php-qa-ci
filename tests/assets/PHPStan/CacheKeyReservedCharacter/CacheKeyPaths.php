@@ -116,11 +116,23 @@ namespace LTS\PHPQA\Tests\Assets\PHPStan\CacheKeyReservedCharacter {
         ): void {
             $value = 'a:' . $name; // write:value
             $this->nothing($value);
-            $this->{$method}($value);
-            $class::fillStatically($value);
-            new $class($value);
-            $callback($value);
             $cache->delete($value); // variable: : value value
+
+            $passedToAMethod = 'a:' . $name;
+            $this->{$method}($passedToAMethod);
+            $cache->delete($passedToAMethod);
+
+            $passedToAStatic = 'a:' . $name;
+            $class::fillStatically($passedToAStatic);
+            $cache->delete($passedToAStatic);
+
+            $passedToAClass = 'a:' . $name;
+            new $class($passedToAClass);
+            $cache->delete($passedToAClass);
+
+            $passedToACallback = 'a:' . $name;
+            $callback($passedToACallback);
+            $cache->delete($passedToACallback);
 
             $used = 'a:' . $name; // write:used
             $reader = static function () use ($used): void {};
