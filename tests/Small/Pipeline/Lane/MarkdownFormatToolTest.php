@@ -232,6 +232,20 @@ final class MarkdownFormatToolTest extends TestCase
         self::assertSame([[$cli, self::FORMAT, self::CHECK, $this->rooted('handbook')]], $this->commands());
     }
 
+    #[Test]
+    public function theProjectRootWrittenWithItsSlashIsHandedOnAsADot(): void
+    {
+        $cli = $this->installDaemon();
+        $this->writeReadme();
+        $this->noneIgnored()->willSucceed();
+
+        $config = $this->factory->builder()->withMarkdownFormatPaths($this->rooted(''))->build();
+        new MarkdownFormatTool()->run($this->factory->context($config));
+
+        self::assertSame(['--', '.'], \array_slice($this->factory->processes->specs[0]->command, -2), 'git is asked about a dot, not an empty pathspec');
+        self::assertSame([[$cli, self::FORMAT, self::CHECK, $this->rooted('.')]], $this->commands());
+    }
+
     /**
      * The daemon refuses a gitignored path it is handed by name, so a default
      * the project ignores (generated API docs in `docs/`) is dropped, not run.
